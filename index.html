@@ -59,6 +59,18 @@ button.pri:disabled{box-shadow:none}
 .sw i{width:15px;height:15px;border-radius:50%;display:block;border:2px solid transparent}
 .sw i.on{border-color:#fff;box-shadow:0 0 6px #fff}
 .sw i.taken{opacity:.18}
+.opts2{display:flex;gap:10px;width:100%;max-width:900px}
+.ob{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:9px 12px;border-radius:14px}
+.ob small{font-size:10px;color:var(--mut);font-weight:800;text-transform:uppercase;letter-spacing:.8px}
+.ob b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ob.wide2{flex:1.6}.ob.sq{flex:0 0 auto;min-width:86px}
+.gmg{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.gmc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px;border-radius:14px;text-align:center;white-space:normal}
+.gmc i{font-style:normal;font-size:34px}.gmc b{font-size:16px}.gmc small{font-size:12px;color:#9aa;line-height:1.3}
+.gmc.on{border-color:#2ef2ff;box-shadow:0 0 0 1px #2ef2ff55,0 0 16px #2ef2ff33}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 4px;border-top:1px solid var(--line)}
+.srow span{font-weight:800;font-size:15px;display:flex;flex-direction:column;text-align:left}.srow small{font-weight:500;font-size:12px;color:#8a9}
+.srow .row{gap:8px;align-items:center;flex-wrap:nowrap}.srow>.chip{min-width:120px}.srow .row .chip{min-width:46px}
 .opts{width:100%;display:flex;gap:8px;align-items:stretch}
 .opt{display:flex;flex-direction:column;gap:5px;padding:7px 10px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
 .opt>span{font-size:10px;color:var(--mut);font-weight:800;text-transform:uppercase;letter-spacing:.8px}
@@ -267,16 +279,21 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
     <button id="bGo" class="pri" disabled>Lancer ▶</button>
   </div>
   <div class="slots" id="slots"></div>
-  <div class="opts">
-    <div class="opt grow"><span>Mode de jeu</span><div class="row" id="gmSeg"></div></div>
-    <div class="opt"><span>Équipes</span><div class="row"><button id="bTeams" class="chip">Chacun pour soi</button></div></div>
-    <div class="opt"><span>Victoire</span><div class="row"><button id="bWin" class="chip on">🏆 5 manches</button></div></div>
-    <div class="opt"><span>Taille des persos</span><div class="row"><button id="sizeMinus" class="chip">−</button><b id="sizeVal">100 %</b><button id="sizePlus" class="chip">+</button></div></div>
-    <div class="opt"><span>Décor</span><div class="row"><button id="bDyn" class="chip">Mobile : Oui</button></div></div>
-    <div class="opt"><span>Affichage</span><div class="row"><button id="bCast" class="chip on">📡 Cast</button></div></div>
-    <div class="opt"><span>Images/s</span><div class="row"><button id="bFps" class="chip on">30</button></div></div>
+  <div class="opts2">
+    <button id="bMode" class="ob wide2"><small>Mode de jeu</small><b id="modeVal"></b></button>
+    <button id="bTeams" class="ob"><small>Équipes</small><b></b></button>
+    <button id="bWin" class="ob"><small>Victoire</small><b></b></button>
+    <button id="bSet" class="ob sq"><small>Réglages</small><b>⚙️</b></button>
   </div>
-  <p class="hint">Manette : <b>A</b> rejoindre · <b>◀ ▶</b> couleur · <b>▼</b> réglages · <b>B</b> quitter · <b>START</b> lancer — Clavier : <b>F</b> (J1) / <b>K</b> (J2)</p>
+  <p class="hint">🎮 <b>A</b> rejoindre · <b>◀ ▶</b> couleur · <b>▼</b> options · <b>START</b> lancer &nbsp;·&nbsp; ⌨️ <b>F</b> / <b>K</b></p>
+</div>
+<div id="modes" class="sheet" hidden><div class="mwrap"><div class="mhead"><h2>Mode de jeu</h2><span></span><button data-close class="mx">✕</button></div><div id="gmSeg" class="mgrid gmg"></div></div></div>
+<div id="lset" class="sheet" hidden><div class="mwrap" style="max-width:560px"><div class="mhead"><h2>⚙️ Réglages</h2><span></span><button data-close class="mx">✕</button></div>
+  <div class="srow"><span>Taille des personnages</span><div class="row"><button id="sizeMinus" class="chip">−</button><b id="sizeVal">100 %</b><button id="sizePlus" class="chip">+</button></div></div>
+  <div class="srow"><span>Décor qui bouge<small>blocs qui tombent, plateformes fragiles</small></span><button id="bDyn" class="chip">Oui</button></div>
+  <div class="srow"><span>Affichage<small>Cast : moins d'effets pour le Chromecast</small></span><button id="bCast" class="chip on">Cast</button></div>
+  <div class="srow"><span>Images par seconde</span><button id="bFps" class="chip on">30</button></div>
+</div>
 </div>
 
 <button id="pauseBtn" hidden>❚❚</button>
@@ -342,7 +359,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 02:20';
+const VERSION='2026-12-04 02:40';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -1191,7 +1208,7 @@ function uiMove(box,dir){const L=uiButtons(box);if(!L.length)return;if(!uiF||!L.
   for(const e of L){if(e===uiF)continue;const r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay;
     const hz=dir==='l'||dir==='r',main=dir==='l'?-dx:dir==='r'?dx:dir==='u'?-dy:dy,overlap=hz?(r.top<a.bottom&&r.bottom>a.top):(r.left<a.right&&r.right>a.left),side=overlap?0:(hz?Math.abs(dy):Math.abs(dx))*3+80;if(main<=4)continue;const sc=main+side;if(sc<bd){bd=sc;best=e}}
   if(best)uiSet(best)}
-function uiBox(){if(!$('ask').hidden)return null;if(mode==='editor'&&(wiz==='start'||wiz==='fin'))return $('wiz');for(const id of['conf','ctl','help','maps'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
+function uiBox(){if(!$('ask').hidden)return null;if(mode==='editor'&&(wiz==='start'||wiz==='fin'))return $('wiz');for(const id of['conf','ctl','help','maps','modes','lset'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
 const uiPrev={};
 /* ---------- éditeur à la manette : une petite main comme une souris ---------- */
 const hand={x:0,y:0,on:false,down:false,prev:{},rep:0,nudge:null,pid:77};
@@ -1250,27 +1267,31 @@ function lobbyPad(i,cur,pv,E){
   if(onBtn){for(const d of['l','r','d'])if(E(d))uiMove(box,d);
     if(E('u')){const r=uiF.getBoundingClientRect();uiMove(box,'u');if(uiF&&uiF.getBoundingClientRect().top>=r.top-2)uiSet(null)}
     if(E('a'))uiF.click();if(E('b'))uiSet(null)}
-  else{if(E('l'))cycleCol(k,-1);if(E('r'))cycleCol(k,1);if(E('d')){uiSet($('bGo').disabled?($('slots').querySelector('.addbot')||$('gmSeg').firstChild):$('bGo'))}if(E('b')){slots.splice(k,1);renderLobby()}}
+  else{if(E('l'))cycleCol(k,-1);if(E('r'))cycleCol(k,1);if(E('d')){uiSet($('bGo').disabled?($('slots').querySelector('.addbot')||$('bMode')):$('bGo'))}if(E('b')){slots.splice(k,1);renderLobby()}}
   if(E('st')&&slots.length>=2)startMatch();
 }
 function pollLobby(){}
 
-function refreshDyn(){$('bDyn').textContent='Mobile : '+(prefs.dyn!==false?'Oui':'Non');$('bDyn').classList.toggle('on',prefs.dyn!==false)}
+function refreshDyn(){$('bDyn').textContent=prefs.dyn!==false?'Oui':'Non';$('bDyn').classList.toggle('on',prefs.dyn!==false)}
 $('bDyn').onclick=()=>{prefs.dyn=prefs.dyn===false;savePrefs();refreshDyn()};refreshDyn();
 const GMODES=[{id:'classic',n:'Classique',d:'Armes qui tombent du ciel'},{id:'fists',n:'Mains nues',d:'Uniquement les poings'},{id:'sword',n:'Épée & bouclier',d:'B (maintenu) pour se protéger'},{id:'bow',n:'Arc & bouclier',d:'Maintiens X pour bander l\'arc'},{id:'king',n:'Roi de la colline',d:'Reste seul dans la zone dorée : 12 s pour gagner la manche, on réapparaît après une chute'}];
 const gmNow=()=>GMODES.find(g=>g.id===(prefs.gm||'classic'))||GMODES[0];
 const GMICON={classic:'🔫',fists:'🥊',sword:'⚔️',bow:'🏹',king:'👑'};
-function refreshGm(){const box=$('gmSeg');if(!box.children.length){GMODES.forEach(g=>{const b=document.createElement('button');b.className='chip';b.dataset.gm=g.id;b.textContent=GMICON[g.id]+' '+g.n;b.onclick=()=>{prefs.gm=g.id;savePrefs();refreshGm();toast(g.n+' : '+g.d)};box.appendChild(b)})}
-  [...box.children].forEach(b=>b.classList.toggle('on',b.dataset.gm===gmNow().id))}
+const GMDESC={classic:'Armes qui tombent du ciel, le dernier debout gagne',fists:'Uniquement les poings',sword:'Épée, et bouclier en maintenant B',bow:'Arc à bander avec X, et bouclier',king:'Reste seul 12 s dans la zone dorée'};
+function refreshGm(){const box=$('gmSeg');if(!box.children.length){GMODES.forEach(g=>{const b=document.createElement('button');b.className='gmc';b.dataset.gm=g.id;b.innerHTML=`<i>${GMICON[g.id]}</i><b>${g.n}</b><small>${GMDESC[g.id]||g.d}</small>`;
+    b.onclick=()=>{prefs.gm=g.id;savePrefs();refreshGm();$('modes').hidden=true;uiSet($('bMode'))};box.appendChild(b)})}
+  [...box.children].forEach(b=>b.classList.toggle('on',b.dataset.gm===gmNow().id));$('modeVal').textContent=GMICON[gmNow().id]+' '+gmNow().n}
+$('bMode').onclick=()=>{refreshGm();$('modes').hidden=false;uiSet($('gmSeg').querySelector('.on'))};
+$('bSet').onclick=()=>{$('lset').hidden=false;uiSet($('sizePlus'))};
 const fpsCap=()=>prefs.fps===60?60:30;
 // mode cast : moins de mouvements d'ensemble de l'image (tremblements, grands flashs), plus faciles à compresser pour le Chromecast
 const castMode=()=>prefs.cast!==false;
 const TEAMS=[{n:'Bleus',c:'#3aa0ff'},{n:'Rouges',c:'#ff4a4a'}],teamsOn=()=>!!prefs.teams&&slots.length>=3;
-function refreshTeams(){$('bTeams').textContent=prefs.teams?'👥 2 équipes':'Chacun pour soi';$('bTeams').classList.toggle('on',!!prefs.teams)}
+function refreshTeams(){$('bTeams').querySelector('b').textContent=prefs.teams?'👥 2 équipes':'👤 Chacun pour soi';$('bTeams').classList.toggle('on',!!prefs.teams)}
 $('bTeams').onclick=()=>{prefs.teams=!prefs.teams;savePrefs();refreshTeams();renderLobby();toast(prefs.teams?'2 équipes (à partir de 3 joueurs) : touche l\'étiquette d\'équipe sur chaque joueur pour le changer de camp. Pas de dégâts entre coéquipiers.':'Chacun pour soi')};
-function refreshWin(){$('bWin').textContent='🏆 '+winTo()+' manches'}
+function refreshWin(){$('bWin').querySelector('b').textContent='🏆 '+winTo()+' manches'}
 $('bWin').onclick=()=>{prefs.win=WINS[(WINS.indexOf(winTo())+1)%WINS.length];savePrefs();refreshWin();toast('Le premier à '+winTo()+' manches gagnées remporte la partie')};
-function refreshCast(){$('bCast').textContent=castMode()?'📡 Cast optimisé':'📱 Écran direct';$('bCast').classList.toggle('on',castMode())}
+function refreshCast(){$('bCast').textContent=castMode()?'📡 Cast':'📱 Écran direct';$('bCast').classList.toggle('on',castMode())}
 $('bCast').onclick=()=>{prefs.cast=!castMode();savePrefs();refreshCast();toast(castMode()?'Optimisé pour le cast : pas de tremblement d\'écran, flashs et particules réduits':'Écran direct (câble HDMI, télé) : tous les effets')};
 function refreshFps(){$('bFps').textContent=fpsCap()===30?'30 (projecteur)':'60 (fluide)';$('bFps').classList.toggle('on',fpsCap()===30)}
 $('bFps').onclick=()=>{prefs.fps=fpsCap()===30?60:30;savePrefs();refreshFps();toast(fpsCap()===30?'30 images/s : idéal pour un vidéoprojecteur ou le cast, et moins de travail pour le téléphone':'60 images/s : plus fluide sur un écran rapide, mais plus gourmand')};
