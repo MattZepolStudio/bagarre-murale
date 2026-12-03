@@ -14,7 +14,7 @@ function trialTerrain(){
   const wl=wallsOf(m);trL=wl?wl.l*W:0;trR=wl?wl.r*W:W;add(trL,-600,trL,H+600);add(trR,H+600,trR,-600);
   trSegs=S;trHaz=R.filter(r=>r.t==='s'||r.t==='l');
   // portes : départ, 2 points de passage, arrivée (des lignes verticales à franchir)
-  const xs=[trL+90,trL+(trR-trL)*.36,trL+(trR-trL)*.66,trR-70];trGates=xs.map((x,i)=>({x,y:surfAt(x,60),kind:i===0?'start':i===3?'end':'cp'}));
+  const xs=gatesOf(m).map(v=>clamp(v*W,trL+30,trR-30)),n=xs.length;trGates=xs.map((x,i)=>({x,y:surfAt(x,60),kind:i===0?'start':i===n-1?'end':'cp'}));
 }
 // première surface sous y0 à l'abscisse x
 function surfAt(x,y0){let best=H+200;for(const s of trSegs){if(s.ax===s.bx)continue;const lo=Math.min(s.ax,s.bx),hi=Math.max(s.ax,s.bx);if(x<lo||x>hi)continue;const y=s.ay+(s.by-s.ay)*(x-s.ax)/(s.bx-s.ax);if(y>=y0&&y<best)best=y}return best}
@@ -125,7 +125,7 @@ function trialCleanup(){if(G&&G.kind==='trial')G.players.forEach(p=>trEngine(p,t
 /* ---------- rendu ---------- */
 function trialDraw(){const g=G;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   ctx.save();if(g.shake>0&&!castMode())ctx.translate((Math.random()-.5)*g.shake,(Math.random()-.5)*g.shake);
-  drawLevel();
+  drawLevel();if(typeof drawBrk==='function')drawBrk();
   for(const h of trHaz)if(h.inv&&h.t==='l'){ctx.fillStyle='rgba(255,70,20,.35)';ctx.fillRect(h.x,h.y,h.w,h.h)}
   // portes
   trGates.forEach((gt,i)=>{const passed=g.players.some(p=>p.cp>=i),y=gt.y>H?H-10:gt.y;ctx.lineWidth=4;
@@ -144,9 +144,10 @@ function trialDraw(){const g=G;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
     ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle=p.col;ctx.font='900 18px system-ui';ctx.fillText(p.name,x+12,y+22);
     ctx.fillStyle=p.done?'#4dff6a':'#fff';ctx.font='800 18px system-ui';ctx.textAlign='right';ctx.fillText((p.done?'🏁 ':'')+fmtT(p.time),x+cw-12,y+22);
     for(let i=0;i<winTo();i++){ctx.fillStyle=i<g.score[k]?'#ffd23a':'#3a3a3a';ctx.beginPath();ctx.arc(x+18+i*14,y+38,5,0,7);ctx.fill()}
-    ctx.textAlign='right';ctx.fillStyle='#8a9';ctx.font='700 13px system-ui';ctx.fillText(`porte ${Math.min(p.cp,3)}/3`,x+cw-12,y+42)});
+    ctx.textAlign='right';ctx.fillStyle='#8a9';ctx.font='700 13px system-ui';ctx.fillText(`porte ${Math.min(p.cp,trGates.length-1)}/${trGates.length-1}`,x+cw-12,y+42)});
   const rec=(prefs.trialBest||{})['trial:'+store.cur];if(rec){ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='700 16px system-ui';ctx.fillText(`Record : ${fmtT(rec.t)} (${rec.n})`,W/2,84)}
-  if(g.phase==='count'){big('TRIAL · COURSE '+g.round,H*.3,56,'#fff');big('A / RT : gaz · X : sauter · B / LT : frein · ◀ ▶ : se pencher · Y : porte précédente (2× : passer, +10 s)',H*.42,22,'#aaa');big(''+Math.max(1,Math.ceil(g.pt)),H*.6,110,'#ffd23a')}
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  if(g.phase==='count'){big('TRIAL · COURSE '+g.round,H*.3,56,'#fff');big('A / RT gaz · X saut · B frein · ◀ ▶ pencher · Y porte',H*.42,26,'#aaa');big(''+Math.max(1,Math.ceil(g.pt)),H*.6,110,'#ffd23a')}
   if(g.phase==='end')big(g.firstDone?`${g.firstDone.name} gagne la course`:'Course terminée',H*.4,54,g.firstDone?g.firstDone.col:'#fff');
 }
 function drawBike(p){const K=p.K,R=p.R,F=p.F,T=p.T,rw=14*K,col=p.col;
