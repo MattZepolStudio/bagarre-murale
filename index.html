@@ -207,14 +207,14 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
   <button id="phCorners">Régler les coins</button>
   <button id="phKs">📐 Redresser : Oui</button>
   <button id="phTap" class="pri">👆 Toucher un meuble</button>
-  <button id="phDetect">✨ Tout détecter (essai)</button>
+  <button id="phScan">🔦 Scanner les meubles</button>
   <button id="phSens">Sensibilité : moyenne</button>
   <button id="phAlpha">Photo : forte</button>
   <button id="phNext" class="pri">✓ Les coins sont bons</button>
 </div>
 
 <div id="cam" class="scr" hidden style="background:transparent">
-  <p class="step">Étape 1 sur 3 · Photo du mur</p>
+  <p class="step" id="camStep">Étape 1 sur 3 · Photo du mur</p>
   <video id="vid" playsinline muted autoplay></video>
   <p class="sub" id="camMsg"></p>
   <div class="row">
@@ -308,7 +308,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 19:20';
+const VERSION='2026-12-03 19:45';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -461,7 +461,7 @@ function refreshEd(){
   $('bPhoto').classList.toggle('on',edView==='photo');$('bPhoto').textContent=map().photo?(edView==='photo'?'📷 Vue mur':'📷 Vue photo'):'📷 Photo';
   const ph=mode==='editor'&&edView==='photo';$('phbar').hidden=!ph;$('phtop').hidden=!ph;applyKS();
   $('phKs').textContent=map().ks?'📐 Redresser : Oui':'📐 Redresser : Non';$('phKs').classList.toggle('on',!!map().ks);
-  if(ph){const c=phStep==='corners';$('phtop').style.top=c?'50%':'';$('phtop').style.transform=c?'translate(-50%,-50%)':'';$('phCorners').hidden=c;$('phAlpha').hidden=c;$('phKs').hidden=c;$('phDetect').hidden=c;$('phTap').hidden=c;$('phTap').classList.toggle('on',phTap);$('phTap').textContent=phTap?'👆 Touche le dessus d\'un meuble… (fini)':'👆 Toucher un meuble';$('phSens').hidden=c;$('phNext').textContent=c?'✓ Les coins sont bons':'✓ Terminé : voir sur le mur';
+  if(ph){const c=phStep==='corners';$('phtop').style.top=c?'50%':'';$('phtop').style.transform=c?'translate(-50%,-50%)':'';$('phCorners').hidden=c;$('phAlpha').hidden=c;$('phKs').hidden=c;$('phScan').hidden=c;$('phTap').hidden=c;$('phTap').classList.toggle('on',phTap);$('phTap').textContent=phTap?'👆 Touche le dessus d\'un meuble… (fini)':'👆 Toucher un meuble';$('phSens').hidden=c;$('phNext').textContent=c?'✓ Les coins sont bons':'✓ Terminé : voir sur le mur';
     $('phStepLbl').textContent=c?'Étape 2 sur 3 · Repérer le cadre':'Étape 3 sur 3 · Tracer tes meubles';
     $('phHelp').textContent=c?(phFound?'J\'ai repéré les 4 carrés de couleur ✓ Vérifie que chaque rond est sur le carré de sa couleur.':'Fais glisser chaque rond sur le carré de la même couleur (1 rouge, 2 vert, 3 rose, 4 jaune).')
       :'Photo redressée en plein écran : trace autour de tes meubles, fais glisser une forme pour la déplacer, tire le rond blanc ⤡ pour l\'agrandir.'}
@@ -480,8 +480,8 @@ $('bFold').onclick=()=>{const e=$('edbar');e.classList.toggle('mini');$('bFold')
 $('bPhoto').onclick=()=>{if(!map().photo||!map().cornerRef){openCam();return}edView=edView==='photo'?'wall':'photo';phStep='draw';sel=-1;updSel();refreshEd()};
 $('phRetake').onclick=()=>openCam();
 let detSens=1;const SENSN=['faible','moyenne','forte'];
-$('phSens').onclick=()=>{detSens=(detSens+1)%3;$('phSens').textContent='Sensibilité : '+SENSN[detSens];if(map().rects.some(r=>r.auto))detectFurniture()};
-$('phDetect').onclick=()=>{phTap=false;detectFurniture()};
+$('phSens').onclick=()=>{detSens=(detSens+1)%3;$('phSens').textContent='Sensibilité : '+SENSN[detSens];if(lastScan&&map().rects.some(r=>r.auto)){scanShapes(lastScan);toast('Sensibilité '+SENSN[detSens]+' appliquée au dernier scan')}};
+$('phScan').onclick=()=>{phTap=false;openCam('scan')};
 let phTap=false;
 $('phTap').onclick=()=>{phTap=!phTap;refreshEd();if(phTap)toast('Touche le bord du dessus d\'un meuble sur la photo (le haut d\'une étagère, d\'une table…) : une plateforme se pose dessus. Un meuble par toucher.')};
 // photo redressée à la taille voulue (mêmes coordonnées que le jeu)
@@ -490,19 +490,20 @@ function photoGrid(GW){const m=map(),im=photoImg();if(!im||!im.naturalWidth)retu
   if(m.ks){const R=m.ks.r;x.drawImage(im,R[0],R[1],R[2],R[3],0,0,GW,GH)}else{const r=rectified();if(!r)return null;x.drawImage(r,0,0,GW,GH)}
   return{d:x.getImageData(0,0,GW,GH).data,GW,GH}}
 // toucher un meuble : on cherche le bord horizontal le plus net près du doigt, puis on le suit à gauche et à droite
-function tapDetect(p){
-  const P=photoGrid(480);if(!P){toast('Prends d\'abord une photo');return}const{d,GW,GH}=P,k=GW/W;
-  const L=new Float32Array(GW*GH);for(let i=0;i<GW*GH;i++)L[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;
+// bord horizontal le plus net près de (tx,ty) dans la grille photo, puis suivi à gauche et à droite
+function edgeAt(P,tx,ty,R,minS){const{d,GW,GH}=P,k=GW/W;
   const gr=(X,y)=>{if(X<1||X>=GW-1||y<2||y>=GH-2)return 0;let s=0;for(let c=0;c<3;c++)s+=Math.abs(d[((y+2)*GW+X)*4+c]+d[((y+1)*GW+X)*4+c]-d[((y-1)*GW+X)*4+c]-d[((y-2)*GW+X)*4+c]);return s/2};
-  const tx=Math.round(p.x*k),ty=Math.round(p.y*k),R=Math.round(55*k);let by=-1,bs=0;
-  for(let y=Math.max(3,ty-R);y<=Math.min(GH-3,ty+R);y++){let s=0;for(let X=tx-5;X<=tx+5;X++)s+=gr(X,y);s/=11;s*=1-.35*Math.abs(y-ty)/R;if(s>bs){bs=s;by=y}}
-  if(by<0||bs<28){toast('Pas de bord net à cet endroit : touche pile sur le haut du meuble, ou trace la plateforme à la main');return}
-  const th=Math.max(18,bs*.33),ys=[by];
+  let by=-1,bs=0;for(let y=Math.max(3,ty-R);y<=Math.min(GH-3,ty+R);y++){let s=0;for(let X=tx-5;X<=tx+5;X++)s+=gr(X,y);s/=11;s*=1-.35*Math.abs(y-ty)/R;if(s>bs){bs=s;by=y}}
+  if(by<0||bs<minS)return null;const th=Math.max(18,bs*.33),ys=[by];
   const trace=dir=>{let X=tx,y=by,miss=0,last=tx;while(true){X+=dir;if(X<1||X>=GW-1)break;let bv=0,bY=y;for(let j=-1;j<=1;j++){const v=gr(X,y+j);if(v>bv){bv=v;bY=y+j}}
-      if(bv>=th){y=bY;miss=0;last=X;ys.push(y)}else if(++miss>Math.round(6*k*2.5))break}return last};
-  const x0=trace(-1),x1=trace(1);if((x1-x0)/k<40){toast('Bord trop court : touche un autre endroit du dessus du meuble');return}
-  ys.sort((a,b)=>a-b);const y=ys[Math.floor(ys.length*.25)]+1;
-  map().rects.push({x:x0/GW,y:y/GH,w:(x1-x0+1)/GW,h:14/H,t:'p',inv:true});sel=map().rects.length-1;save();updSel();
+      if(bv>=th){y=bY;miss=0;last=X;ys.push(y)}else if(++miss>Math.round(15*k))break}return last};
+  const x0=trace(-1),x1=trace(1);ys.sort((a,b)=>a-b);return{x0,x1,y:ys[Math.floor(ys.length*.25)]+1,bs}}
+function tapDetect(p){
+  const P=photoGrid(480);if(!P){toast('Prends d\'abord une photo');return}const{GW,GH}=P,k=GW/W;
+  const e=edgeAt(P,Math.round(p.x*k),Math.round(p.y*k),Math.round(55*k),28);
+  if(!e){toast('Pas de bord net à cet endroit : touche pile sur le haut du meuble, ou trace la plateforme à la main');return}
+  if((e.x1-e.x0)/k<40){toast('Bord trop court : touche un autre endroit du dessus du meuble');return}
+  map().rects.push({x:e.x0/GW,y:e.y/GH,w:(e.x1-e.x0+1)/GW,h:14/H,t:'p',inv:true});sel=map().rects.length-1;save();updSel();
   toast('Plateforme posée ✓ Touche un autre meuble, ou « fini » pour arrêter');SFX.beep&&SFX.beep()}
 /* ---------- détection automatique des meubles sur la photo redressée ----------
  1) la couleur la plus fréquente = le mur ; 2) ce qui s'en distingue = objets ; 3) le sol suit le dessus de ce qui touche le bas ;
@@ -736,14 +737,17 @@ function rectified(){
 function banner(t){ctx.font='24px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const w=ctx.measureText(t).width+40;ctx.fillStyle='rgba(0,0,0,.75)';rr(W/2-w/2,H-130,w,46,12);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(t,W/2,H-107)}
 let stream=null;
 const CAMMSG="Place-toi bien en face du mur, prends le téléphone en main et recule jusqu'à voir dans l'aperçu tout le cadre blanc projeté avec ses 4 carrés de couleur. Touche « Prendre la photo » puis ne bouge plus jusqu'au bip aigu final (2 secondes après le décompte, le temps que le mur n'affiche plus que le cadre).";
-async function openCam(){
-  setMode('cam');$('camMsg').textContent=CAMMSG;
+let camFor='photo',camPat=0;
+const SCANMSG="Scan des meubles : cale bien le téléphone (posé sur un meuble ou contre un mur) pour voir tout le cadre projeté, puis touche « Scanner ». Le mur va afficher du noir puis un motif à carreaux : ne bouge plus jusqu'au double bip.";
+async function openCam(f){camFor=f==='scan'?'scan':'photo';camPat=0;
+  setMode('cam');$('camMsg').textContent=camFor==='scan'?SCANMSG:CAMMSG;$('camStep').textContent=camFor==='scan'?'🔦 Scan des meubles':'Étape 1 sur 3 · Photo du mur';
+  $('camShot').textContent=camFor==='scan'?'🔦 Scanner':'📸 Prendre la photo';document.querySelector('label[for=camFile]').style.display=camFor==='scan'?'none':'';
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});const v=$('vid');v.srcObject=stream;await v.play()}
   catch(e){$('camMsg').textContent="Impossible d'ouvrir la caméra ici. Tu peux importer une photo du mur prise avec le cadre blanc projeté."}
 }
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 $('camCancel').onclick=()=>{setMode('editor')};
-$('camShot').onclick=()=>{const v=$('vid');if(!stream||!v.videoWidth){toast('La caméra n\'est pas prête');return}let n=3;const b=$('camShot');b.disabled=true;
+$('camShot').onclick=()=>{const v=$('vid');if(!stream||!v.videoWidth){toast('La caméra n\'est pas prête');return}if(camFor==='scan'){runScan(v);return}let n=3;const b=$('camShot');b.disabled=true;
   const tick=()=>{if(mode!=='cam'){b.disabled=false;return}if(n>0){b.textContent='📸 '+n;SFX.beep();n--;setTimeout(tick,700)}else{b.textContent='📸 Prendre la photo';$('cam').style.opacity=0;setTimeout(()=>{b.disabled=false;SFX.go();usePhoto(v,v.videoWidth,v.videoHeight);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}$('cam').style.opacity=''},castMode()?2000:600)}};tick()};
 $('camFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{usePhoto(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f);e.target.value=''};
 function usePhoto(src,w0,h0){
@@ -778,8 +782,81 @@ function findCorners(x,w,h){
   if(n<40||area<w*h*.05)return[[w*.15,h*.15],[w*.85,h*.15],[w*.85,h*.85],[w*.15,h*.85]];
   return[[tl[0],tl[1]],[tr[0],tr[1]],[br[0],br[1]],[bl[0],bl[1]]];
 }
+/* ---------- scan des meubles par lumière structurée ----------
+ On projette un motif aléatoire de carreaux blancs (photo A) puis son inverse (photo B). A − B ne garde que la lumière du projecteur,
+ la déco disparaît. Sur le mur, le motif tombe exactement là où on l'attend ; sur un meuble qui dépasse, il est décalé (le projecteur
+ et le téléphone ne voient pas sous le même angle) ; dans l'ombre d'un meuble, il n'y a plus de lumière du tout. */
+const SBS=20;let patC=null,lastScan=null;
+function scanPat(){const nx=Math.ceil(W/SBS),ny=Math.ceil(H/SBS);if(patC&&patC.nx===nx&&patC.ny===ny)return patC;
+  let a=987654321;const rnd2=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const on=new Uint8Array(nx*ny),ign=new Uint8Array(nx*ny),mb=Math.ceil(MKS/SBS)+1;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;on[k]=rnd2()<.5?1:0;if(i<1||j<1||i>=nx-1||j>=ny-1||(i<mb||i>=nx-mb)&&(j<mb||j>=ny-mb))ign[k]=1}
+  return patC={nx,ny,on,ign}}
+function grabFrame(src,w0,h0){const k=Math.min(1,1024/Math.max(w0,h0)),w=Math.round(w0*k),h=Math.round(h0*k),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);return{x,w,h}}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function runScan(v){const b=$('camShot');b.disabled=true;
+  for(let n=3;n>0;n--){b.textContent='🔦 '+n;SFX.beep();await wait(700);if(mode!=='cam'){b.disabled=false;return}}
+  const D=castMode()?2100:700;$('cam').style.opacity=0;camPat=1;await wait(D);const A=grabFrame(v,v.videoWidth,v.videoHeight);SFX.beep();
+  camPat=2;await wait(D);const B=grabFrame(v,v.videoWidth,v.videoHeight);camPat=0;SFX.go();try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}
+  $('cam').style.opacity='';b.disabled=false;b.textContent='🔦 Scanner';
+  const r=scanProcess(A,B);if(!r)return;setMode('editor');edView='photo';phStep='draw';refreshEd()}
+function scanProcess(A,B){
+  const fm=findMarkers(A.x,A.w,A.h);if(!fm.ok){toast('Je ne vois pas les 4 carrés de couleur sur le scan : recule ou recadre, et recommence');return null}
+  const N2P=homog(mkRef(),fm.pts),P=scanPat(),{nx,ny}=P,da=A.x.getImageData(0,0,A.w,A.h).data,db=B.x.getImageData(0,0,B.w,B.h).data;
+  const lum=(d,X,Y)=>{X=Math.round(X);Y=Math.round(Y);if(X<0||Y<0||X>=A.w||Y>=A.h)return 0;const i=(Y*A.w+X)*4;return d[i]*.3+d[i+1]*.59+d[i+2]*.11};
+  const dv=new Float32Array(nx*ny);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let s2=0;for(const a of[.3,.5,.7])for(const c of[.3,.5,.7]){const[X,Y]=hap(N2P,(i+a)*SBS/W,(j+c)*SBS/H);s2+=lum(da,X,Y)-lum(db,X,Y)}dv[j*nx+i]=s2/9}
+  const sc={nx,ny,dv};scanShapes(sc);return sc}
+function scanShapes(sc){lastScan=sc;const{nx,ny,dv}=sc,P=scanPat(),N=nx*ny;
+  // chaque carreau doit être plus clair sur la photo où il était allumé : sinon il est « faux » (motif décalé par un objet)
+  const en=[];for(let k=0;k<N;k++)if(!P.ign[k])en.push(Math.abs(dv[k]));en.sort((a,b)=>a-b);const Ew=en[en.length>>1]||0;
+  if(Ew<6){toast('Le motif projeté est trop peu visible sur le scan : baisse la lumière, cale le téléphone et recommence');return}
+  const bad=new Uint8Array(N),lit=new Uint8Array(N);for(let k=0;k<N;k++){if(P.ign[k])continue;lit[k]=Math.abs(dv[k])>Ew*.3?1:0;bad[k]=lit[k]&&(P.on[k]?dv[k]<0:dv[k]>0)?1:0}
+  let good=0,tot=0;for(let k=0;k<N;k++)if(lit[k]){tot++;if(!bad[k])good++}
+  if(tot<N*.2||good<tot*.55){toast('Le scan est flou ou a bougé : cale bien le téléphone et recommence');return}
+  const need=[3,2,2][detSens],minLit=[5,4,3][detSens];
+  let mask=new Uint8Array(N);
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(P.ign[k])continue;let nb=0,nl=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const I=i+a,J=j+b;if(I<0||J<0||I>=nx||J>=ny)continue;const q=J*nx+I;if(P.ign[q]||!lit[q])continue;nl++;nb+=bad[q]}
+    if(nl>=minLit&&(bad[k]&&nb>=need||nb>=need+2))mask[k]=1}
+  // nettoyage : on bouche les trous d'un carreau à l'horizontale, on retire les points isolés
+  const morph=(src,dil)=>{const o=new Uint8Array(N);for(let y=0;y<ny;y++)for(let X=0;X<nx;X++){let v=dil?0:1;for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){const yy=y+j,xx=X+k;const s2=(yy<0||yy>=ny||xx<0||xx>=nx||P.ign[yy*nx+xx])?(dil?0:1):src[yy*nx+xx];if(dil)v|=s2;else v&=s2}o[y*nx+X]=v&&!P.ign[y*nx+X]?1:0}return o};
+  mask=morph(morph(mask,true),false);
+  {const o=new Uint8Array(N);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(!mask[k])continue;let c=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const I=i+a,J=j+b;if((a||b)&&I>=0&&J>=0&&I<nx&&J<ny&&mask[J*nx+I])c++}if(c>=2)o[k]=1}mask=o}
+  const m=map(),toMap=m.ks&&m.corners&&m.cornerRef?(()=>{const R=m.ks.r,S2P=homog(m.cornerRef,m.corners);return(x,y)=>{const[a,b]=hap(S2P,x,y);return[(a-R[0])/R[2],(b-R[1])/R[3]]}})():(x,y)=>[x,y];
+  shapesFromMask(mask,nx,ny,P.ign,toMap,true)}
+// à partir d'un masque « objet » (grille GW×GH sur l'image projetée) : sol qui suit le dessus de ce qui touche le bas + plateformes/blocs
+function shapesFromMask(mask,GW,GH,ign,conv,refine){
+  const m=map(),N=GW*GH,bh=1;snapP=null;
+  const top=new Array(GW);for(let X=0;X<GW;X++){let y=GH-1;while(y>0&&ign[y*GW+X]&&!mask[y*GW+X])y--;for(let g=0;g<2&&y>2&&!mask[y*GW+X]&&(mask[(y-1)*GW+X]||mask[(y-2)*GW+X]);g++)y--;const y0=y;while(y>bh&&mask[y*GW+X])y--;top[X]=y===y0?GH:y+1}
+  const tops=top.map((v,X)=>{const a=[top[Math.max(0,X-1)],v,top[Math.min(GW-1,X+1)]].sort((p,q)=>p-q);return a[1]});
+  const pts=tops.map((v,X)=>[X,v]);const dp=(a,b,out)=>{let mi=-1,md=0;const[x1,y1]=pts[a],[x2,y2]=pts[b];for(let i=a+1;i<b;i++){const[x0,y0]=pts[i];const dd=Math.abs((y2-y1)*x0-(x2-x1)*y0+x2*y1-y2*x1)/Math.hypot(y2-y1,x2-x1);if(dd>md){md=dd;mi=i}}
+    if(md>.9){dp(a,mi,out);out.push(pts[mi]);dp(mi,b,out)}};const keep=[pts[0]];dp(0,GW-1,keep);keep.push(pts[GW-1]);
+  let fp=keep.map(([X,y])=>conv((X+.5)/GW,Math.min(1,y/GH)));fp.sort((a,b)=>a[0]-b[0]);fp[0][0]=0;fp[fp.length-1][0]=1;fp=fp.map(([x,y])=>[clamp(x,0,1),clamp(y,0,1)]);
+  if(refine){const P=photoGrid(480);if(P)for(let i=0;i<fp.length-1;i++){const[a0,b0]=fp[i],[a1,b1]=fp[i+1];if(Math.abs(b0-b1)<.012&&b0<.97&&a1-a0>.02){const e=edgeAt(P,Math.round((a0+a1)/2*P.GW),Math.round(b0*P.GH),Math.round(P.GH*SBS*1.6/H),30);if(e){fp[i][1]=fp[i+1][1]=e.y/P.GH}}}}
+  const lab=new Int32Array(N).fill(-1),objs=[];
+  for(let y=0;y<GH;y++)for(let X=0;X<GW;X++){const i=y*GW+X;if(!mask[i]||lab[i]>=0||y>=tops[X]-1)continue;const st=[i];lab[i]=objs.length;let x0=X,x1=X,y0=y,y1=y,n=0;
+    while(st.length){const q=st.pop(),qx=q%GW,qy=(q-qx)/GW;n++;x0=Math.min(x0,qx);x1=Math.max(x1,qx);y0=Math.min(y0,qy);y1=Math.max(y1,qy);
+      for(const[ax,ay]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=qx+ax,ny=qy+ay;if(nx<0||ny<0||nx>=GW||ny>=GH)continue;const j=ny*GW+nx;if(mask[j]&&lab[j]<0&&ny<tops[nx]-1){lab[j]=objs.length;st.push(j)}}}
+    objs.push({x0,x1,y0,y1,n})}
+  const add=(x,y,w,h,t)=>{const q=[conv(x,y),conv(x+w,y),conv(x+w,y+h),conv(x,y+h)],xs=q.map(p=>p[0]),ys=q.map(p=>p[1]);const r={x:Math.min(...xs),y:Math.min(...ys),w:Math.max(...xs)-Math.min(...xs),h:Math.max(...ys)-Math.min(...ys),t,inv:true,auto:true};
+    if(t==='p'){r.h=14/H;if(refine)snapTop(r)}m.rects.push(r)};
+  m.rects=m.rects.filter(r=>!r.auto);let np=0,nb=0;
+  for(let oi=0;oi<objs.length;oi++){const o=objs[oi],w=o.x1-o.x0+1,h=o.y1-o.y0+1;if(o.n<3||w<2)continue;
+    if(h>GH*.3&&w>GW*.12){add(o.x0/GW,o.y0/GH,w/GW,h/GH,'b');nb++;continue}
+    const tp=[];for(let X=o.x0;X<=o.x1;X++){let y=o.y0;while(y<=o.y1&&lab[y*GW+X]!==oi)y++;tp.push(y<=o.y1?y:null)}
+    let st=0;for(let i=1;i<=tp.length;i++){const brk=i===tp.length||tp[i]===null||tp[st]===null||Math.abs(tp[i]-tp[i-1])>1;
+      if(brk){if(tp[st]!==null&&i-st>=2){const y=Math.min(...tp.slice(st,i));add((o.x0+st)/GW,y/GH,(i-st)/GW,0,'p');np++}st=i}}}
+  m.floor=true;m.floorInv=true;m.floorPts=fp;fpVer++;save();sel=-1;updSel();refreshEd();
+  toast(`🔦 Sol suivi sur ${fp.length} points, ${np} plateforme${np>1?'s':''} et ${nb} bloc${nb>1?'s':''} trouvés (invisibles). Corrige ou supprime ce qui ne va pas.`);
+}
+// recale le dessus d'une plateforme sur le bord net le plus proche de la photo (la grille du scan est un peu grossière)
+let snapP=null;
+function snapTop(r){if(!snapP)snapP={g:photoGrid(480)};const P=snapP.g;if(!P)return;const{GW,GH}=P;
+  const cx=Math.round((r.x+r.w/2)*GW),w0=r.w*GW,e=edgeAt(P,cx,Math.round(r.y*GH),Math.round(GH*SBS*1.6/H),30);if(!e)return;
+  r.y=e.y/GH;const x0=Math.max(e.x0,r.x*GW-w0*.6),x1=Math.min(e.x1,(r.x+r.w)*GW+w0*.6);if(x1-x0>w0*.5){r.x=x0/GW;r.w=(x1-x0+1)/GW}}
 function drawCamFrame(){
-  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#fff';ctx.lineWidth=12;ctx.strokeRect(6,6,W-12,H-12);
+  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  if(camPat){const P=scanPat();ctx.fillStyle='#fff';for(let j=0;j<P.ny;j++)for(let i=0;i<P.nx;i++)if(!P.ign[j*P.nx+i]&&(P.on[j*P.nx+i]?camPat===1:camPat===2))ctx.fillRect(i*SBS,j*SBS,SBS,SBS)}ctx.strokeStyle='#fff';ctx.lineWidth=12;ctx.strokeRect(6,6,W-12,H-12);
   [[0,0],[W-MKS,0],[W-MKS,H-MKS],[0,H-MKS]].forEach(([x,y],i)=>{ctx.fillStyle=MKC[i];ctx.fillRect(x,y,MKS,MKS);ctx.fillStyle='#000';ctx.font='900 46px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(''+(i+1),x+MKS/2,y+MKS/2+2)});
 }
 
