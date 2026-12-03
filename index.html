@@ -16,6 +16,7 @@ canvas{position:fixed;left:0;top:0;display:block;touch-action:none}
 button,.btn{font:inherit;color:#fff;background:#111;border:2px solid #444;border-radius:12px;padding:10px 16px;font-weight:700;cursor:pointer;touch-action:manipulation;display:inline-block}
 button:active,.btn:active{transform:scale(.96)}
 button.pri{border-color:#2ef2ff;color:#000;background:#2ef2ff}
+.pfocus{outline:3px solid #ffe23b!important;outline-offset:3px;box-shadow:0 0 14px #ffe23b}
 button.on{border-color:#2ef2ff;color:#2ef2ff}
 button:disabled{opacity:.35}
 .scr{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;text-align:center;background:rgba(0,0,0,.82)}
@@ -83,6 +84,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
     <button id="bPlay" class="pri">🎮 Jouer</button>
   </div>
   <div class="row"><button id="bFull">⛶ Plein écran</button><button id="bInstall" hidden>📲 Installer</button><button id="bHelp">Aide</button><button id="bCtl0">Commandes</button><button id="bMaps">Cartes</button></div>
+  <p class="sub small">🎮 Manette : flèches pour choisir, <b>A</b> pour valider</p>
   <p class="sub small" id="mapLabel">Carte : <b id="mName"></b></p>
   <p class="sub small" id="verLabel"></p>
   <button id="bUpdate" class="pri" hidden></button>
@@ -143,7 +145,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <div id="lobby" class="scr" hidden>
   <h2>Qui joue ?</h2>
   <div class="slots" id="slots"></div>
-  <p class="sub small">Manette : <b>A</b> rejoindre · <b>◀ ▶</b> couleur · <b>B</b> quitter · <b>START</b> lancer. Clavier : <b>F</b> (J1) / <b>K</b> (J2). Touche un nom pour le changer.</p>
+  <p class="sub small">Manette : <b>A</b> rejoindre · <b>◀ ▶</b> couleur · <b>▼</b> aller sur les boutons (<b>A</b> valider, <b>▲</b> revenir) · <b>B</b> quitter · <b>START</b> lancer. Clavier : <b>F</b> (J1) / <b>K</b> (J2). Touche un nom pour le changer.</p>
   <div class="row">
     <button id="bLBack">Retour</button>
     <button id="bCtl">Commandes</button>
@@ -217,7 +219,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 15:50';
+const VERSION='2026-12-03 16:05';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d');
 const W=1600;let H=900,S=1,DPR=1;
@@ -645,15 +647,42 @@ function renderLobby(){
 function join(c){if(slots.length>=4||(c.type!=='bot'&&slots.some(s=>s.type===c.type&&s.i===c.i)))return;const k=slots.length;
   c.name=c.type==='bot'?'Bot '+(slots.filter(s=>s.type==='bot').length+1):(prefs.names[k]||'J'+(k+1));c.col=freeCol(k,prefs.cols[k]??k);slots.push(c);SFX.join();renderLobby()}
 function cycleCol(k,d){const c=slots[k];if(!c)return;const taken=slots.filter((s,j)=>j!==k).map(s=>s.col);let n=c.col;for(let t=0;t<PAL.length;t++){n=(n+d+PAL.length)%PAL.length;if(!taken.includes(n))break}c.col=n;if(c.type!=='bot'){prefs.cols[k]=n;savePrefs()}renderLobby()}
-function pollLobby(){
-  pads().forEach(gp=>{if(!gp)return;const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);let mx=gp.axes[0]||0;if(b(14))mx=-1;if(b(15))mx=1;
-    const cur={a:b(0),b:b(1),st:b(9),l:mx<-.5,r:mx>.5},pv=lobbyPrev[gp.index]||{};const k=slots.findIndex(s=>s.type==='pad'&&s.i===gp.index);
-    if(cur.a&&!pv.a&&k<0)join({type:'pad',i:gp.index});
-    if(cur.b&&!pv.b&&k>=0){slots.splice(k,1);renderLobby()}
-    if(k>=0&&cur.l&&!pv.l)cycleCol(k,-1);if(k>=0&&cur.r&&!pv.r)cycleCol(k,1);
-    if(cur.st&&!pv.st&&slots.length>=2)startMatch();
-    lobbyPrev[gp.index]=cur});
+/* ---------- menus à la manette : flèches pour choisir, A pour valider, B pour revenir ---------- */
+let uiF=null;
+function padState(gp){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const x=gp.axes[0]||0,y=gp.axes[1]||0;
+  return{a:b(0),b:b(1),st:b(9),l:b(14)||x<-.55,r:b(15)||x>.55,u:b(12)||y<-.55,d:b(13)||y>.55}}
+function uiButtons(box){return[...box.querySelectorAll('button')].filter(e=>!e.disabled&&!e.hidden&&e.offsetParent!==null)}
+function uiSet(e){if(uiF)uiF.classList.remove('pfocus');uiF=e||null;if(uiF){uiF.classList.add('pfocus');try{uiF.scrollIntoView({block:'nearest'})}catch(_){}}}
+function uiMove(box,dir){const L=uiButtons(box);if(!L.length)return;if(!uiF||!L.includes(uiF)){uiSet(L.find(e=>e.classList.contains('pri'))||L[0]);return}
+  const a=uiF.getBoundingClientRect(),ax=a.left+a.width/2,ay=a.top+a.height/2;let best=null,bd=1e9;
+  for(const e of L){if(e===uiF)continue;const r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay;
+    const hz=dir==='l'||dir==='r',main=dir==='l'?-dx:dir==='r'?dx:dir==='u'?-dy:dy,overlap=hz?(r.top<a.bottom&&r.bottom>a.top):(r.left<a.right&&r.right>a.left),side=overlap?0:(hz?Math.abs(dy):Math.abs(dx))*3+80;if(main<=4)continue;const sc=main+side;if(sc<bd){bd=sc;best=e}}
+  if(best)uiSet(best)}
+function uiBox(){for(const id of['ctl','help','maps'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
+const uiPrev={};
+function uiPoll(){
+  const box=uiBox(),P=pads();
+  if(!box){if(uiF)uiSet(null);P.forEach(gp=>{if(gp)uiPrev[gp.index]=padState(gp)});return}
+  if(uiF&&!box.contains(uiF))uiSet(null);
+  P.forEach(gp=>{if(!gp)return;const cur=padState(gp),pv=uiPrev[gp.index]||{};uiPrev[gp.index]=cur;
+    const E=k=>cur[k]&&!pv[k];
+    if(box.id==='lobby'){lobbyPad(gp.index,cur,pv,E);return}
+    for(const d of['l','r','u','d'])if(E(d))uiMove(box,d);
+    if(E('a')){if(!uiF)uiMove(box,'d');if(uiF){const f=uiF;f.click();if(f.id==='bPlay'||f.id==='bEdPlay')join({type:'pad',i:gp.index})}}
+    if(E('b')){if(box.classList.contains('sheet'))box.hidden=true;else if(box.id==='ov'&&G&&G.phase!=='over')setPause(false);uiSet(null)}
+    if(E('st')&&box.id==='ov'){if(G&&G.phase==='over')startMatch();else if(G)setPause(false)}});
 }
+// salon : A rejoindre ; ◀ ▶ couleur ; ▼ pour aller sur les boutons (Lancer, + Mannequin, Mode…), ▲ pour revenir aux couleurs ; START lance
+function lobbyPad(i,cur,pv,E){
+  const k=slots.findIndex(s=>s.type==='pad'&&s.i===i),box=$('lobby'),onBtn=uiF&&box.contains(uiF);
+  if(k<0){if(E('a'))join({type:'pad',i});return}
+  if(onBtn){for(const d of['l','r','d'])if(E(d))uiMove(box,d);
+    if(E('u')){const r=uiF.getBoundingClientRect();uiMove(box,'u');if(uiF&&uiF.getBoundingClientRect().top>=r.top-2)uiSet(null)}
+    if(E('a'))uiF.click();if(E('b'))uiSet(null)}
+  else{if(E('l'))cycleCol(k,-1);if(E('r'))cycleCol(k,1);if(E('d')){uiSet($('bGo').disabled?$('bBot'):$('bGo'))}if(E('b')){slots.splice(k,1);renderLobby()}}
+  if(E('st')&&slots.length>=2)startMatch();
+}
+function pollLobby(){}
 $('bBot').onclick=()=>join({type:'bot',i:0});
 function refreshDyn(){$('bDyn').textContent='Décor mobile : '+(prefs.dyn!==false?'Oui':'Non');$('bDyn').classList.toggle('on',prefs.dyn!==false)}
 $('bDyn').onclick=()=>{prefs.dyn=prefs.dyn===false;savePrefs();refreshDyn()};refreshDyn();
@@ -712,7 +741,7 @@ let G=null;
 const CSZ=[.6,.75,.9,1,1.2,1.45];const csNow=()=>map().cs||1;
 function mkP(i,c){const K=csNow();return{K,i,c,name:c.name,col:PAL[c.col],x:0,y:0,vx:0,vy:0,w:30*K,h:62*K,face:1,onG:false,onPlat:false,air:0,hp:100,rag:null,corpse:false,st:0,inv:0,dead:0,out:false,
   ph:0,pt:0,kind:'jab',hitSet:new Set(),cdA:0,cdG:0,cdD:0,dash:0,dashDir:1,airDash:false,weap:null,drop:0,prev:NONE,in:NONE,pr:{},bot:c.type==='bot',land:0,hz:0,anim:0,spin:0,flash:0,bt:{}}}
-function startMatch(){if(slots.length<2)return;G={gm:gmNow().id,players:slots.map((c,i)=>mkP(i,c)),score:slots.map(()=>0),round:0,time:0,hs:0};nextRound();setMode('game');$('ov').hidden=true}
+function startMatch(){if(slots.length<2)return;G={gm:gmNow().id,players:slots.map((c,i)=>{const p=mkP(i,c);if(c.type!=='bot')p.prev={...readCtrl(c),start:true,jump:true,atk:true};return p}),score:slots.map(()=>0),round:0,time:0,hs:0};nextRound();setMode('game');$('ov').hidden=true}
 function buildLevel(){const R=map().rects.map(wr);G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=R.filter(r=>r.t==='b');G.fans=R.filter(r=>r.t==='v');G.brk=R.filter(r=>r.t==='d').map((r,i)=>({...r,brk:true,hp:60,hit:0,seed:(i+1)*7919+Math.round(r.x*13+r.y*7)}));G.blocks=G.sBlocks.concat(G.brk);G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.plats.length&&!G.blocks.length}
 function supports(){const c=[...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40);if(G.floor)c.push({x:0,y:0,w:W,h:8,floor:true});return c}
 function spawnPts(){
@@ -738,8 +767,8 @@ function nextRound(){
   G.gren=[];G.bul=[];G.arrows=[];G.rockets=[];G.mines=[];G.items=[];G.fx=[];G.parts=[];G.texts=[];G.crateT=2.5;G.phase='count';G.pt=3;G.lastBeep=4;G.shake=0;G.goT=0;G.paused=false;G.winner=null;
 }
 function readInputs(){for(const p of G.players){const c=p.bot?botInput(p):readCtrl(p.c);p.pr={jump:c.jump&&!p.prev.jump,atk:c.atk&&!p.prev.atk,gren:c.gren&&!p.prev.gren,dash:c.dash&&!p.prev.dash,start:c.start&&!p.prev.start};p.in=c;p.prev=c}}
-function setPause(v){G.paused=v;if(v)showOv('Pause','Manche '+G.round+' · '+G.players.map((p,k)=>p.name+' '+G.score[k]).join(' · ')+' · '+Math.round(1/fpsAvg)+' images/s','Reprendre','START ou A pour reprendre');else $('ov').hidden=true}
-function showOv(t,s,a,h){$('ovT').textContent=t;$('ovS').textContent=s;$('ovA').textContent=a;$('ovH').textContent=h;$('ov').hidden=false}
+function setPause(v){G.paused=v;if(!v)G.players.forEach(p=>{p.prev={...p.prev,start:true,jump:true,atk:true}});if(v)showOv('Pause','Manche '+G.round+' · '+G.players.map((p,k)=>p.name+' '+G.score[k]).join(' · ')+' · '+Math.round(1/fpsAvg)+' images/s','Reprendre','A pour valider · ◀ ▶ pour choisir · START pour reprendre');else $('ov').hidden=true}
+function showOv(t,s,a,h){$('ovT').textContent=t;$('ovS').textContent=s;$('ovA').textContent=a;$('ovH').textContent=h;$('ov').hidden=false;uiSet($('ovA'))}
 $('pauseBtn').onclick=()=>{if(G&&G.phase!=='over')setPause(true)};
 $('ovA').onclick=()=>{if(!G)return;if(G.phase==='over')startMatch();else setPause(false)};
 $('ovB').onclick=()=>{$('ov').hidden=true;G=null;setMode('menu')};
@@ -747,8 +776,8 @@ $('ovB').onclick=()=>{$('ov').hidden=true;G=null;setMode('menu')};
 function gameTick(dt){
   const g=G;padCache=null;padCache=pads();readInputs();padCache=null;g.time+=dt;
   const st=g.players.some(p=>p.pr.start&&!p.bot);
-  if(g.paused){if(st||g.players.some(p=>p.pr.jump&&!p.bot))setPause(false);return}
-  if(g.phase==='over'){g.pt-=dt;if(g.pt<=0&&g.players.some(p=>(p.pr.jump||p.pr.start)&&!p.bot))startMatch();updFx(dt);return}
+  if(g.paused){if(!g.players.some(p=>p.c.type==='pad')&&(st||g.players.some(p=>p.pr.jump&&!p.bot)))setPause(false);return}
+  if(g.phase==='over'){g.pt-=dt;if(g.pt<=0&&!g.players.some(p=>p.c.type==='pad')&&g.players.some(p=>(p.pr.jump||p.pr.start)&&!p.bot))startMatch();updFx(dt);return}
   if(st){setPause(true);return}
   if(g.hs>0){g.hs-=dt;return}
   updFx(dt);
@@ -1505,7 +1534,7 @@ function drawBg(){
 /* ---------- boucle ---------- */
 let last=performance.now(),acc=0,fpsAvg=1/60,slowT=0;const STEP=1/120;
 function loop(t){
-  requestAnimationFrame(loop);
+  requestAnimationFrame(loop);uiPoll();
   const dt=Math.min(.05,(t-last)/1000);last=t;
   ctx.setTransform(DPR*S,0,0,DPR*S,0,0);
   fpsAvg=fpsAvg*.95+dt*.05;
