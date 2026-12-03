@@ -134,6 +134,23 @@ h2{font-size:22px}
 .card b{color:#fff}
 .card table{border-collapse:collapse;width:100%}
 .card td{padding:3px 6px;border-bottom:1px solid #222;text-align:left}
+.mwrap{width:min(980px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.mhead{display:flex;align-items:center;gap:12px}.mhead h2{margin:0;font-size:20px}.mhead span{flex:1;color:#9aa;font-size:13px}
+.mx{width:44px;height:44px;border-radius:50%;padding:0;font-size:18px}
+.mgrid{display:grid;grid-auto-rows:max-content;min-height:0;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;overflow:auto;touch-action:pan-y;padding:2px}
+.mcard{display:flex;flex-direction:column;border:2px solid var(--line);border-radius:14px;background:#0b0e18;overflow:hidden;padding:0;text-align:left}
+.mcard.cur{border-color:#2ef2ff;box-shadow:0 0 0 1px #2ef2ff55,0 0 18px #2ef2ff33}
+.mcard .pick{all:unset;cursor:pointer;display:flex;flex-direction:column}
+.mcard .pick:focus-visible,.mcard .pick.pfocus{outline:3px solid #ffe23b;outline-offset:-3px}
+.mcard canvas{position:static;width:100%;height:auto;display:block;background:#05060b;touch-action:auto;pointer-events:none}
+.mcard .nm{padding:7px 10px 2px;font-weight:800;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcard .inf{padding:0 10px 6px;font-size:12px;color:#8a9}
+.mcard.cur .nm::after{content:'  ✓ choisi';color:#2ef2ff;font-size:12px}
+.mcard .mact{display:flex;border-top:1px solid var(--line)}
+.mcard .mact button{flex:1;border:0;border-radius:0;padding:8px 2px;font-size:12px;background:transparent}
+.mcard .mact button+button{border-left:1px solid var(--line)}
+.mnew{align-items:center;justify-content:center;min-height:150px;border-style:dashed;font-size:16px;font-weight:800;color:#2ef2ff;gap:6px;cursor:pointer}
+button.danger{background:#c0273b;color:#fff;border-color:#e04}
 .mrow{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #222;padding:6px 0}
 .mrow span{flex:1;text-align:left}
 .mrow.cur span{color:#2ef2ff;font-weight:700}
@@ -159,7 +176,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
     <div class="logo"><svg width="64" height="78" viewBox="0 0 44 54"><g stroke="#2ef2ff" stroke-width="3.6" stroke-linecap="round" fill="none"><line x1="22" y1="16" x2="22" y2="34"/><line x1="22" y1="34" x2="13" y2="50"/><line x1="22" y1="34" x2="32" y2="48"/><line x1="22" y1="20" x2="9" y2="14"/><line x1="22" y1="20" x2="37" y2="26"/></g><circle cx="22" cy="9" r="6.5" fill="#2ef2ff"/></svg>
       <h1>BAGARRE<span>MURALE</span></h1></div>
     <p class="tag">Projette le jeu sur ton mur, trace tes meubles et bagarrez-vous dessus jusqu'à 4. Le dernier debout gagne la manche.</p>
-    <button id="mapChip" class="chip">🗺️ Carte : <b id="mName"></b> ▾</button>
+    <button id="mapChip" class="chip">🗺️ Mur : <b id="mName"></b> ▾</button>
   </div>
   <div class="acts glass">
     <button id="bPlay" class="pri big">▶&nbsp; Jouer</button>
@@ -169,7 +186,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
       <button id="bHelp"><b>❔</b>Aide</button>
       <button id="bFull"><b>⛶</b>Plein écran</button>
       <button id="bInstall" hidden><b>📲</b>Installer</button>
-      <button id="bMaps"><b>🗂️</b>Cartes</button>
+      <button id="bMaps"><b>🗂️</b>Mes murs</button>
       <button id="bEd"><b>✏️</b>Éditeur</button>
     </div>
   </div>
@@ -265,14 +282,12 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 </div>
 
 <div id="maps" class="sheet" hidden>
-  <div class="card">
-    <h2>Cartes</h2>
-    <p>Une carte par mur ou par pièce. Tes changements sont enregistrés automatiquement sur la carte ouverte.</p>
-    <div id="mapList"></div>
-    <div class="row"><input id="mapNew" placeholder="Nom (ex. Salon)" maxlength="30"><button id="bSaveAs">Copier sous ce nom</button></div>
-    <div class="row"><button id="bNewEmpty">Nouvelle carte vide</button><button data-close>Fermer</button></div>
+  <div class="mwrap">
+    <div class="mhead"><h2>🗺️ Mes murs</h2><span>Touche un mur pour jouer dessus</span><button data-close class="mx">✕</button></div>
+    <div id="mapList" class="mgrid"></div>
   </div>
 </div>
+<div id="conf" class="sheet" hidden><div class="card" style="max-width:420px;text-align:center"><p id="confT" style="font-size:16px;color:#fff"></p><div class="row" style="justify-content:center"><button id="confNo">Annuler</button><button id="confOk" class="danger">Supprimer</button></div></div></div>
 
 <div id="ctl" class="sheet" hidden>
   <div class="card">
@@ -318,7 +333,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 23:55';
+const VERSION='2026-12-04 00:15';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -419,7 +434,8 @@ let wiz=null;
 $('bSetup').onclick=()=>{ac();goFs();const m=map();
   if(m.photo){wiz='start';edView='wall';setMode('editor');return}
   m.rects=[];wizPhoto()};
-function wizFresh(newMap){if(newMap){const n=newName('Mon mur');store.maps[n]={floor:true,rects:[]};store.cur=n}else{const m=map();m.rects=[];m.floorPts=null;delete m.walls}save();wizPhoto()}
+let wizNew=null;
+function wizFresh(newMap){wizNew=null;if(newMap){const n=newName('Mon mur');store.maps[n]={floor:true,rects:[]};wizNew={n,prev:store.cur};store.cur=n}else{const m=map();m.rects=[];m.floorPts=null;delete m.walls}save();wizPhoto()}
 function wizPhoto(){wiz='photo';map().ksWant=true;openCam();$('camStep').textContent='Étape 1 sur 4 · Photo du mur'}
 function wizGo(st){wiz=st;const m=map();sel=-1;phTap=false;
   if(st==='meubles'){edView='photo';phStep='draw';phTap=true;newInv=true}
@@ -804,7 +820,7 @@ async function openCam(f){camFor=f==='scan'?'scan':'photo';camPat=0;
   catch(e){$('camMsg').textContent="Impossible d'ouvrir la caméra ici. Tu peux importer une photo du mur prise avec le cadre blanc projeté."}
 }
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
-$('camCancel').onclick=()=>{if(wiz==='photo'){wiz=map().photo?'meubles':null;if(wiz)wizGo('meubles');else setMode('menu');return}setMode('editor')};
+$('camCancel').onclick=()=>{if(wiz==='photo'){wiz=map().photo?'meubles':null;if(wiz)wizGo('meubles');else{if(wizNew&&store.cur===wizNew.n&&!map().rects.length){delete store.maps[wizNew.n];store.cur=store.maps[wizNew.prev]?wizNew.prev:Object.keys(store.maps)[0];save()}wizNew=null;setMode('menu')}return}setMode('editor')};
 $('camShot').onclick=()=>{const v=$('vid');if(!stream||!v.videoWidth){toast('La caméra n\'est pas prête');return}if(camFor==='scan'){runScan(v);return}shootPhoto(v)};
 // photo du mur : une image avec les carrés de couleur, puis une image toute noire ; la différence ne garde que la lumière du projecteur,
 // donc les carrés se trouvent même sur un mur jaunâtre ou avec des décorations de la même couleur
@@ -1038,14 +1054,32 @@ function drawCamFrame(){
 
 /* ---------- cartes (feuille) ---------- */
 function openMaps(){renderMaps();$('maps').hidden=false}
+// aperçu d'une carte : photo du mur (redressée) + formes + sol
+const thumbImgs={};
+function mapThumb(m,cw){const ch=Math.round(cw*H/W),c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d'),k=cw/W;
+  const shapes=()=>{for(const r of m.rects){const t=TYPES[r.t];if(!t)continue;x.fillStyle=`rgba(${t.c},${r.inv?.35:.85})`;x.strokeStyle=`rgb(${t.c})`;x.lineWidth=1;x.fillRect(r.x*cw,r.y*ch,Math.max(2,r.w*cw),Math.max(2,r.h*ch));if(r.inv){x.setLineDash([3,2]);x.strokeRect(r.x*cw,r.y*ch,r.w*cw,r.h*ch);x.setLineDash([])}}
+    if(m.floor){const F=m.floorPts||[[0,m.floorY==null?.98:m.floorY],[1,m.floorY==null?.98:m.floorY]];x.strokeStyle='#9f3';x.lineWidth=2;x.beginPath();F.forEach(([a,b],i)=>i?x.lineTo(a*cw,b*ch):x.moveTo(a*cw,b*ch));x.stroke()}
+    if(m.walls&&m.walls.on){x.strokeStyle='#f93';x.lineWidth=1.5;for(const v of[m.walls.l,m.walls.r]){x.beginPath();x.moveTo(v*cw,0);x.lineTo(v*cw,ch);x.stroke()}}};
+  x.fillStyle='#05060b';x.fillRect(0,0,cw,ch);
+  if(m.photo&&m.ks&&m.ks.r){let im=thumbImgs[m.photo.length+':'+m.photo.slice(-40)];const draw=()=>{const R=m.ks.r;x.globalAlpha=.75;x.drawImage(im,R[0],R[1],R[2],R[3],0,0,cw,ch);x.globalAlpha=1;shapes()};
+    if(im&&im.complete)draw();else{if(!im){im=new Image();thumbImgs[m.photo.length+':'+m.photo.slice(-40)]=im;im.src=m.photo}im.addEventListener('load',()=>{x.clearRect(0,0,cw,ch);draw()},{once:true});shapes()}}
+  else shapes();return c}
+function pickMap(n){store.cur=n;save();sel=-1;edView='wall';wiz=null;updSel();refreshEd();$('maps').hidden=true;if(mode==='menu')$('mName').textContent=n;toast('Mur choisi : '+n)}
+function askConfirm(t,ok,cb){$('confT').textContent=t;$('confOk').textContent=ok;$('conf').hidden=false;$('confOk').onclick=()=>{$('conf').hidden=true;cb()};$('confNo').onclick=()=>{$('conf').hidden=true}}
 function renderMaps(){
-  const L=$('mapList');L.innerHTML='';
-  Object.keys(store.maps).forEach(n=>{const d=document.createElement('div');d.className='mrow'+(n===store.cur?' cur':'');
-    const s=document.createElement('span');s.textContent=n+(n===store.cur?' (ouverte)':'')+' · '+store.maps[n].rects.length+' formes'+(store.maps[n].photo?' · 📷':'');d.appendChild(s);
-    if(n!==store.cur){const o=document.createElement('button');o.textContent='Ouvrir';o.onclick=()=>{store.cur=n;save();sel=-1;edView='wall';updSel();refreshEd();renderMaps()};d.appendChild(o)}
-    {const r=document.createElement('button');r.textContent='✏️ Renommer';r.onclick=()=>renameMap(n);d.appendChild(r)}
-    if(Object.keys(store.maps).length>1){const x=document.createElement('button');x.textContent='Supprimer';x.onclick=()=>{if(x.dataset.c){delete store.maps[n];if(store.cur===n)store.cur=Object.keys(store.maps)[0];save();sel=-1;edView='wall';updSel();refreshEd();renderMaps()}else{x.dataset.c=1;x.textContent='Sûr ?';x.style.borderColor='#f44'}};d.appendChild(x)}
-    L.appendChild(d)});
+  const L=$('mapList');L.innerHTML='';const names=Object.keys(store.maps);
+  names.forEach(n=>{const m=store.maps[n],d=document.createElement('div');d.className='mcard'+(n===store.cur?' cur':'');
+    const pk=document.createElement('button');pk.className='pick';pk.appendChild(mapThumb(m,260));
+    const nm=document.createElement('div');nm.className='nm';nm.textContent=n;const np=m.rects.filter(r=>r.t==='p').length,nt=m.rects.length-np;
+    const inf=document.createElement('div');inf.className='inf';inf.textContent=(m.photo?'📷 Photo du mur · ':'Sans photo · ')+np+' plateforme'+(np>1?'s':'')+(nt?' · '+nt+' autre'+(nt>1?'s':''):'');
+    pk.append(nm,inf);pk.onclick=()=>pickMap(n);d.appendChild(pk);
+    const a=document.createElement('div');a.className='mact';const add=(l,f)=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;a.appendChild(b)};
+    add('✏️ Renommer',()=>renameMap(n));
+    add('📄 Copier',()=>{const c=newName(n+' (copie)');store.maps[c]=JSON.parse(JSON.stringify(m));save();renderMaps();toast('Copie créée : '+c)});
+    if(names.length>1)add('🗑 Supprimer',()=>askConfirm(`Supprimer le mur « ${n} » ? Sa photo et ses formes seront perdues.`,'🗑 Supprimer',()=>{delete store.maps[n];if(store.cur===n)store.cur=Object.keys(store.maps)[0];save();sel=-1;edView='wall';updSel();refreshEd();renderMaps();if(mode==='menu')$('mName').textContent=store.cur;toast('Mur supprimé')}));
+    d.appendChild(a);L.appendChild(d)});
+  const nw=document.createElement('button');nw.className='mcard mnew';nw.innerHTML='<span style="font-size:30px">➕</span>Nouveau mur<small style="color:#8a9;font-weight:400">photo + meubles en 4 étapes</small>';
+  nw.onclick=()=>{$('maps').hidden=true;ac();goFs();wizFresh(true)};L.prepend(nw);
 }
 // saisie de texte en haut de l'écran, pour que le clavier du téléphone ne la cache jamais
 let askCb=null;
@@ -1058,12 +1092,9 @@ $('ask').addEventListener('pointerdown',e=>{if(e.target.id==='ask')askEnd(false)
 // un champ qui ouvre la saisie en haut au lieu du clavier par-dessus
 function tapField(inp,title,max,cb){inp.readOnly=true;inp.classList.add('tap');inp.setAttribute('inputmode','none');
   inp.onclick=e=>{e.preventDefault();askText(title,inp.value,max,v=>{inp.value=v;cb&&cb(v)})}}
-function renameMap(n){askText('Nouveau nom de la carte',n,30,v=>{v=(v||'').trim();if(!v||v===n)return;if(store.maps[v]){toast('Une carte s\'appelle déjà « '+v+' »');return}
+function renameMap(n){askText('Nouveau nom du mur',n,30,v=>{v=(v||'').trim();if(!v||v===n)return;if(store.maps[v]){toast('Un mur s\'appelle déjà « '+v+' »');return}
   const o={};for(const k of Object.keys(store.maps))o[k===n?v:k]=store.maps[k];store.maps=o;if(store.cur===n)store.cur=v;save();refreshEd();renderMaps();toast('Carte renommée : '+v)})}
 function newName(base){let n=(base||'').trim()||'Nouveau mur',k=n,i=2;while(store.maps[k])k=n+' '+(i++);return k}
-tapField($('mapNew'),'Nom de la nouvelle carte',30);
-$('bSaveAs').onclick=()=>{const n=newName($('mapNew').value);store.maps[n]=JSON.parse(JSON.stringify(map()));store.cur=n;$('mapNew').value='';save();refreshEd();renderMaps()};
-$('bNewEmpty').onclick=()=>{const n=newName($('mapNew').value||'Nouveau mur');store.maps[n]={floor:false,rects:[]};store.cur=n;$('mapNew').value='';save();sel=-1;edView='wall';updSel();refreshEd();renderMaps()};
 
 /* ---------- salon des joueurs ---------- */
 let slots=[],lobbyPrev={};
@@ -1104,7 +1135,7 @@ function uiMove(box,dir){const L=uiButtons(box);if(!L.length)return;if(!uiF||!L.
   for(const e of L){if(e===uiF)continue;const r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay;
     const hz=dir==='l'||dir==='r',main=dir==='l'?-dx:dir==='r'?dx:dir==='u'?-dy:dy,overlap=hz?(r.top<a.bottom&&r.bottom>a.top):(r.left<a.right&&r.right>a.left),side=overlap?0:(hz?Math.abs(dy):Math.abs(dx))*3+80;if(main<=4)continue;const sc=main+side;if(sc<bd){bd=sc;best=e}}
   if(best)uiSet(best)}
-function uiBox(){if(!$('ask').hidden)return null;if(mode==='editor'&&(wiz==='start'||wiz==='fin'))return $('wiz');for(const id of['ctl','help','maps'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
+function uiBox(){if(!$('ask').hidden)return null;if(mode==='editor'&&(wiz==='start'||wiz==='fin'))return $('wiz');for(const id of['conf','ctl','help','maps'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
 const uiPrev={};
 /* ---------- éditeur à la manette : une petite main comme une souris ---------- */
 const hand={x:0,y:0,on:false,down:false,prev:{},rep:0,nudge:null,pid:77};
