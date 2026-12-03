@@ -108,6 +108,12 @@ h2{font-size:22px}
 #selpanel .col button{padding:6px 10px;font-size:12px;border-radius:9px}
 #phtop{pointer-events:none;transition:opacity .25s;position:fixed;top:max(52px,calc(env(safe-area-inset-top) + 48px));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.82);border:1px solid #444;border-radius:12px;padding:7px 12px;font-size:13px;text-align:center;max-width:92vw;display:flex;flex-direction:column;gap:2px}
 #phtop b{color:#ffe23b}
+#wiz{position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(760px,96vw);background:rgba(8,10,18,.9);border:1px solid #2ef2ff55;border-radius:16px;padding:8px 10px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 24px #000a;z-index:5}
+#wiz[hidden]{display:none}
+#wiz .wt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13.5px;line-height:1.3}
+#wiz .wt b{color:#ffe23b;font-size:15px}
+#wiz .wb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:52%}
+#wiz .wb button{padding:9px 12px;font-size:14px;white-space:nowrap}
 .step{color:#ffe23b;font-weight:800;font-size:15px}
 #phbar{flex-direction:column;position:fixed;top:50%;transform:translateY(-50%);left:max(6px,env(safe-area-inset-left));max-width:150px;display:flex;gap:6px;background:rgba(0,0,0,.78);padding:6px;border-radius:13px;border:1px solid #333}
 #phbar button{padding:8px 9px;font-size:12px;white-space:normal}
@@ -157,13 +163,14 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
   </div>
   <div class="acts glass">
     <button id="bPlay" class="pri big">▶&nbsp; Jouer</button>
-    <button id="bEd" class="wide">✏️&nbsp; Éditeur de mur</button>
+    <button id="bSetup" class="wide">🏠&nbsp; Installer mon mur</button>
     <div class="mini">
       <button id="bCtl0"><b>🎮</b>Commandes</button>
       <button id="bHelp"><b>❔</b>Aide</button>
       <button id="bFull"><b>⛶</b>Plein écran</button>
       <button id="bInstall" hidden><b>📲</b>Installer</button>
       <button id="bMaps"><b>🗂️</b>Cartes</button>
+      <button id="bEd"><b>✏️</b>Éditeur</button>
     </div>
   </div>
   <div class="foot"><span>🎮 Flèches pour choisir · <b>A</b> pour valider</span><span id="verLabel"></span><button id="bUpdate" class="pri chip" hidden></button></div>
@@ -201,6 +208,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
   </div>
 </div>
 
+<div id="wiz" hidden><div class="wt"><b id="wizT"></b><span id="wizH"></span></div><div class="wb" id="wizB"></div></div>
 <div id="phtop" hidden><b id="phStepLbl"></b><span id="phHelp"></span></div>
 <div id="phbar" hidden>
   <button id="phRetake">📷 Refaire la photo</button>
@@ -310,7 +318,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 22:40';
+const VERSION='2026-12-03 23:40';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -401,11 +409,41 @@ function setMode(m){
   $('menu').hidden=m!=='menu';$('edbar').hidden=m!=='editor';$('lobby').hidden=m!=='lobby';$('pauseBtn').hidden=m!=='game';$('ov').hidden=true;$('cam').hidden=m!=='cam';
   if(m!=='cam')stopCam();
   if(m!=='editor'){$('selpanel').hidden=true;$('phbar').hidden=true;$('phtop').hidden=true}else{sel=-1;updSel();refreshEd()}
-  if(m==='menu')$('mName').textContent=store.cur;
+  if(m!=='editor')$('wiz').hidden=true;if(m==='menu'){$('mName').textContent=store.cur;wiz=null}
   if(m!=='menu'){wake();guardBack()}
   applyKS();
 }
-$('bEd').onclick=()=>{ac();goFs();edView='wall';setMode('editor')};
+$('bEd').onclick=()=>{ac();goFs();wiz=null;edView='wall';setMode('editor')};
+/* ---------- assistant « Installer mon mur » : 3 étapes, une seule chose à faire à chaque fois ---------- */
+let wiz=null;
+$('bSetup').onclick=()=>{ac();goFs();const m=map();
+  if(m.photo){wiz='start';edView='wall';setMode('editor');return}
+  m.rects=[];wizPhoto()};
+function wizFresh(newMap){if(newMap){const n=newName('Mon mur');store.maps[n]={floor:true,rects:[]};store.cur=n}else{const m=map();m.rects=[];m.floorPts=null;delete m.walls}save();wizPhoto()}
+function wizPhoto(){wiz='photo';map().ksWant=true;openCam();$('camStep').textContent='Étape 1 sur 3 · Photo du mur'}
+function wizGo(st){wiz=st;const m=map();sel=-1;phTap=false;
+  if(st==='meubles'){edView='photo';phStep='draw';phTap=true;newInv=true}
+  else if(st==='sol'){edView='photo';phStep='draw';m.floor=true;m.floorInv=true;const F=m.floorPts;if(!F||F.length!==2||Math.abs(F[0][1]-F[1][1])>.001){const y=F?Math.max(...F.map(q=>q[1])):(m.floorY!=null?m.floorY:.97);m.floorPts=[[0,y],[1,y]]}fpVer++;save()}
+  else if(st==='fin'){edView='wall'}
+  else if(st==='corners'){edView='photo';phStep='corners'}
+  setMode('editor')}
+function wizFloor(y){const m=map(),v=clamp(y/H,.3,1);m.floorPts=[[0,v],[1,v]];fpVer++}
+function wizEnd(){wiz=null;phTap=false;refreshEd()}
+function wizRender(){const P=$('wiz');if(!wiz||mode!=='editor'){P.hidden=true;return}P.hidden=false;
+  $('edbar').hidden=true;$('phbar').hidden=true;$('phtop').hidden=true;$('selpanel').hidden=true;
+  const m=map(),R=m.rects,np=R.filter(r=>r.t==='p').length;let t='',h='',B=[];
+  if(wiz==='start'){t='Installer mon mur';h=`Ta carte « ${store.cur} » a déjà une photo. On la refait, ou on crée un nouveau mur à côté ?`;
+    B=[['✕',()=>{wiz=null;setMode('menu')}],['➕ Nouveau mur',()=>wizFresh(true)],['🔄 Refaire « '+store.cur+' »',()=>wizFresh(false),1]]}
+  else if(wiz==='corners'){t='Étape 1 sur 3 · Le cadre';h=phFound?'Vérifie que chaque rond est sur le carré de sa couleur.':'Fais glisser chaque rond sur le carré de sa couleur : 1 rouge, 2 vert, 3 rose, 4 jaune.';
+    B=[['📷 Reprendre',wizPhoto],['✓ C\'est bon',()=>{phStep='draw';ksOn(m);save();wizGo('meubles')},1]]}
+  else if(wiz==='meubles'){t='Étape 2 sur 3 · Tes meubles';h=np?`${np} plateforme${np>1?'s':''}. Touche le dessus d'un autre meuble, ou fais glisser une plateforme pour l'ajuster.`:'Touche le dessus de chaque meuble sur lequel on pourra monter (une étagère, le haut d\'un meuble…).';
+    B=[sel>=0&&R[sel]?['🗑 Retirer',()=>{R.splice(sel,1);sel=-1;save();updSel()}]:['↩ Annuler',()=>{if(R.length){R.pop();save();updSel()}}],['◀',wizPhoto],['Suivant ▶',()=>wizGo('sol'),1]];if(!R.length)B.splice(0,1)}
+  else if(wiz==='sol'){t='Étape 3 sur 3 · Le sol';h=m.floor?'Fais glisser la ligne verte au niveau du sol de ta zone de jeu (souvent le dessus du meuble du bas).':'Pas de sol : un joueur qui tombe tout en bas perd la manche.';
+    B=[['◀',()=>wizGo('meubles')],[m.floor?'Pas de sol':'Mettre un sol',()=>{m.floor=!m.floor;fpVer++;save();wizRender()}],['Terminer ✓',()=>wizGo('fin'),1]]}
+  else if(wiz==='fin'){t='C\'est prêt ! 🎉';h='Regarde le mur : chaque plateforme doit tomber sur son meuble. Les plateformes sont invisibles en jeu, ce sont tes vrais meubles qui servent de décor.';
+    B=[['◀',()=>wizGo('sol')],['✏️ Ajouter des pièges',()=>{wizEnd();toast('Éditeur complet : choisis un outil en haut (pics, lave, caisses, vent…) et trace-le sur le mur')}],['▶ Jouer',()=>{wiz=null;openLobby()},1]]}
+  const box=$('wizB');box.innerHTML='';$('wizT').textContent=t;$('wizH').textContent=h;
+  for(const[l,f,pri]of B){const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.onclick=f;box.appendChild(b)}}
 $('bPlay').onclick=()=>{ac();goFs();openLobby()};
 $('bHelp').onclick=()=>{$('help').hidden=false};
 $('bCtl0').onclick=$('bCtl').onclick=()=>{$('ctl').hidden=false};
@@ -462,6 +500,7 @@ function refreshEd(){
   $('bVis').classList.toggle('on',newInv);$('bVis').textContent=newInv?'👻 Invisible':'👁 Visible';$('bGuides').classList.toggle('on',guides);
   $('bPhoto').classList.toggle('on',edView==='photo');$('bPhoto').textContent=map().photo?(edView==='photo'?'📷 Vue mur':'📷 Vue photo'):'📷 Photo';
   const ph=mode==='editor'&&edView==='photo';$('phbar').hidden=!ph;$('phtop').hidden=!ph;applyKS();
+  if(wiz){wizRender();return}
   $('phKs').textContent=map().ks?'📐 Redresser : Oui':'📐 Redresser : Non';$('phKs').classList.toggle('on',!!map().ks);
   if(ph){const c=phStep==='corners';$('phtop').style.top=c?'50%':'';$('phtop').style.transform=c?'translate(-50%,-50%)':'';$('phCorners').hidden=c;$('phAlpha').hidden=c;$('phKs').hidden=c;$('phScan').hidden=c;$('phExport').hidden=c||!lastFrames;$('phTap').hidden=c;$('phTap').classList.toggle('on',phTap);$('phTap').textContent=phTap?'👆 Touche le dessus d\'un meuble… (fini)':'👆 Toucher un meuble';$('phSens').hidden=c;$('phNext').textContent=c?'✓ Les coins sont bons':'✓ Terminé : voir sur le mur';
     $('phStepLbl').textContent=c?'Étape 2 sur 3 · Repérer le cadre':'Étape 3 sur 3 · Tracer tes meubles';
@@ -496,17 +535,22 @@ function photoGrid(GW){const m=map(),im=photoImg();if(!im||!im.naturalWidth)retu
 function edgeAt(P,tx,ty,R,minS){const{d,GW,GH}=P,k=GW/W;
   const gr=(X,y)=>{if(X<1||X>=GW-1||y<2||y>=GH-2)return 0;let s=0;for(let c=0;c<3;c++)s+=Math.abs(d[((y+2)*GW+X)*4+c]+d[((y+1)*GW+X)*4+c]-d[((y-1)*GW+X)*4+c]-d[((y-2)*GW+X)*4+c]);return s/2};
   let by=-1,bs=0;for(let y=Math.max(3,ty-R);y<=Math.min(GH-3,ty+R);y++){let s=0;for(let X=tx-5;X<=tx+5;X++)s+=gr(X,y);s/=11;s*=1-.35*Math.abs(y-ty)/R;if(s>bs){bs=s;by=y}}
-  if(by<0||bs<minS)return null;const th=Math.max(18,bs*.33),ys=[by];
+  if(by<0||bs<minS)return null;
+  // deux bords proches (dessus et dessous d'une planche) : on préfère celui du haut, c'est là qu'on marche
+  for(let y=Math.max(3,by-Math.round(R*.6));y<by-2;y++){let s=0;for(let X=tx-5;X<=tx+5;X++)s+=gr(X,y);s/=11;if(s>=bs*.75){by=y;break}}
+  const th=Math.max(18,bs*.33),ys=[by];
   const trace=dir=>{let X=tx,y=by,miss=0,last=tx;while(true){X+=dir;if(X<1||X>=GW-1)break;let bv=0,bY=y;for(let j=-1;j<=1;j++){const v=gr(X,y+j);if(v>bv){bv=v;bY=y+j}}
       if(bv>=th){y=bY;miss=0;last=X;ys.push(y)}else if(++miss>Math.round(15*k))break}return last};
   const x0=trace(-1),x1=trace(1);ys.sort((a,b)=>a-b);return{x0,x1,y:ys[Math.floor(ys.length*.25)]+1,bs}}
 function tapDetect(p){
   const P=photoGrid(480);if(!P){toast('Prends d\'abord une photo');return}const{GW,GH}=P,k=GW/W;
   const e=edgeAt(P,Math.round(p.x*k),Math.round(p.y*k),Math.round(55*k),28);
-  if(!e){toast('Pas de bord net à cet endroit : touche pile sur le haut du meuble, ou trace la plateforme à la main');return}
+  if(!e){if(wiz){map().rects.push({x:clamp(p.x-110,0,W-220)/W,y:p.y/H,w:220/W,h:14/H,t:'p',inv:true});sel=map().rects.length-1;save();updSel();toast('Pas de bord net ici : plateforme posée où tu as touché, fais-la glisser pour l\'ajuster');return}
+    toast('Pas de bord net à cet endroit : touche pile sur le haut du meuble, ou trace la plateforme à la main');return}
+  if((e.x1-e.x0)/k<40&&wiz){e.x0=Math.max(0,Math.round((p.x-110)*k));e.x1=Math.round((p.x+110)*k)}
   if((e.x1-e.x0)/k<40){toast('Bord trop court : touche un autre endroit du dessus du meuble');return}
   map().rects.push({x:e.x0/GW,y:e.y/GH,w:(e.x1-e.x0+1)/GW,h:14/H,t:'p',inv:true});sel=map().rects.length-1;save();updSel();
-  toast('Plateforme posée ✓ Touche un autre meuble, ou « fini » pour arrêter');SFX.beep&&SFX.beep()}
+  toast(wiz?'Plateforme posée ✓':'Plateforme posée ✓ Touche un autre meuble, ou « fini » pour arrêter');SFX.beep&&SFX.beep()}
 /* ---------- détection automatique des meubles sur la photo redressée ----------
  1) la couleur la plus fréquente = le mur ; 2) ce qui s'en distingue = objets ; 3) le sol suit le dessus de ce qui touche le bas ;
  4) chaque objet « suspendu » donne une plateforme sur son dessus (un bloc s'il est grand). Tout est invisible et retouchable. */
@@ -556,7 +600,7 @@ $('phCorners').onclick=()=>{const m=map();m.ksWas=!!m.ks;ksOff(m);phStep='corner
 $('phKs').onclick=()=>{const m=map();if(m.ks){ksOff(m);m.ksWant=false;toast('Image non redressée : le jeu occupe toute la zone projetée')}else{ksOn(m);m.ksWant=true;toast('Image redressée : le jeu s\'affichera bien droit sur le mur')}save();refreshEd()};
 $('phNext').onclick=()=>{if(phStep==='corners'){phStep='draw';const m=map();if(m.ksWant!==false)ksOn(m);save()}else{edView='wall';toast('Regarde le mur : chaque forme doit tomber pile sur son meuble. Ajuste-la avec les flèches si besoin.')}sel=-1;updSel();refreshEd()};
 function updSel(){
-  const p=$('selpanel'),R=map().rects;
+  const p=$('selpanel'),R=map().rects;if(wiz){p.hidden=true;wizRender();return}
   if(mode!=='editor'||sel<0||!R[sel]||(edView==='photo'&&phStep==='corners')){p.hidden=true;return}
   p.hidden=false;const r=wr(R[sel]);p.className=r.x+r.w/2<W*.55?'r':'l';
   $('sType').textContent='Type : '+TYPES[R[sel].t].n;$('sVis').textContent=R[sel].inv?'👻 Invisible':'👁 Visible';$('sVis').classList.toggle('on',!!R[sel].inv);
@@ -586,6 +630,8 @@ function newRectFromWorld(x,y,w,h){
 cv.addEventListener('pointerdown',e=>{
   if(mode!=='editor')return;e.preventDefault();const p=toW(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}
   if(edView==='photo'&&phStep==='corners'){$('phtop').style.opacity=.12;phDown(p);return}
+  if(wiz==='sol'){if(map().floor){drag={k:'wfloor'};wizFloor(p.y)}return}
+  if(wiz==='fin'||wiz==='start')return;
   if(edView==='photo'&&phTap&&hitRect(p)<0){tapDetect(p);return}
   const R=map().rects;
   if(sel>=0&&R[sel]&&R[sel].t!=='d'){const r=wr(R[sel]);if(Math.hypot(p.x-(r.x+r.w),p.y-(r.y+r.h))<70){drag={k:'size',ox:r.x+r.w-p.x,oy:r.y+r.h-p.y};return}}
@@ -603,6 +649,7 @@ cv.addEventListener('pointerdown',e=>{
 cv.addEventListener('pointermove',e=>{
   if(mode!=='editor'||!drag)return;const p=toW(e),R=map().rects;if(drag.k==='corner'&&edView!=='photo'){drag=null;return}
   if(edView==='photo'&&phStep==='corners'){phMove(p);return}
+  if(drag.k==='wfloor'){wizFloor(p.y);return}
   if(drag.k==='wall'){const wl=map().walls;if(drag.side==='l')wl.l=clamp(p.x/W,0,wl.r-.1);else wl.r=clamp(p.x/W,wl.l+.1,1);return}
   if(drag.k==='fpt'){const F=floorPts(),i=drag.i,last=F.length-1;F[i][1]=clamp(p.y/H,.12,1);
     if(i>0&&i<last)F[i][0]=clamp(p.x/W,F[i-1][0]+.001,F[i+1][0]-.001);fpVer++;return}
@@ -611,7 +658,7 @@ cv.addEventListener('pointermove',e=>{
   else if(drag.k==='new'){tmp={x:Math.min(drag.sx,p.x),y:Math.min(drag.sy,p.y),w:Math.abs(p.x-drag.sx),h:Math.abs(p.y-drag.sy)}}
 });
 function endDrag(){
-  if(!drag)return;
+  if(!drag)return;if(drag.k==='wfloor'){drag=null;save();return}
   if(edView==='photo'&&phStep==='corners'){phUp();return}
   if(drag.k==='move'&&map().rects[sel]&&map().rects[sel].t==='d'){const r0=map().rects[sel],r=wr(r0),sb=surfaceBelow(r.x,r.x+r.w,r.y+r.h-r.h*.5,new Set([r0]));if(sb!==null)r0.y=(sb-r.h)/H}
   if(drag.k==='new'&&tmp){if(tool==='d'&&tmp.w<20&&tmp.h<20){const c=crateSz();fillCrates(tmp.x-c/2,tmp.y-c/2,c,c)}else newRectFromWorld(tmp.x,tmp.y,tmp.w,tmp.h)}
@@ -663,7 +710,7 @@ function drawEditor(){
   if(map().floor){const P=fpWorld();ctx.fillStyle='rgba(180,255,57,.08)';ctx.beginPath();ctx.moveTo(0,H);P.forEach(([x,y])=>ctx.lineTo(x,y));ctx.lineTo(W,H);ctx.fill();
     ctx.strokeStyle='#b4ff39';ctx.lineWidth=6;ctx.lineJoin='round';if(map().floorInv)ctx.setLineDash([14,10]);ctx.beginPath();P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([]);
     P.forEach(([x,y],i)=>{const on=drag&&drag.k==='fpt'&&drag.i===i;ctx.fillStyle=on?'#fff':'#b4ff39';ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.beginPath();if(i===0||i===P.length-1)ctx.rect(x-(i?22:0),y-11,22,22);else ctx.arc(x,y,on?16:12,0,7);ctx.fill();ctx.stroke()});
-    if(!drag&&sel<0){const[x,y]=P[Math.floor(P.length/2)];ctx.fillStyle='rgba(0,0,0,.6)';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';const t='Sol : touche la ligne pour ajouter un point';const tw=ctx.measureText(t).width+20;rr(W/2-tw/2,Math.min(y,H-14)-46,tw,30,10);ctx.fill();ctx.fillStyle='#b4ff39';ctx.fillText(t,W/2,Math.min(y,H-14)-21)}}
+    if(!drag&&sel<0&&!wiz){const[x,y]=P[Math.floor(P.length/2)];ctx.fillStyle='rgba(0,0,0,.6)';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';const t='Sol : touche la ligne pour ajouter un point';const tw=ctx.measureText(t).width+20;rr(W/2-tw/2,Math.min(y,H-14)-46,tw,30,10);ctx.fill();ctx.fillStyle='#b4ff39';ctx.fillText(t,W/2,Math.min(y,H-14)-21)}}
   drawSizeGuide();
   {const wl=wallsOf(map());if(wl){ctx.fillStyle='rgba(255,140,40,.12)';ctx.fillRect(0,0,wl.l*W,H);ctx.fillRect(wl.r*W,0,W-wl.r*W,H);
     for(const side of['l','r']){const x=wl[side]*W,on=drag&&drag.k==='wall'&&drag.side===side;ctx.save();ctx.setLineDash([16,10]);ctx.strokeStyle=on?'#fff':'#ff962a';ctx.lineWidth=on?6:4;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();ctx.restore();
@@ -674,7 +721,7 @@ function drawEditor(){
   if(tmp){ctx.setLineDash([12,8]);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(tmp.x,tmp.y,tmp.w,tool==='p'&&tmp.h<30?14:tmp.h);ctx.setLineDash([]);
     if(tool==='d'){const c=crateSz(),nx=Math.max(1,Math.floor((tmp.w+c*.35)/c)),ny=Math.max(1,Math.floor((tmp.h+c*.35)/c)),x0=tmp.w<c?tmp.x+tmp.w/2-c/2:tmp.x+(tmp.w-nx*c)/2,yb=tmp.y+Math.max(tmp.h,c);
       ctx.globalAlpha=.6;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)crateArt({x:x0+i*c,y:yb-(j+1)*c,w:c,h:c},1,false,false);ctx.globalAlpha=1}}
-  if(sel<0&&!drag){ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='26px system-ui';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  if(sel<0&&!drag&&!wiz){ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='26px system-ui';ctx.textAlign='center';ctx.textBaseline='alphabetic';
     ctx.fillText(R.length?'Touche une forme pour la régler · glisse sur une zone vide pour en tracer une':'Glisse le doigt sur une zone vide pour tracer ta première plateforme',W/2,map().floor?150:H-36)}
 }
 
@@ -748,7 +795,7 @@ async function openCam(f){camFor=f==='scan'?'scan':'photo';camPat=0;
   catch(e){$('camMsg').textContent="Impossible d'ouvrir la caméra ici. Tu peux importer une photo du mur prise avec le cadre blanc projeté."}
 }
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
-$('camCancel').onclick=()=>{setMode('editor')};
+$('camCancel').onclick=()=>{if(wiz==='photo'){wiz=map().photo?'meubles':null;if(wiz)wizGo('meubles');else setMode('menu');return}setMode('editor')};
 $('camShot').onclick=()=>{const v=$('vid');if(!stream||!v.videoWidth){toast('La caméra n\'est pas prête');return}if(camFor==='scan'){runScan(v);return}shootPhoto(v)};
 // photo du mur : une image avec les carrés de couleur, puis une image toute noire ; la différence ne garde que la lumière du projecteur,
 // donc les carrés se trouvent même sur un mur jaunâtre ou avec des décorations de la même couleur
@@ -783,6 +830,7 @@ function usePhoto(src,w0,h0,D){
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(src,0,0,w,h);
   const m=map();ksOff(m);const fm=D?findMarkers(D.x,D.w,D.h):findMarkers(x,w,h);m.corners=fm.pts;phFound=fm.ok;m.cornerRef=mkRef();m.photo=c.toDataURL('image/jpeg',.72);
   if(!save()){toast('Photo gardée pour cette session seulement (mémoire du téléphone pleine)')}
+  if(wiz){if(fm.ok){ksOn(m);save();wizGo('meubles');toast('Cadre repéré tout seul ✓')}else wizGo('corners');return}
   edView='photo';phStep='corners';setMode('editor');refreshEd();
 }
 // repère les 4 carrés de couleur projetés (1 rouge, 2 vert, 3 rose, 4 jaune), chacun dans son quart de photo.
@@ -1047,7 +1095,7 @@ function uiMove(box,dir){const L=uiButtons(box);if(!L.length)return;if(!uiF||!L.
   for(const e of L){if(e===uiF)continue;const r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay;
     const hz=dir==='l'||dir==='r',main=dir==='l'?-dx:dir==='r'?dx:dir==='u'?-dy:dy,overlap=hz?(r.top<a.bottom&&r.bottom>a.top):(r.left<a.right&&r.right>a.left),side=overlap?0:(hz?Math.abs(dy):Math.abs(dx))*3+80;if(main<=4)continue;const sc=main+side;if(sc<bd){bd=sc;best=e}}
   if(best)uiSet(best)}
-function uiBox(){if(!$('ask').hidden)return null;for(const id of['ctl','help','maps'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
+function uiBox(){if(!$('ask').hidden)return null;if(mode==='editor'&&(wiz==='start'||wiz==='fin'))return $('wiz');for(const id of['ctl','help','maps'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
 const uiPrev={};
 /* ---------- éditeur à la manette : une petite main comme une souris ---------- */
 const hand={x:0,y:0,on:false,down:false,prev:{},rep:0,nudge:null,pid:77};
