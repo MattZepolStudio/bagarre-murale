@@ -71,7 +71,13 @@ button.pri:disabled{box-shadow:none}
 #ov{background:rgba(2,4,8,.75)!important}
 #ov .glass{padding:20px 26px;display:flex;flex-direction:column;align-items:center;gap:12px;min-width:min(440px,90vw)}
 #ovT{font-size:26px;font-weight:900}
-#ovS{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#ovS{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;flex-direction:column;align-items:center}
+.stt{border-collapse:collapse;font-size:14px;min-width:min(420px,86vw)}
+.stt th{font-size:11px;color:#8a9;font-weight:700;padding:2px 8px;text-transform:uppercase;letter-spacing:.5px}
+.stt td{padding:5px 8px;text-align:center;border-top:1px solid var(--line);font-weight:700}
+.stt td:first-child{text-align:left;display:flex;align-items:center;gap:7px}.stt td i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.stt tr.win td{color:var(--gold)}
+.aw{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .sc{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:13px;font-weight:800}
 .sc i{width:10px;height:10px;border-radius:50%}
 .sc em{font-style:normal;color:var(--gold);letter-spacing:1px}
@@ -262,6 +268,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
   <div class="slots" id="slots"></div>
   <div class="opts">
     <div class="opt grow"><span>Mode de jeu</span><div class="row" id="gmSeg"></div></div>
+    <div class="opt"><span>Victoire</span><div class="row"><button id="bWin" class="chip on">🏆 5 manches</button></div></div>
     <div class="opt"><span>Taille des persos</span><div class="row"><button id="sizeMinus" class="chip">−</button><b id="sizeVal">100 %</b><button id="sizePlus" class="chip">+</button></div></div>
     <div class="opt"><span>Décor</span><div class="row"><button id="bDyn" class="chip">Mobile : Oui</button></div></div>
     <div class="opt"><span>Affichage</span><div class="row"><button id="bCast" class="chip on">📡 Cast</button></div></div>
@@ -276,7 +283,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
   <div class="glass">
     <h2 id="ovT"></h2>
     <div id="ovS"></div>
-    <div class="row"><button id="ovB">🏠 Menu</button><button id="ovA" class="pri"></button></div>
+    <div class="row"><button id="ovB">🏠 Menu</button><button id="ovC" hidden>👥 Joueurs</button><button id="ovA" class="pri"></button></div>
     <p class="hint" id="ovH"></p>
   </div>
 </div>
@@ -333,7 +340,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 01:00';
+const VERSION='2026-12-04 01:30';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -1164,7 +1171,7 @@ function renderLobby(){
       el.querySelector('.addbot').onclick=()=>{join({type:'bot',i:0});const b=$('slots').querySelectorAll('.addbot')[0];if(uiF&&!document.body.contains(uiF))uiSet(b||$('bGo'))}}
     box.appendChild(el)}
   $('bGo').disabled=slots.length<2;$('lobbySub').textContent=slots.length<2?'Il faut au moins 2 joueurs (ajoute un mannequin pour jouer seul)':slots.length+' joueurs prêts · START ou « Lancer » pour commencer';
-  refreshGm();refreshSize();refreshDyn();refreshFps();refreshCast();
+  refreshGm();refreshSize();refreshDyn();refreshFps();refreshCast();refreshWin();
 }
 function join(c){if(slots.length>=4||(c.type!=='bot'&&slots.some(s=>s.type===c.type&&s.i===c.i)))return;const k=slots.length;
   c.name=c.type==='bot'?'Bot '+(slots.filter(s=>s.type==='bot').length+1):(prefs.names[k]||'J'+(k+1));if(c.type==='bot')c.lv=prefs.botLv??1;c.col=freeCol(k,prefs.cols[k]??k);slots.push(c);SFX.join();renderLobby()}
@@ -1254,6 +1261,8 @@ function refreshGm(){const box=$('gmSeg');if(!box.children.length){GMODES.forEac
 const fpsCap=()=>prefs.fps===60?60:30;
 // mode cast : moins de mouvements d'ensemble de l'image (tremblements, grands flashs), plus faciles à compresser pour le Chromecast
 const castMode=()=>prefs.cast!==false;
+function refreshWin(){$('bWin').textContent='🏆 '+winTo()+' manches'}
+$('bWin').onclick=()=>{prefs.win=WINS[(WINS.indexOf(winTo())+1)%WINS.length];savePrefs();refreshWin();toast('Le premier à '+winTo()+' manches gagnées remporte la partie')};
 function refreshCast(){$('bCast').textContent=castMode()?'📡 Cast optimisé':'📱 Écran direct';$('bCast').classList.toggle('on',castMode())}
 $('bCast').onclick=()=>{prefs.cast=!castMode();savePrefs();refreshCast();toast(castMode()?'Optimisé pour le cast : pas de tremblement d\'écran, flashs et particules réduits':'Écran direct (câble HDMI, télé) : tous les effets')};
 function refreshFps(){$('bFps').textContent=fpsCap()===30?'30 (projecteur)':'60 (fluide)';$('bFps').classList.toggle('on',fpsCap()===30)}
@@ -1280,7 +1289,7 @@ function onKey(code){if(mode==='lobby'){if(code==='KeyF')join({type:'kb',i:0});i
 addEventListener('gamepadconnected',()=>{if(mode==='lobby')renderLobby()});
 
 /* ---------- règles de combat ---------- */
-const WIN=5;
+const WINS=[3,5,7,10],winTo=()=>WINS.includes(prefs.win)?prefs.win:5;
 const MODS=[{n:'Classique',d:'Le dernier debout gagne'},{n:'Gravité lunaire',d:'Sauts planants',g:.55},{n:'Pluie d\'armes',d:'Ça tombe de partout',crate:1.6},
   {n:'Arsenal lourd',d:'Fusils et bazookas',crate:3,pool:['rifle','bazooka','shotgun']},{n:'Lames',d:'Couteaux et épées',crate:2.5,pool:['knife','sword']},
   {n:'Grenades à volonté',d:'Recharge express',gcd:.5},{n:'Poings de fer',d:'Coups ×1,6',kb:1.6},{n:'Sol de glace',d:'Ça glisse !',ice:1},
@@ -1308,7 +1317,7 @@ let G=null;
 const CSZ=[.6,.75,.9,1,1.2,1.45];const csNow=()=>map().cs||1;
 function mkP(i,c){const K=csNow();return{K,i,c,name:c.name,col:PAL[c.col],x:0,y:0,vx:0,vy:0,w:30*K,h:62*K,face:1,onG:false,onPlat:false,air:0,hp:100,rag:null,corpse:false,st:0,inv:0,dead:0,out:false,
   ph:0,pt:0,kind:'jab',hitSet:new Set(),cdA:0,cdG:0,cdD:0,dash:0,dashDir:1,airDash:false,weap:null,drop:0,prev:NONE,in:NONE,pr:{},bot:c.type==='bot',land:0,hz:0,anim:0,spin:0,flash:0,bt:{}}}
-function startMatch(){if(slots.length<2)return;G={gm:gmNow().id,players:slots.map((c,i)=>{const p=mkP(i,c);if(c.type!=='bot')p.prev={...readCtrl(c),start:true,jump:true,atk:true};return p}),score:slots.map(()=>0),round:0,time:0,hs:0};nextRound();setMode('game');$('ov').hidden=true}
+function startMatch(){if(slots.length<2)return;G={gm:gmNow().id,players:slots.map((c,i)=>{const p=mkP(i,c);if(c.type!=='bot')p.prev={...readCtrl(c),start:true,jump:true,atk:true};return p}),score:slots.map(()=>0),st:slots.map(()=>({k:0,d:0,dmg:0,fall:0,lava:0,spk:0})),feed:[],round:0,time:0,hs:0};nextRound();setMode('game');$('ov').hidden=true}
 function buildLevel(){const R=map().rects.map(wr);{const wl=wallsOf(map());G.wl=wl?wl.l*W:null;G.wr=wl?wl.r*W:null}G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=R.filter(r=>r.t==='b');G.fans=R.filter(r=>r.t==='v');G.brk=R.filter(r=>r.t==='d').map((r,i)=>({...r,brk:true,hp:60,hit:0,seed:(i+1)*7919+Math.round(r.x*13+r.y*7)}));G.blocks=G.sBlocks.concat(G.brk);G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.plats.length&&!G.blocks.length}
 function supports(){const c=[...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40);if(G.floor)c.push({x:0,y:0,w:W,h:8,floor:true});return c}
 function spawnPts(){
@@ -1336,10 +1345,18 @@ function nextRound(){
 function readInputs(){for(const p of G.players){const c=p.bot?botInput(p):readCtrl(p.c);p.pr={jump:c.jump&&!p.prev.jump,atk:c.atk&&!p.prev.atk,gren:c.gren&&!p.prev.gren,dash:c.dash&&!p.prev.dash,start:c.start&&!p.prev.start};p.in=c;p.prev=c}}
 function setPause(v){G.paused=v;if(!v)G.players.forEach(p=>{p.prev={...p.prev,start:true,jump:true,atk:true}});if(v)showOv('⏸ Pause · manche '+G.round,'','▶ Reprendre','A pour valider · ◀ ▶ pour choisir · START pour reprendre · '+Math.round(1/fpsAvg)+' images/s · calcul '+(perf.calc*4).toFixed(1)+' ms · dessin '+perf.draw.toFixed(1)+' ms · résolution '+QMAX);else $('ov').hidden=true}
 function scoreChips(){return G.players.map((p,k)=>`<span class="sc"><i style="background:${p.col}"></i>${p.name.replace(/</g,'')} <em>${'★'.repeat(G.score[k])||'·'}</em></span>`).join('')}
-function showOv(t,s,a,h){$('ovT').textContent=t;$('ovS').innerHTML=scoreChips();$('ovA').textContent=a;$('ovH').textContent=h;$('ov').hidden=false;uiSet($('ovA'))}
+function showOver(){const g=G,ord=g.players.map((p,k)=>k).sort((a,b)=>g.score[b]-g.score[a]||g.st[b].k-g.st[a].k),W0=g.players[ord[0]],e=s=>(''+s).replace(/</g,'&lt;');
+  showOv(`🏆 ${W0.name} gagne la partie !`,'','↻ Revanche','A pour la revanche');$('ovC').hidden=false;
+  let h='<table class="stt"><tr><th></th><th>Manches</th><th>Élim.</th><th>Morts</th><th>Dégâts</th></tr>';
+  for(const k of ord){const p=g.players[k],st=g.st[k];h+=`<tr${k===ord[0]?' class="win"':''}><td><i style="background:${p.col}"></i>${e(p.name)}</td><td>${'★'.repeat(g.score[k])||'–'}</td><td>${st.k}</td><td>${st.d}</td><td>${Math.round(st.dmg)}</td></tr>`}
+  h+='</table>';const aw=[],top=(f,min)=>{let bi=-1,bv=min;g.players.forEach((p,k)=>{const v=f(g.st[k]);if(v>bv){bv=v;bi=k}});return bi};
+  for(const[f,min,t]of[[s=>s.k,0,'💀 Le plus redoutable'],[s=>s.dmg,0,'💥 Gros bras'],[s=>s.fall,1,'🪂 Abonné au vide'],[s=>s.lava,0,'🔥 Amoureux de la lave'],[s=>s.spk,0,'🦔 Hérisson']]){const k=top(f,min);if(k>=0&&aw.length<3)aw.push(`<span class="sc"><i style="background:${g.players[k].col}"></i>${t} : ${e(g.players[k].name)}</span>`)}
+  $('ovS').innerHTML=h+(aw.length?'<div class="aw">'+aw.join('')+'</div>':'')}
+function showOv(t,s,a,h){$('ovC').hidden=true;$('ovT').textContent=t;$('ovS').innerHTML=scoreChips();$('ovA').textContent=a;$('ovH').textContent=h;$('ov').hidden=false;uiSet($('ovA'))}
 $('pauseBtn').onclick=()=>{if(G&&G.phase!=='over')setPause(true)};
 $('ovA').onclick=()=>{if(!G)return;if(G.phase==='over')startMatch();else setPause(false)};
 $('ovB').onclick=()=>{$('ov').hidden=true;G=null;setMode('menu')};
+$('ovC').onclick=()=>{$('ov').hidden=true;G=null;openLobby()};
 
 const perf={calc:0,draw:0};
 function gameTick(dt){const _t0=performance.now();try{gameTick0(dt)}finally{perf.calc=perf.calc*.97+(performance.now()-_t0)*.03}}
@@ -1354,7 +1371,7 @@ function gameTick0(dt){
   if(g.phase==='count'){g.pt-=dt;const s=Math.ceil(g.pt);if(s<g.lastBeep&&s>0){g.lastBeep=s;SFX.beep()}
     if(g.pt<=0){g.phase='fight';g.goT=.9;SFX.go()}for(const p of g.players){physics(p,dt,true);animP(p,dt);ragStep(p,dt)}return}
   if(g.phase==='end'){g.pt-=dt;for(const p of g.players){if(!p.out){physics(p,dt,true);animP(p,dt)}ragStep(p,dt)}
-    if(g.pt<=0){const best=Math.max(...g.score);if(best>=WIN){g.phase='over';g.pt=1;const w=g.score.indexOf(best),P=g.players[w];showOv(`🏆 ${P.name} gagne la partie !`,'','↻ Revanche','A pour la revanche')}else nextRound()}return}
+    if(g.pt<=0){const best=Math.max(...g.score);if(best>=winTo()){g.phase='over';g.pt=1;showOver()}else nextRound()}return}
   if(g.goT>0)g.goT-=dt;
   updDyn(dt);updBrk(dt);
   const m=g.mod;
@@ -1480,7 +1497,10 @@ function hurt(q,dmg,dx,dy,kb0,col,melee,hx,hy,sx,sy){
   if(q.block&&sx!==undefined){const qx=q.x+q.w/2,qy=q.y+q.h*.45,ddx=sx-qx,ddy=(sy??qy)-qy;
     if(ddx*q.face>0&&Math.abs(ddx)>Math.abs(ddy)*.45){q.vx=dx*kb0*.3*(q.K||1);q.vy=Math.min(q.vy,-60);SFX.clang();
       const fx=qx+q.face*16*(q.K||1);for(let i=0;i<10;i++)G.parts.push({x:fx,y:qy,vx:q.face*rnd(60,320),vy:rnd(-320,80),t:rnd(.15,.35),col:i%2?'#fff':'#ffd23a',r:rnd(2,4)});
-      G.texts.push({x:qx,y:q.y-36,s:'Bloqué !',col:'#dfe6ee',t:.6});return'blocked'}}q.hp-=dmg;let k=kb0*(G.mod.kb||1)*(q.K||1)*(1-((q.weap&&WEAP[q.weap.k].mass)||0)*.5),brk=false;
+      G.texts.push({x:qx,y:q.y-36,s:'Bloqué !',col:'#dfe6ee',t:.6});return'blocked'}}
+  {const by=G.blame!==undefined?G.blame:G.players.find(pl=>pl.col===col&&pl!==q)||null;q.lastCause=col==='#fff'?'spk':col==='#ff5a1e'?'lava':by?'hit':'obj';
+    if(by&&by!==q){q.lastBy=by;q.lastByT=G.time;if(G.st)G.st[by.i].dmg+=Math.min(dmg,Math.max(0,q.hp))}}
+  q.hp-=dmg;let k=kb0*(G.mod.kb||1)*(q.K||1)*(1-((q.weap&&WEAP[q.weap.k].mass)||0)*.5),brk=false;
   if(melee){q.combo=G.time-(q.lastHit??-9)<.9?(q.combo||0)+1:1;q.lastHit=G.time;
     if(q.combo>=3){brk=true;q.combo=0;q.guard=.8;k*=1.35;G.texts.push({x:q.x+q.w/2,y:q.y-46,s:'Dégagé !',col:'#fff',t:.9})}}
   q.vx=dx*k;q.vy=dy*k;q.onG=false;q.st=brk?.12:.1+k/3200;q.ph=0;q.dash=0;if(dx)q.face=dx>0?-1:1;
@@ -1492,10 +1512,16 @@ function hurt(q,dmg,dx,dy,kb0,col,melee,hx,hy,sx,sy){
   if(q.hp<=0)die(q);
 }
 function die(p){
-  if(p.out)return;p.hp=0;p.out=true;p.corpse=true;p.st=0;SFX.ko();G.shake=Math.max(G.shake,12);
+  if(p.out)return;recordOut(p,p.lastCause||'hit');p.hp=0;p.out=true;p.corpse=true;p.st=0;SFX.ko();G.shake=Math.max(G.shake,12);
   if(G.gm==='classic'&&p.weap&&p.weap.ammo>0){G.items.push({k:'weapon',wk:p.weap.k,ammo:p.weap.ammo,x:p.x,y:p.y+10,w:40,h:22,vy:-300,t:0,pop:0})}
   p.weap=null;checkEnd();
 }
+// qui a éliminé qui, et comment : statistiques de la partie + bandeau en haut de l'écran
+function recordOut(p,cause){if(!G.st)return;const st=G.st[p.i],K=p.lastBy&&p.lastBy!==p&&G.time-(p.lastByT??-99)<6?p.lastBy:null;st.d++;
+  if(cause==='fall')st.fall++;else if(cause==='lava')st.lava++;else if(cause==='spk')st.spk++;if(K)G.st[K.i].k++;
+  const P=p.name,N=K&&K.name;const s=K?(cause==='fall'?`${N} a éjecté ${P}`:cause==='lava'?`${N} a poussé ${P} dans la lave`:cause==='spk'?`${N} a envoyé ${P} sur les pics`:`${N} a éliminé ${P}`)
+    :(cause==='fall'?`${P} est tombé dans le vide`:cause==='lava'?`${P} a fondu dans la lave`:cause==='spk'?`${P} s'est empalé`:`${P} est K.O.`);
+  G.feed.push({s,c:K?K.col:p.col,t:4});if(G.feed.length>4)G.feed.shift()}
 function checkEnd(){if(G.phase!=='fight')return;const alive=G.players.filter(q=>!q.out);if(alive.length<=1){const w=alive[0];if(w)G.score[w.i]++;G.winner=w||null;G.phase='end';G.pt=2.8}}
 function throwG(p,I){if(I.ax||I.ay){const l=Math.hypot(I.ax,I.ay),sp=880*(p.K||1);G.gren.push({x:p.x+p.w/2,y:p.y+16,vx:I.ax/l*sp+p.vx*.35,vy:I.ay/l*sp-160,t:1.25,o:p,a:0});SFX.swing();return}
   const up=I.up,dn=I.down;G.gren.push({x:p.x+p.w/2+p.face*16,y:p.y+16,vx:p.face*(dn?160:up?420:680)+p.vx*.35,vy:dn?-120:up?-900:-560,t:1.25,o:p,a:0});SFX.swing()}
@@ -1617,7 +1643,8 @@ function updItems(dt){
   G.items=G.items.filter(i=>!i.gone);
 }
 function blowBarrel(it,by){it.gone=true;setTimeout(()=>{if(G)explode(it.x+18,it.y+18,by,175,1.15)},60)}
-function explode(x,y,owner,R,pow){
+function explode(x,y,owner,R,pow){G.blame=owner||null;try{explode0(x,y,owner,R,pow)}finally{G.blame=undefined}}
+function explode0(x,y,owner,R,pow){
   pow=pow||1;SFX.boom();G.shake=18;G.fx.push({k:'ring',x,y,R,t:0,d:.38});
   for(let i=0;i<26;i++){const a=Math.random()*7,s=200+Math.random()*600;G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:.5+Math.random()*.4,col:Math.random()<.5?'#ffcc33':'#ff5522',r:4+Math.random()*5})}
   for(const q of G.players){
@@ -1633,6 +1660,7 @@ function explode(x,y,owner,R,pow){
   for(const m of G.mines)if(!m.done&&Math.hypot(m.x+10-x,m.y-y)<R*.8){m.done=true;const mm=m;setTimeout(()=>{if(G)explode(mm.x+10,mm.y,mm.o,125,1)},80)}
 }
 function ko(p){
+  if(!p.out)recordOut(p,'fall');
   SFX.ko();G.shake=16;
   G.fx.push({k:'ko',x:clamp(p.x+p.w/2,30,W-30),y:clamp(p.y+p.h/2,30,H-30),t:0,d:.9,col:p.col});
   p.hp=0;p.out=true;p.corpse=false;p.weap=null;p.x=-9999;checkEnd();
@@ -1648,6 +1676,7 @@ function updFx(dt){
   for(const f of G.fx)f.t+=dt;G.fx=G.fx.filter(f=>f.t<f.d);
   for(const q of G.parts){q.t-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=900*dt;q.vx*=.98}G.parts=G.parts.filter(q=>q.t>0);if(G.parts.length>(castMode()?110:260))G.parts.splice(0,G.parts.length-(castMode()?110:260));
   for(const t of G.texts){t.t-=dt;t.y-=60*dt}G.texts=G.texts.filter(t=>t.t>0);
+  if(G.feed){for(const f of G.feed)f.t-=dt;G.feed=G.feed.filter(f=>f.t>0)}
 }
 /* mannequin */
 function supported(x,y){const pr={x:x-2,y:y,w:4,h:30};if(G.floor&&y+30>=GY(x))return true;for(const r of G.plats)if(ov(pr,r))return true;for(const r of G.blocks)if(ov(pr,r))return true;return false}
@@ -2074,7 +2103,7 @@ function drawHUD(){
     ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle=p.out?'#666':p.col;ctx.font='900 19px system-ui';ctx.fillText(p.name,x+12,y+24);
     const hp=Math.max(0,p.hp)/(G.mod.hp||100);ctx.fillStyle='#2a2a2a';rr(x+12,y+32,cw-24,10,5);ctx.fill();
     if(hp>0){ctx.fillStyle=hp>.5?'#4dff6a':hp>.25?'#ffd23a':'#ff3b3b';rr(x+12,y+32,(cw-24)*hp,10,5);ctx.fill()}
-    for(let i=0;i<WIN;i++){ctx.fillStyle=i<G.score[k]?'#ffd23a':'#3a3a3a';ctx.beginPath();ctx.arc(x+18+i*14,y+52,5,0,7);ctx.fill()}
+    for(let i=0;i<winTo();i++){ctx.fillStyle=i<G.score[k]?'#ffd23a':'#3a3a3a';ctx.beginPath();ctx.arc(x+18+i*14,y+52,5,0,7);ctx.fill()}
     if(p.out){ctx.fillStyle='#ff3b3b';ctx.font='900 14px system-ui';ctx.textAlign='right';ctx.fillText('MORT',x+cw-12,y+24)}
     else if(p.weap){ctx.save();ctx.translate(x+cw-78,y+20);ctx.scale(.62,.62);drawWeapon(p.weap.k,{col:'#fff',flash:0,ph:0,weap:p.weap});ctx.restore();ctx.fillStyle='#fff';ctx.font='900 15px system-ui';ctx.textAlign='right';ctx.fillText(isFinite(p.weap.ammo)?'×'+p.weap.ammo:'∞',x+cw-12,y+58)}
   });
@@ -2082,6 +2111,8 @@ function drawHUD(){
   if(G.phase==='count'){if(G.gm!=='classic')big(gmNow().n,H*.18,34,'#ffd23a');big('MANCHE '+G.round,H*.3,64,'#fff');big(G.mod.n,H*.42,40,'#2ef2ff');if(G.mod.d)big(G.mod.d,H*.5,26,'#aaa');big(''+Math.max(1,Math.ceil(G.pt)),H*.66,110,'#ffd23a')}
   if(G.phase==='fight'&&G.goT>0)big('BAGARRE !',H*.4,90*(1+(G.goT-.6)*.3),'#ffd23a');
   if(G.phase==='end')big(G.winner?`${G.winner.name} remporte la manche`:'Égalité',H*.4,56,G.winner?G.winner.col:'#fff');
+  if(G.feed&&G.feed.length){ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='800 26px system-ui';G.feed.forEach((f,i)=>{const y=104+i*36;ctx.globalAlpha=Math.min(1,f.t*2);const w2=ctx.measureText(f.s).width+28;
+    ctx.fillStyle='rgba(0,0,0,.6)';rr(W/2-w2/2,y-17,w2,34,17);ctx.fill();ctx.fillStyle=f.c;ctx.fillText(f.s,W/2,y+1)});ctx.globalAlpha=1}
 }
 function big(t,y,s,col){ctx.font=`900 ${Math.round(s)}px system-ui`;ctx.lineWidth=8;ctx.strokeStyle='#000';ctx.strokeText(t,W/2,y);ctx.fillStyle=col;ctx.fillText(t,W/2,y)}
 function drawGame(){const _t0=performance.now();drawGame0();perf.draw=perf.draw*.9+(performance.now()-_t0)*.1}
