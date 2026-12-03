@@ -310,7 +310,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 21:30';
+const VERSION='2026-12-03 22:10';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -875,6 +875,28 @@ function refineH(F,f0,sign,Rr,gx,gy,refL){gx=gx||2;gy=gy||2;if(Array.isArray(f0)
     if(gx<2||gy<2)return[SX[0],SY[0]];const fa=a-i0,fb=b-j0,g=(A2,i,j)=>A2[j*gx+i];
     const L=(A2)=>(g(A2,i0,j0)*(1-fa)+g(A2,i0+1,j0)*fa)*(1-fb)+(g(A2,i0,j0+1)*(1-fa)+g(A2,i0+1,j0+1)*fa)*fb;return[L(SX),L(SY)]};
   return{f:(u,v)=>{const[X,Y]=f0(u,v),[dx,dy]=fld(u,v);return[X+dx,Y+dy]},score:tot/(gx*gy)}}
+// homographie aux moindres carrés (plus de 4 points)
+function homogLS(S,D){const M=Array.from({length:8},()=>new Array(8).fill(0)),v=new Array(8).fill(0);
+  for(let i=0;i<S.length;i++){const[x,y]=S[i],[u,w]=D[i];for(const[r,b]of[[[x,y,1,0,0,0,-u*x,-u*y],u],[[0,0,0,x,y,1,-w*x,-w*y],w]])for(let a=0;a<8;a++){v[a]+=r[a]*b;for(let c=0;c<8;c++)M[a][c]+=r[a]*r[c]}}
+  const h=solve(M,v);h.push(1);return h}
+// le mur = le plan principal : on mesure le décalage du damier sur une grille de zones, puis on garde l'homographie qui
+// explique le plus de zones (RANSAC). Les carrés de couleur peuvent tomber sur un meuble ou une porte, ça ne fausse plus rien.
+function wallFit(F,H0,sign){const P=scanPat(),d=F.x.getImageData(0,0,F.w,F.h).data,gx=10,gy=5,S=[],D=[],Sc=[];
+  const lum=(X,Y)=>{X=Math.round(X);Y=Math.round(Y);if(X<0||Y<0||X>=F.w||Y>=F.h)return-1;const q=(Y*F.w+X)*4;return d[q]*.3+d[q+1]*.59+d[q+2]*.11};
+  for(let gj=0;gj<gy;gj++)for(let gi=0;gi<gx;gi++){const u0=gi/gx,u1=(gi+1)/gx,v0=gj/gy,v1=(gj+1)/gy,B=[];
+    for(let j=0;j<P.ny;j++)for(let i=0;i<P.nx;i++){const k=j*P.nx+i,u=(i+.5)*SBS/W,v=(j+.5)*SBS/H;if(P.ign[k]||u<u0||u>=u1||v<v0||v>=v1)continue;const[X,Y]=hap(H0,u,v);B.push([X,Y,P.on[k]])}
+    if(B.length<25)continue;
+    const corr=(dx,dy)=>{let n=0,sl=0,se=0,sll=0,see=0,sle=0;for(const[X,Y,e]of B){const l=lum(X+dx,Y+dy);if(l<0)continue;n++;sl+=l;se+=e;sll+=l*l;see+=e*e;sle+=l*e}if(n<B.length*.8)return-1;const vl=sll/n-(sl/n)**2,ve=see/n-(se/n)**2;return vl>1e-6&&ve>1e-6?sign*(sle/n-sl*se/n/n)/Math.sqrt(vl*ve):-1};
+    const R=Math.round(F.w*.07);let bx=0,by=0,bc=corr(0,0);
+    for(let dy=-R;dy<=R;dy+=3)for(let dx=-R;dx<=R;dx+=3){const c=corr(dx,dy);if(c>bc){bc=c;bx=dx;by=dy}}
+    {const cx=bx,cy=by;for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const c=corr(cx+dx,cy+dy);if(c>bc){bc=c;bx=cx+dx;by=cy+dy}}}
+    if(bc<.35)continue;const uc=(u0+u1)/2,vc=(v0+v1)/2,[X,Y]=hap(H0,uc,vc);S.push([uc,vc]);D.push([X+bx,Y+by]);Sc.push(bc)}
+  if(S.length<6)return null;
+  const tol=F.w*.007,inl=H2=>S.map((s2,i)=>{const[x,y]=hap(H2,s2[0],s2[1]);return Math.hypot(x-D[i][0],y-D[i][1])<tol});
+  let best=null,bn=0;for(let it=0;it<400;it++){const ids=[];while(ids.length<4){const r=Math.floor(Math.random()*S.length);if(!ids.includes(r))ids.push(r)}
+    let H2;try{H2=homog(ids.map(i=>S[i]),ids.map(i=>D[i]))}catch(e){continue}if(!H2.every(Number.isFinite))continue;const n=inl(H2).filter(Boolean).length;if(n>bn){bn=n;best=H2}}
+  if(!best||bn<5)return null;let I=inl(best);const fit=()=>homogLS(S.filter((_,i)=>I[i]),D.filter((_,i)=>I[i]));let H2=fit();I=inl(H2);H2=fit();
+  const sc=Sc.filter((_,i)=>I[i]);return{H:H2,score:sc.reduce((a,b)=>a+b,0)/Math.max(1,sc.length),n:I.filter(Boolean).length,tot:S.length}}
 function scanProcess(A,B,C){
   // repères sur chaque image (le téléphone peut avoir bougé), puis recalage fin sur le damier
   // A − C (image noire) : il ne reste que la lumière du projecteur, les carrés de couleur ressortent même sur un mur chargé
@@ -882,13 +904,12 @@ function scanProcess(A,B,C){
   const cand=[];{const Dm=C?diffImg(A,C,null,alignShift(A,C)):A,f1=findMarkers(Dm.x,Dm.w,Dm.h);if(f1.usable)cand.push(f1.pts);const f2=findMarkers(A.x,A.w,A.h);if(f2.usable)cand.push(f2.pts);
     const m=map(),im=photoImg();if(m.corners&&im&&im.naturalWidth){const k=A.w/im.naturalWidth;cand.push(m.corners.map(([a,b])=>[a*k,b*k]))}}
   if(!cand.length)return{err:'Je ne vois pas les 4 carrés de couleur sur le scan : vérifie que le téléphone voit tout le cadre projeté, et recommence.'};
-  let RA=null;for(const pts of cand){const H0=homog(mkRef(),pts),c0=patCorr(blockLum(A,H0));const r=c0>.5?{f:(u,v)=>hap(H0,u,v),score:c0}:refineH(A,H0,1,Math.round(A.w*.09));if(!RA||r.score>RA.score)RA=r;if(RA.score>.6)break}
-  {const r2=refineH(A,RA.f,1,5,3,2);if(r2.score>RA.score+.02)RA=r2}
-  // B est recalée sur A elle-même (le damier inverse, meubles compris, se superpose en négatif) : les meubles ne sont pas « effacés » par le recalage
-  const LA=(()=>{const P=scanPat(),d=A.x.getImageData(0,0,A.w,A.h).data,L=new Float32Array(P.nx*P.ny);for(let j=0;j<P.ny;j++)for(let i=0;i<P.nx;i++){const[X,Y]=RA.f((i+.5)*SBS/W,(j+.5)*SBS/H),x=Math.round(X),y=Math.round(Y);if(x>=0&&y>=0&&x<A.w&&y<A.h){const q=(y*A.w+x)*4;L[j*P.nx+i]=d[q]*.3+d[q+1]*.59+d[q+2]*.11}}return L})();
-  let RB=refineH(B,RA.f,-1,Math.round(A.w*.04),2,2,LA);RB=refineH(B,RB.f,-1,4,4,3,LA);const P=scanPat(),{nx,ny}=P;
+  let WA=null;for(const pts of cand){const r=wallFit(A,homog(mkRef(),pts),1);if(r&&(!WA||r.n>WA.n))WA=r;if(WA&&WA.n>=WA.tot*.6)break}
+  if(!WA)return{err:'Je ne reconnais pas bien le damier sur le mur. Baisse la lumière de la pièce, garde tout le cadre dans l\'image, et recommence.'};
+  const WB=wallFit(B,WA.H,-1)||{H:WA.H,score:0};
+  const RA={f:(u,v)=>hap(WA.H,u,v),score:WA.score},RB={f:(u,v)=>hap(WB.H,u,v),score:WB.score},P=scanPat(),{nx,ny}=P;
   if(RA.score<.15||RB.score<.15)return{err:`Je ne reconnais pas bien le damier sur le mur (${Math.round(RA.score*100)} / ${Math.round(RB.score*100)} %). Baisse la lumière de la pièce, garde tout le cadre dans l'image, et recommence.`};
-  const da=A.x.getImageData(0,0,A.w,A.h).data,db=B.x.getImageData(0,0,B.w,B.h).data;
+  if(window.__dbg){__dbg.f=RA.f;__dbg.scores=[RA.score,RB.score]}const da=A.x.getImageData(0,0,A.w,A.h).data,db=B.x.getImageData(0,0,B.w,B.h).data;
   const lum=(F,d,X,Y)=>{X=Math.round(X);Y=Math.round(Y);if(X<0||Y<0||X>=F.w||Y>=F.h)return 0;const i=(Y*F.w+X)*4;return d[i]*.3+d[i+1]*.59+d[i+2]*.11};
   const dv=new Float32Array(nx*ny);
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){let s2=0;for(const a of[.3,.5,.7])for(const c of[.3,.5,.7]){const u=(i+a)*SBS/W,v=(j+c)*SBS/H,[X1,Y1]=RA.f(u,v),[X2,Y2]=RB.f(u,v);s2+=lum(A,da,X1,Y1)-lum(B,db,X2,Y2)}dv[j*nx+i]=s2/9}
@@ -900,23 +921,26 @@ function scanShapes(sc){lastScan=sc;const{nx,ny,dv}=sc,P=scanPat(),N=nx*ny;
   const bad=new Uint8Array(N),lit=new Uint8Array(N);for(let k=0;k<N;k++){if(P.ign[k])continue;lit[k]=Math.abs(dv[k])>Ew*.3?1:0;bad[k]=lit[k]&&(P.on[k]?dv[k]<0:dv[k]>0)?1:0}
   let good=0,tot=0;for(let k=0;k<N;k++)if(lit[k]){tot++;if(!bad[k])good++}
   if(tot<N*.2||good<tot*.55)return{err:`Le scan est flou ou a trop bougé (${Math.round(good/Math.max(1,tot)*100)} % du motif reconnu) : tiens le téléphone bien stable et recommence.`};
-  const need=[3,2,2][detSens],minLit=[5,4,3][detSens];
-  let mask=new Uint8Array(N);
-  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(P.ign[k])continue;let nb=0,nl=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const I=i+a,J=j+b;if(I<0||J<0||I>=nx||J>=ny)continue;const q=J*nx+I;if(P.ign[q]||!lit[q])continue;nl++;nb+=bad[q]}
-    if(nl>=minLit&&(bad[k]&&nb>=need||nb>=need+2))mask[k]=1}
+  let mask=new Uint8Array(N);if(window.__dbg){__dbg.bad=bad;__dbg.lit=lit}
+  // densité locale de carreaux « faux » (un carreau éteint, objet sombre ou ombre, compte un peu) sur une fenêtre 5×3
+  const thr=[.5,.4,.32][detSens];
+  const dens=(i,j,b0,b1)=>{let n=0,s2=0;for(let b=b0;b<=b1;b++)for(let a=-2;a<=2;a++){const I=i+a,J=j+b;if(I<0||J<0||I>=nx||J>=ny)continue;const q=J*nx+I;if(P.ign[q])continue;n++;s2+=bad[q]?1:lit[q]?0:.4}return n>=5?s2/n:0};
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(P.ign[k])continue;if(Math.max(dens(i,j,-1,0),dens(i,j,0,1))>=thr&&(bad[k]||!lit[k]))mask[k]=1}
   // nettoyage : on bouche les trous d'un carreau à l'horizontale, on retire les points isolés
   const morph=(src,dil)=>{const o=new Uint8Array(N);for(let y=0;y<ny;y++)for(let X=0;X<nx;X++){let v=dil?0:1;for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){const yy=y+j,xx=X+k;const s2=(yy<0||yy>=ny||xx<0||xx>=nx||P.ign[yy*nx+xx])?(dil?0:1):src[yy*nx+xx];if(dil)v|=s2;else v&=s2}o[y*nx+X]=v&&!P.ign[y*nx+X]?1:0}return o};
   mask=morph(morph(mask,true),false);
   {const o=new Uint8Array(N);for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const k=j*nx+i;if(!mask[k])continue;let c=0;for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const I=i+a,J=j+b;if((a||b)&&I>=0&&J>=0&&I<nx&&J<ny&&mask[J*nx+I])c++}if(c>=2)o[k]=1}mask=o}
   const m=map(),toMap=m.ks&&m.corners&&m.cornerRef?(()=>{const R=m.ks.r,S2P=homog(m.cornerRef,m.corners);return(x,y)=>{const[a,b]=hap(S2P,x,y);return[(a-R[0])/R[2],(b-R[1])/R[3]]}})():(x,y)=>[x,y];
-  return{msg:shapesFromMask(mask,nx,ny,P.ign,toMap,true)}}
+  if(window.__dbg)__dbg.mask=mask;return{msg:shapesFromMask(mask,nx,ny,P.ign,toMap,true)}}
 // à partir d'un masque « objet » (grille GW×GH sur l'image projetée) : sol qui suit le dessus de ce qui touche le bas + plateformes/blocs
 function shapesFromMask(mask,GW,GH,ign,conv,refine){
-  const m=map(),N=GW*GH,bh=1;snapP=null;
-  const top=new Array(GW);for(let X=0;X<GW;X++){let y=GH-1;while(y>0&&ign[y*GW+X]&&!mask[y*GW+X])y--;for(let g=0;g<2&&y>2&&!mask[y*GW+X]&&(mask[(y-1)*GW+X]||mask[(y-2)*GW+X]);g++)y--;const y0=y;while(y>bh&&mask[y*GW+X])y--;top[X]=y===y0?GH:y+1}
-  const tops=top.map((v,X)=>{const a=[top[Math.max(0,X-1)],v,top[Math.min(GW-1,X+1)]].sort((p,q)=>p-q);return a[1]});
+  const m=map(),N=GW*GH,bh=1;snapP=null;mask=mask.slice();
+  // trous verticaux courts bouchés (un objet sombre ou un reflet ne coupe plus un meuble en deux)
+  for(let X=0;X<GW;X++){let last=-99;for(let y=0;y<GH;y++){if(!mask[y*GW+X])continue;if(y-last>1&&y-last<=3)for(let t=last+1;t<y;t++)mask[t*GW+X]=1;last=y}}
+  const top=new Array(GW);for(let X=0;X<GW;X++){let y=GH-1;while(y>0&&ign[y*GW+X]&&!mask[y*GW+X])y--;for(let g=0;g<2&&y>2&&!mask[y*GW+X]&&(mask[(y-1)*GW+X]||mask[(y-2)*GW+X]);g++)y--;const y0=y;while(y>bh&&(mask[y*GW+X]||y>2&&(mask[(y-1)*GW+X]||mask[(y-2)*GW+X])))y--;top[X]=y===y0?GH:y+1}
+  const tops=top.map((v,X)=>{const a=[];for(let d=-2;d<=2;d++)a.push(top[clamp(X+d,0,GW-1)]);a.sort((p,q)=>p-q);return a[2]});
   const pts=tops.map((v,X)=>[X,v]);const dp=(a,b,out)=>{let mi=-1,md=0;const[x1,y1]=pts[a],[x2,y2]=pts[b];for(let i=a+1;i<b;i++){const[x0,y0]=pts[i];const dd=Math.abs((y2-y1)*x0-(x2-x1)*y0+x2*y1-y2*x1)/Math.hypot(y2-y1,x2-x1);if(dd>md){md=dd;mi=i}}
-    if(md>.9){dp(a,mi,out);out.push(pts[mi]);dp(mi,b,out)}};const keep=[pts[0]];dp(0,GW-1,keep);keep.push(pts[GW-1]);
+    if(md>1.3){dp(a,mi,out);out.push(pts[mi]);dp(mi,b,out)}};const keep=[pts[0]];dp(0,GW-1,keep);keep.push(pts[GW-1]);
   let fp=keep.map(([X,y])=>conv((X+.5)/GW,Math.min(1,y/GH)));fp.sort((a,b)=>a[0]-b[0]);fp[0][0]=0;fp[fp.length-1][0]=1;fp=fp.map(([x,y])=>[clamp(x,0,1),clamp(y,0,1)]);
   if(refine){const P=photoGrid(480);if(P)for(let i=0;i<fp.length-1;i++){const[a0,b0]=fp[i],[a1,b1]=fp[i+1];if(Math.abs(b0-b1)<.012&&b0<.97&&a1-a0>.02){const e=edgeAt(P,Math.round((a0+a1)/2*P.GW),Math.round(b0*P.GH),Math.round(P.GH*SBS*1.6/H),30);if(e){fp[i][1]=fp[i+1][1]=e.y/P.GH}}}}
   const lab=new Int32Array(N).fill(-1),objs=[];
