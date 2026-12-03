@@ -656,9 +656,14 @@ function atkBox(p){const k=p.kind,f=p.face,cx=p.x+p.w/2;
 function checkHit(p){
   const b=atkBox(p),A=ATK[p.kind];
   for(const q of G.players){if(q===p||q.out||q.dead>0||q.inv>0||p.hitSet.has(q))continue;
-    if(ov(b,q)){p.hitSet.add(q);hurt(q,A.dmg,A.dir[0]*p.face,A.dir[1],A.kb,p.col);G.hs=.045;if(p.kind==='stomp'&&!p.onG)p.vy=-500}}
+    if(ov(b,q)&&!losBlocked(p.x+p.w/2,p.y+22,q.x+q.w/2,q.y+q.h/2)){p.hitSet.add(q);hurt(q,A.dmg,A.dir[0]*p.face,A.dir[1],A.kb,p.col);G.hs=.045;if(p.kind==='stomp'&&!p.onG)p.vy=-500}}
   for(const it of G.items)if(it.k==='boom'&&!it.gone&&ov(b,it))blowBarrel(it,p);
 }
+// une étagère ou un bloc entre deux points bloque les coups (on ne frappe plus à travers une plateforme)
+function losBlocked(ax,ay,bx,by){
+  for(const r of G.plats)if((ay-r.y)*(by-r.y)<0){const t=(r.y-ay)/(by-ay),x=ax+(bx-ax)*t;if(x>=r.x-2&&x<=r.x+r.w+2)return r}
+  for(const b of G.blocks)for(let i=1;i<10;i++){const x=ax+(bx-ax)*i/10,y=ay+(by-ay)*i/10;if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)return b}
+  return null}
 function hurt(q,dmg,dx,dy,kb0,col){
   if(q.out)return;q.hp-=dmg;const k=kb0*(G.mod.kb||1);
   q.vx=dx*k;q.vy=dy*k;q.onG=false;q.st=.1+k/3200;q.ph=0;q.dash=0;if(dx)q.face=dx>0?-1:1;
@@ -708,7 +713,8 @@ function updGren(dt){
 }
 function updBul(dt){
   for(const b of G.bul){
-    b.x+=b.vx*dt;b.y+=b.vy*dt;b.t-=dt;const o={x:b.x-6,y:b.y-3,w:12,h:6};
+    const oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.t-=dt;const o={x:b.x-6,y:b.y-3,w:12,h:6};
+    if(G.plats.some(r=>(oy-r.y)*(b.y-r.y)<0&&b.x>r.x&&b.x<r.x+r.w)){b.done=true;puff(b.x,b.y,'#ffd23a',4);continue}
     if(solidAt(o)){b.done=true;puff(b.x,b.y,'#ffd23a',5);continue}
     for(const q of G.players){if(q===b.o||q.out||q.dead>0||q.inv>0)continue;if(ov(o,q)){b.done=true;hurt(q,b.dmg,Math.sign(b.vx)*.95,-.3,b.kb,b.o.col);break}}
     for(const it of G.items)if(!b.done&&it.k==='boom'&&!it.gone&&ov(o,it)){b.done=true;blowBarrel(it,b.o)}
@@ -807,7 +813,10 @@ function botInput(p){
   if(dy<-90&&p.onG&&R()<.06)I.jump=true;
   if(dy<-60&&!p.onG&&p.vy>-100&&p.air<1&&R()<.15)I.jump=true;
   if(dy>90&&p.onPlat&&R()<.02){I.down=true;I.jump=true}
-  if(t&&!crate&&t.inv<=0){const tdx=t.x+t.w/2-cx,tdy=t.y-p.y,w=p.weap&&WEAP[p.weap.k];
+  const wall=t&&!crate&&losBlocked(cx,p.y+22,t.x+t.w/2,t.y+t.h/2);
+  if(wall){if(G.plats.includes(wall)&&t.y<p.y){if(p.onG&&R()<.1)I.jump=true;if(!p.onG&&p.vy>-100&&p.air<1&&R()<.2)I.jump=true}
+    else{const l=wall.x-40,r=wall.x+wall.w+40;I.mx=Math.abs(cx-l)<Math.abs(cx-r)?(cx>l?-1:1):(cx<r?1:-1);if(p.onG&&R()<.05)I.jump=true}}
+  if(t&&!crate&&!wall&&t.inv<=0){const tdx=t.x+t.w/2-cx,tdy=t.y-p.y,w=p.weap&&WEAP[p.weap.k];
     if(w&&w.type!=='melee'&&w.type!=='mine'){if(Math.abs(tdy)<45&&Math.sign(tdx)===p.face)I.atk=R()<(w.auto?.9:.15);if(Math.abs(tdx)<220)I.mx=-Math.sign(tdx)*(R()<.5?1:0)||Math.sign(tdx)*.01}
     else if(Math.abs(tdx)<(w?110:85)&&Math.abs(tdy)<60&&R()<.12){I.atk=true;if(p.ph===0)I.mx=Math.sign(tdx)*.01}
     else if(tdy<-70&&Math.abs(tdx)<60&&R()<.08){I.atk=true;I.up=true}
