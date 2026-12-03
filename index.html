@@ -292,7 +292,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 16:45';
+const VERSION='2026-12-03 16:55';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d');
 const W=1600;let H=900,S=1,DPR=1;
@@ -1436,19 +1436,22 @@ function drawGrenade(x,y,a,blink){
 /* ---------- ventilateurs ---------- */
 function fanArt(f,T,inv){
   const uh=Math.min(32,f.h*.2),bx=f.x,by=f.y+f.h-uh,cx=f.x+f.w/2;
-  // colonne d'air légèrement lumineuse, qui s'estompe vers le haut
-  const cg=ctx.createLinearGradient(0,by,0,f.y);cg.addColorStop(0,'rgba(170,225,255,.22)');cg.addColorStop(1,'rgba(170,225,255,0)');ctx.fillStyle=cg;ctx.fillRect(bx+3,f.y,f.w-6,f.h-uh);
-  // souffle : traits d'air qui montent en ondulant
+  // colonne d'air : dégradé calculé une seule fois par ventilateur
+  if(!f._g||f._gy!==by){f._g=ctx.createLinearGradient(0,by,0,f.y);f._g.addColorStop(0,'rgba(170,225,255,.22)');f._g.addColorStop(1,'rgba(170,225,255,0)');f._gy=by}
+  ctx.fillStyle=f._g;ctx.fillRect(bx+3,f.y,f.w-6,f.h-uh);
+  // traits d'air regroupés en 3 tracés (au lieu d'un par trait) : beaucoup moins coûteux
   const n=Math.max(6,Math.round(f.w/7));ctx.lineCap='round';
-  for(let i=0;i<n;i++){const u=((i*.618+.13)%1),ph=(T*(.9+u*.5)+i*.37)%1,x=bx+8+u*(f.w-16)+Math.sin(T*3+i)*6*ph,y=by-ph*(f.h-uh),len=18+ph*22;
-    ctx.globalAlpha=Math.sin(ph*PI)*.9;ctx.strokeStyle=i%3?'#bfe9ff':'#ffffff';ctx.lineWidth=i%2?3.5:2.2;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+Math.sin(T*4+i)*5,y-len/2,x,y-len);ctx.stroke()}
-  ctx.globalAlpha=1;if(inv)return;
-  // boîtier + hélice qui tourne (vue de face)
+  for(let band=0;band<3;band++){ctx.beginPath();
+    for(let i=0;i<n;i++){const u=((i*.618+.13)%1),ph=(T*(.9+u*.5)+i*.37)%1;const a=Math.sin(ph*PI);if(a<(band===0?.66:band===1?.33:0)||a>=(band===0?2:band===1?.66:.33))continue;
+      const x=bx+8+u*(f.w-16)+Math.sin(T*3+i)*6*ph,y=by-ph*(f.h-uh),len=18+ph*22;ctx.moveTo(x,y);ctx.quadraticCurveTo(x+Math.sin(T*4+i)*5,y-len/2,x,y-len)}
+    ctx.globalAlpha=band===0?.85:band===1?.55:.25;ctx.strokeStyle='#d6f2ff';ctx.lineWidth=3;ctx.stroke()}
+  ctx.globalAlpha=1;
+  if(inv)return;
   ctx.fillStyle='#5b6b7a';rr(bx,by,f.w,uh,6);ctx.fill();ctx.strokeStyle='#cfe6ff';ctx.lineWidth=2;ctx.stroke();
-  ctx.save();ctx.beginPath();rr(bx+4,by+3,f.w-8,uh-6,4);ctx.clip();ctx.fillStyle='#1e2a36';ctx.fillRect(bx,by,f.w,uh);
-  const nb=Math.max(3,Math.round(f.w/22));for(let i=0;i<nb;i++){const a=T*14+i*(2*PI/nb),xx=cx+Math.cos(a)*(f.w/2-8);ctx.fillStyle=Math.sin(a)>0?'#e6f4ff':'#8fb3cc';ctx.beginPath();ctx.ellipse(xx,by+uh/2,Math.abs(Math.sin(a))*10+3,uh/2-4,0,0,7);ctx.fill()}
-  ctx.restore();ctx.fillStyle='#cfe6ff';ctx.beginPath();ctx.arc(cx,by+uh/2,4,0,7);ctx.fill();
-  ctx.strokeStyle='rgba(207,230,255,.6)';ctx.lineWidth=1.5;for(let x=bx+10;x<bx+f.w-6;x+=10){ctx.beginPath();ctx.moveTo(x,by);ctx.lineTo(x,by+uh);ctx.stroke()}
+  ctx.fillStyle='#1e2a36';ctx.fillRect(bx+4,by+3,f.w-8,uh-6);
+  const nb=Math.max(3,Math.round(f.w/22));ctx.fillStyle='#cfe6ff';ctx.beginPath();
+  for(let i=0;i<nb;i++){const a=T*14+i*(2*PI/nb),xx=cx+Math.cos(a)*(f.w/2-10),rw=Math.abs(Math.sin(a))*9+2;ctx.moveTo(xx+rw,by+uh/2);ctx.ellipse(xx,by+uh/2,rw,Math.max(2,uh/2-5),0,0,7)}ctx.fill();
+  ctx.beginPath();ctx.arc(cx,by+uh/2,4,0,7);ctx.fill();
 }
 function drawFans(L,T){for(const f of L||[])fanArt(f,T,f.inv)}
 /* ---------- blocs cassables ---------- */
