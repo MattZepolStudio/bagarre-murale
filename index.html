@@ -148,6 +148,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
     <button id="bBot">+ Mannequin</button>
     <button id="bDyn">Décor mobile : Oui</button>
     <button id="bLv">Mannequins : Normal</button>
+    <button id="bSize">Taille : 100 %</button>
     <button id="bGo" class="pri" disabled>Lancer ▶</button>
   </div>
 </div>
@@ -211,7 +212,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 13:45';
+const VERSION='2026-12-03 13:55';
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 const W=1600;let H=900,S=1,DPR=1;
@@ -396,6 +397,7 @@ cv.addEventListener('pointerdown',e=>{
   const R=map().rects;
   if(sel>=0&&R[sel]){const r=wr(R[sel]);if(Math.hypot(p.x-(r.x+r.w),p.y-(r.y+r.h))<70){drag={k:'size',ox:r.x+r.w-p.x,oy:r.y+r.h-p.y};return}}
   const hit=hitRect(p);
+  {const g=sizeGuidePos(),K=csNow();if(hit<0&&Math.abs(p.x-g.x)<40&&p.y<g.y+10&&p.y>g.y-80*K-30){cycleSize();toast('Taille des personnages : '+Math.round(csNow()*100)+' % (touche encore pour changer)');return}}
   if(map().floor&&hit<0){const P=fpWorld();let bi=-1,bd=46;P.forEach(([x,y],i)=>{const d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;bi=i}});
     if(bi>=0){const now=performance.now();if(lastFp.i===bi&&now-lastFp.t<350&&bi>0&&bi<P.length-1){floorPts().splice(bi,1);fpVer++;save();lastFp={i:-1,t:0};toast('Point supprimé');return}
       lastFp={i:bi,t:now};sel=-1;updSel();drag={k:'fpt',i:bi};return}
@@ -448,6 +450,11 @@ function drawShape(r,on,alpha){
   ctx.strokeStyle=`rgb(${c})`;ctx.lineWidth=on?5:3;ctx.strokeRect(r.x,r.y,r.w,r.h);
   if(r.t==='p'){ctx.lineWidth=on?8:6;ctx.beginPath();ctx.moveTo(r.x,r.y);ctx.lineTo(r.x+r.w,r.y);ctx.stroke()}
 }
+// silhouette d'un personnage à l'échelle, en bas à gauche : la toucher change la taille des personnages
+function sizeGuidePos(){const x=W*.045,fy=map().floor?GY(x):H-10;return{x,y:fy}}
+function drawSizeGuide(){const K=csNow(),{x,y}=sizeGuidePos(),c='rgba(255,255,255,.75)';ctx.save();ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=Math.max(2,3.5*K);ctx.lineCap='round';
+  const hip=y-30*K,neck=hip-22*K;ctx.beginPath();ctx.moveTo(x,hip);ctx.lineTo(x,neck);ctx.moveTo(x,hip);ctx.lineTo(x-8*K,y);ctx.moveTo(x,hip);ctx.lineTo(x+8*K,y);ctx.moveTo(x,neck+4*K);ctx.lineTo(x-11*K,hip-4*K);ctx.moveTo(x,neck+4*K);ctx.lineTo(x+11*K,hip-4*K);ctx.stroke();
+  ctx.beginPath();ctx.arc(x,neck-10*K,8.5*K,0,7);ctx.fill();ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(Math.round(K*100)+' %',x,neck-22*K);ctx.restore()}
 function drawEditor(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   if(edView==='photo'&&map().photo){const m=map(),im=photoImg();ctx.globalAlpha=phAlpha;
@@ -459,6 +466,7 @@ function drawEditor(){
     ctx.strokeStyle='#b4ff39';ctx.lineWidth=6;ctx.lineJoin='round';if(map().floorInv)ctx.setLineDash([14,10]);ctx.beginPath();P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([]);
     P.forEach(([x,y],i)=>{const on=drag&&drag.k==='fpt'&&drag.i===i;ctx.fillStyle=on?'#fff':'#b4ff39';ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.beginPath();if(i===0||i===P.length-1)ctx.rect(x-(i?22:0),y-11,22,22);else ctx.arc(x,y,on?16:12,0,7);ctx.fill();ctx.stroke()});
     if(!drag&&sel<0){const[x,y]=P[Math.floor(P.length/2)];ctx.fillStyle='rgba(0,0,0,.6)';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';const t='Sol : touche la ligne pour ajouter un point';const tw=ctx.measureText(t).width+20;rr(W/2-tw/2,Math.min(y,H-14)-46,tw,30,10);ctx.fill();ctx.fillStyle='#b4ff39';ctx.fillText(t,W/2,Math.min(y,H-14)-21)}}
+  drawSizeGuide();
   const R=map().rects;
   R.forEach((q,i)=>{const r=wr(q),on=i===sel;drawShape(r,on);
     if(on){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(r.x+r.w,r.y+r.h,22,0,7);ctx.fill();ctx.fillStyle='#000';ctx.font='bold 22px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('⤡',r.x+r.w,r.y+r.h+1)}});
@@ -591,7 +599,7 @@ $('bNewEmpty').onclick=()=>{const n=newName($('mapNew').value||'Nouveau mur');st
 
 /* ---------- salon des joueurs ---------- */
 let slots=[],lobbyPrev={};
-function openLobby(){slots=slots.filter(c=>c.type!=='pad'||pads()[c.i]);lobbyPrev={};setMode('lobby');renderLobby()}
+function openLobby(){refreshSize();slots=slots.filter(c=>c.type!=='pad'||pads()[c.i]);lobbyPrev={};setMode('lobby');renderLobby()}
 function ctrlName(c){return c.type==='pad'?'Manette '+(c.i+1):c.type==='kb'?'Clavier '+(c.i?'(flèches)':'(ZQSD)'):'Mannequin (ordi)'}
 function stickSvg(col){return `<svg width="44" height="54" viewBox="0 0 44 54"><g stroke="${col}" stroke-width="3.5" stroke-linecap="round" fill="none" style="filter:drop-shadow(0 0 3px ${col})"><line x1="22" y1="16" x2="22" y2="34"/><line x1="22" y1="34" x2="14" y2="50"/><line x1="22" y1="34" x2="30" y2="50"/><line x1="22" y1="20" x2="10" y2="28"/><line x1="22" y1="20" x2="34" y2="16"/></g><circle cx="22" cy="9" r="6.5" fill="${col}"/></svg>`}
 function freeCol(k,start){const taken=slots.filter((s,j)=>j!==k).map(s=>s.col);let c=start;for(let n=0;n<PAL.length;n++){if(!taken.includes(c%PAL.length))return c%PAL.length;c++}return start}
@@ -623,6 +631,9 @@ function pollLobby(){
 $('bBot').onclick=()=>join({type:'bot',i:0});
 function refreshDyn(){$('bDyn').textContent='Décor mobile : '+(prefs.dyn!==false?'Oui':'Non');$('bDyn').classList.toggle('on',prefs.dyn!==false)}
 $('bDyn').onclick=()=>{prefs.dyn=prefs.dyn===false;savePrefs();refreshDyn()};refreshDyn();
+function refreshSize(){$('bSize').textContent='Taille des persos : '+Math.round(csNow()*100)+' %'}
+function cycleSize(){const i=CSZ.indexOf(csNow());map().cs=CSZ[(i+1)%CSZ.length];save();refreshSize()}
+$('bSize').onclick=()=>{cycleSize();toast('Taille enregistrée pour la carte « '+store.cur+' »')};
 function refreshLv(){$('bLv').textContent='Mannequins : '+BOTLV[prefs.botLv??1].n}
 $('bLv').onclick=()=>{prefs.botLv=((prefs.botLv??1)+1)%3;savePrefs();refreshLv()};
 $('bLBack').onclick=()=>setMode('menu');
@@ -655,7 +666,8 @@ const POOL=['pistol','pistol','rifle','rifle','shotgun','bazooka','knife','sword
 
 /* ---------- jeu ---------- */
 let G=null;
-function mkP(i,c){return{i,c,name:c.name,col:PAL[c.col],x:0,y:0,vx:0,vy:0,w:30,h:62,face:1,onG:false,onPlat:false,air:0,hp:100,rag:null,corpse:false,st:0,inv:0,dead:0,out:false,
+const CSZ=[.6,.75,.9,1,1.2,1.45];const csNow=()=>map().cs||1;
+function mkP(i,c){const K=csNow();return{K,i,c,name:c.name,col:PAL[c.col],x:0,y:0,vx:0,vy:0,w:30*K,h:62*K,face:1,onG:false,onPlat:false,air:0,hp:100,rag:null,corpse:false,st:0,inv:0,dead:0,out:false,
   ph:0,pt:0,kind:'jab',hitSet:new Set(),cdA:0,cdG:0,cdD:0,dash:0,dashDir:1,airDash:false,weap:null,drop:0,prev:NONE,in:NONE,pr:{},bot:c.type==='bot',land:0,hz:0,anim:0,spin:0,flash:0,bt:{}}}
 function startMatch(){if(slots.length<2)return;G={players:slots.map((c,i)=>mkP(i,c)),score:slots.map(()=>0),round:0,time:0,hs:0};nextRound();setMode('game');$('ov').hidden=true}
 function buildLevel(){const R=map().rects.map(wr);G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=G.blocks=R.filter(r=>r.t==='b');G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.plats.length&&!G.blocks.length}
@@ -664,7 +676,7 @@ function spawnPts(){
   // un point d'apparition doit laisser le corps entier libre : pas dans un bloc (visible ou invisible), pas sous un meuble,
   // pas sur un piège, et entièrement dans l'image
   const solid=[...G.blocks,...G.lava,...G.spikes];
-  const free=(x,y)=>{const r={x:x-20,y:y-74,w:40,h:64};if(r.x<40||r.x+r.w>W-40||r.y<10)return false;return!solid.some(o=>ov(r,{x:o.x-6,y:o.y-4,w:o.w+12,h:o.h+8}))};
+  const KS=csNow(),free=(x,y)=>{const r={x:x-20*KS,y:y-8-66*KS,w:40*KS,h:66*KS};if(r.x<40||r.x+r.w>W-40||r.y<10)return false;return!solid.some(o=>ov(r,{x:o.x-6,y:o.y-4,w:o.w+12,h:o.h+8}))};
   const c=[];
   for(const r of [...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40)){for(const f of[.5,.3,.7,.15,.85]){const pt={x:r.x+r.w*f,y:r.y};if(free(pt.x,pt.y)){c.push(pt);break}}}
   if(G.floor)for(const f of[.15,.38,.62,.85,.05,.27,.5,.73,.95,.1,.2,.32,.44,.56,.68,.8,.9]){const pt={x:W*f,y:GY(W*f)};if(free(pt.x,pt.y))c.push(pt);if(c.length>=8)break}
@@ -744,13 +756,13 @@ function physics(p,dt,frozen){
   if(!(p.dash>0&&p.st<=0))p.vy=Math.min(p.vy+grav*dt,1500);
   p.drop-=dt;const ox=p.x;p.x+=p.vx*dt;
   if(G.floor){const feet=p.y+p.h,lead=p.vx>0?p.x+p.w-3:p.x+3,gl=GYmin(Math.min(lead,p.x+p.w/2),Math.max(lead,p.x+p.w/2));
-    if(gl<feet-30&&feet<=GY(ox+p.w/2)+2){p.x=ox;p.vx=p.st>0?-p.vx*.4:0;p.wallSide=p.vx>=0?1:-1}}
+    if(gl<feet-30*p.K&&feet<=GY(ox+p.w/2)+2){p.x=ox;p.vx=p.st>0?-p.vx*.4:0;p.wallSide=p.vx>=0?1:-1}}
   for(const b of G.blocks)if(ov(p,b)){if(p.x+p.w/2<b.x+b.w/2)p.x=b.x-p.w;else p.x=b.x+b.w;p.vx=p.st>0?-p.vx*.5:0;p.dash=0}
   const prevB=p.y+p.h;p.y+=p.vy*dt;const was=p.onG;p.onG=false;p.onPlat=false;p.platRef=null;
   const land=y=>{p.y=y-p.h;if(p.st>0&&p.vy>650){p.vy=-p.vy*.35;puff(p.x+p.w/2,y,'#fff',5)}else{if(!was&&p.vy>500){puff(p.x+p.w/2,y,'#fff',4);p.land=.1}p.vy=0;p.onG=true;p.air=0;p.airDash=false}};
   for(const b of G.blocks)if(ov(p,b)){if(p.vy>0&&prevB<=b.y+12)land(b.y);else if(p.vy<0){p.y=b.y+b.h;p.vy=0}}
   if(p.vy>=0&&p.drop<=0)for(const r of G.plats){if(p.x+p.w>r.x+2&&p.x<r.x+r.w-2&&prevB<=r.y+1&&p.y+p.h>=r.y){land(r.y);if(p.onG){p.onPlat=true;p.platRef=r}}}
-  if(G.floor){const g=GY(p.x+p.w/2);if(p.vy>=0&&(p.y+p.h>=g||(was&&p.st<=0&&p.y+p.h>=g-22)))land(g)}
+  if(G.floor){const g=GY(p.x+p.w/2);if(p.vy>=0&&(p.y+p.h>=g||(was&&p.st<=0&&p.y+p.h>=g-22*p.K)))land(g)}
   p.wallSide=0;
   if(!p.onG)for(const b of G.blocks)if(p.y+p.h>b.y+10&&p.y<b.y+b.h-10){if(Math.abs(p.x+p.w-b.x)<3)p.wallSide=1;else if(Math.abs(p.x-(b.x+b.w))<3)p.wallSide=-1}
   if(p.wallSide){p.wallT=.13;p.lastWall=p.wallSide}
@@ -768,11 +780,11 @@ function startAtk(p,I){
   const A=ATK[k];p.kind=k;p.ph=1;p.pt=A.s;p.hitSet=new Set();p.cdA=A.s+A.a+A.r*.6;
   if(k==='up'&&!p.onG)p.vy=Math.min(p.vy,-300);
 }
-function atkBox(p){const k=p.kind,f=p.face,cx=p.x+p.w/2;
-  if(k==='up')return{x:cx-34+f*10,y:p.y-58,w:68,h:78};
-  if(k==='stomp')return{x:p.x-12,y:p.y+p.h-16,w:p.w+24,h:46};
-  if(k==='sweep'){const w=84;return{x:f>0?p.x+p.w-6:p.x-w+6,y:p.y+p.h-30,w,h:30}}
-  const r=ATK[k].range||72,h=k==='sword'?84:48;return{x:f>0?p.x+p.w-6:p.x-r+6,y:p.y+(k==='sword'?-14:6),w:r,h}}
+function atkBox(p){const k=p.kind,f=p.face,cx=p.x+p.w/2,K=p.K||1;
+  if(k==='up')return{x:cx-(34-f*10)*K,y:p.y-58*K,w:68*K,h:78*K};
+  if(k==='stomp')return{x:p.x-12*K,y:p.y+p.h-16*K,w:p.w+24*K,h:46*K};
+  if(k==='sweep'){const w=84*K;return{x:f>0?p.x+p.w-6*K:p.x-w+6*K,y:p.y+p.h-30*K,w,h:30*K}}
+  const r=(ATK[k].range||72)*K,h=(k==='sword'?84:48)*K;return{x:f>0?p.x+p.w-6*K:p.x-r+6*K,y:p.y+(k==='sword'?-14:6)*K,w:r,h}}
 function checkHit(p){
   const b=atkBox(p),A=ATK[p.kind];
   for(const q of G.players){if(q===p||q.out||q.dead>0||q.inv>0||p.hitSet.has(q))continue;
@@ -804,7 +816,7 @@ function checkEnd(){if(G.phase!=='fight')return;const alive=G.players.filter(q=>
 function throwG(p,I){const up=I.up,dn=I.down;G.gren.push({x:p.x+p.w/2+p.face*16,y:p.y+16,vx:p.face*(dn?160:up?420:680)+p.vx*.35,vy:dn?-120:up?-900:-560,t:1.25,o:p,a:0});SFX.swing()}
 function fireWeapon(p){
   const w=WEAP[p.weap.k];if(p.cdA>0)return;p.cdA=w.cd;
-  const hd=p.rag?p.rag[8]:{x:p.x+p.w/2+p.face*26,y:p.y+26},mz=MUZ[p.weap.k]||[30,-5];const mx=hd.x+p.face*mz[0],my=hd.y+mz[1];
+  const hd=p.rag?p.rag[8]:{x:p.x+p.w/2+p.face*26*p.K,y:p.y+26*p.K},mz=MUZ[p.weap.k]||[30,-5];const mx=hd.x+p.face*mz[0]*p.K,my=hd.y+mz[1]*p.K;
   if(w.type==='gun'){for(let i=0;i<(w.pellets||1);i++){const a=(Math.random()-.5)*w.spread*2;G.bul.push({x:mx,y:my,vx:Math.cos(a)*w.spd*p.face,vy:Math.sin(a)*w.spd,o:p,t:w.life||.9,dmg:w.dmg,kb:w.kb})}
     w.pellets?SFX.big():SFX.shot();p.flash=.06;G.parts.push({x:p.x+p.w/2,y:my,vx:-p.face*rnd(60,160),vy:rnd(-300,-150),t:.5,col:'#ffd23a',r:3})}
   else if(w.type==='rocket'){G.rockets.push({x:mx+10,y:my-3,vx:p.face*800,o:p,t:2.5});SFX.rocket();p.flash=.1}
@@ -943,7 +955,7 @@ function botInput(p){
   if(wall){if(G.plats.includes(wall)&&t.y<p.y){if(p.onG&&R()<.1)I.jump=true;if(!p.onG&&p.vy>-100&&p.air<1&&R()<.2)I.jump=true}
     else{const l=wall.x-40,r=wall.x+wall.w+40;I.mx=Math.abs(cx-l)<Math.abs(cx-r)?(cx>l?-1:1):(cx<r?1:-1);if(p.onG&&R()<.05)I.jump=true}}
   if(t&&!crate&&!wall&&t.inv<=0){const tdx=t.x+t.w/2-cx,tdy=t.y-p.y,w=p.weap&&WEAP[p.weap.k];
-    const close=Math.abs(tdx)<(w?110:85)&&Math.abs(tdy)<60;bt.near=close?(bt.near||0)+1/120:0;const ready=bt.rest<=0&&bt.near>=LV.react;
+    const close=Math.abs(tdx)<(w?110:85)*p.K&&Math.abs(tdy)<60*p.K;bt.near=close?(bt.near||0)+1/120:0;const ready=bt.rest<=0&&bt.near>=LV.react;
     if(w&&w.type!=='melee'&&w.type!=='mine'){if(Math.abs(tdy)<45&&Math.sign(tdx)===p.face&&bt.rest<=0)I.atk=R()<(w.auto?.9:.15*LV.fire);if(I.atk&&!w.auto)bt.rest=rnd(...LV.rest)*.6;if(Math.abs(tdx)<220)I.mx=-Math.sign(tdx)*(R()<.5?1:0)||Math.sign(tdx)*.01}
     else if(close){if(ready&&t.guard<=0){I.atk=true;bt.rest=rnd(...LV.rest)}if(p.ph===0)I.mx=Math.sign(tdx)*.01;
       if(t.guard>0&&p.onG&&R()<.02){I.mx=-Math.sign(tdx)}}
@@ -1001,11 +1013,11 @@ function pose(p){
 }
 const L=(x,y,a,l)=>[x+Math.sin(a)*l,y+Math.cos(a)*l];
 function ragTargets(p){
-  const P=pose(p),f=p.face;
+  const P=pose(p),f=p.face,K=p.K||1;
   const legY=i=>15*Math.cos(P.th[i])+15*Math.cos(P.sh[i]);
-  const drop=(p.onG&&p.st<=0)?30-Math.max(legY(0),legY(1)):0;
-  const hx=p.x+p.w/2,hy=p.y+32+drop,cs=Math.cos(p.spin),sn=Math.sin(p.spin);
-  const T=([x,y])=>{x*=f;return[hx+x*cs-y*sn,hy+x*sn+y*cs]};
+  const drop=(p.onG&&p.st<=0)?(30-Math.max(legY(0),legY(1)))*K:0;
+  const hx=p.x+p.w/2,hy=p.y+32*K+drop,cs=Math.cos(p.spin),sn=Math.sin(p.spin);
+  const T=([x,y])=>{x*=f*K;y*=K;return[hx+x*cs-y*sn,hy+x*sn+y*cs]};
   const neck=L(0,0,PI-P.lean,22),head=L(neck[0],neck[1],PI-P.lean,10);
   const lim=i=>{const k=L(0,0,P.th[i],15),ft=L(k[0],k[1],P.sh[i],15),e=L(neck[0],neck[1],P.ua[i],13),h=L(e[0],e[1],P.fa[i],13);return[k,ft,e,h]};
   const F=lim(0),B=lim(1);
@@ -1022,7 +1034,7 @@ function ragStep(p,dt){
   if(alive){const t=ragTargets(p),k=p.st>0?.12:.55;
     for(let i=0;i<R.length;i++){const kk=i===0?1:i<3?Math.max(k,.35):k;R[i].x+=(t[i][0]-R[i].x)*kk;R[i].y+=(t[i][1]-R[i].y)*kk}}
   for(let it=0;it<4;it++){
-    for(const[a,b,l]of RC){const A=R[a],B=R[b];const dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1e-3;
+    const K=p.K||1;for(const[a,b,l0]of RC){const l=l0*K;const A=R[a],B=R[b];const dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1e-3;
       if(a===2&&d<l)continue;
       const df=(d-l)/d*.5;A.x+=dx*df;A.y+=dy*df;B.x-=dx*df;B.y-=dy*df}
     if(!alive)for(const q of R)ragCollide(q);
@@ -1036,25 +1048,25 @@ function ragCollide(q){
   for(const b of G.blocks)if(q.x>b.x&&q.x<b.x+b.w&&q.y>b.y&&q.y<b.y+b.h){const dt=q.y-b.y,db=b.y+b.h-q.y,dl=q.x-b.x,dr=b.x+b.w-q.x,m=Math.min(dt,db,dl,dr);
     if(m===dt){q.y=b.y;fr()}else if(m===db)q.y=b.y+b.h;else if(m===dl)q.x=b.x;else q.x=b.x+b.w}
 }
-function strokeSet(alpha,list){ctx.beginPath();for(const s of list){ctx.moveTo(s[0][0],s[0][1]);for(let j=1;j<s.length;j++)ctx.lineTo(s[j][0],s[j][1])}
-  ctx.globalAlpha=alpha*.28;ctx.lineWidth=11;ctx.stroke();ctx.globalAlpha=alpha;ctx.lineWidth=4.2;ctx.stroke()}
+function strokeSet(alpha,list,K){K=K||1;ctx.beginPath();for(const s of list){ctx.moveTo(s[0][0],s[0][1]);for(let j=1;j<s.length;j++)ctx.lineTo(s[j][0],s[j][1])}
+  ctx.globalAlpha=alpha*.28;ctx.lineWidth=11*K;ctx.stroke();ctx.globalAlpha=alpha;ctx.lineWidth=Math.max(2.2,4.2*K);ctx.stroke()}
 function drawStick(p){
   const R=p.rag;if(!R||(p.out&&!p.corpse)||R[0].y>H+300)return;
   const col=p.col,pt=i=>[R[i].x,R[i].y],a=p.out?.5:(p.inv>0&&Math.floor(p.inv*12)%2?.35:1);
   ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineCap='round';ctx.lineJoin='round';
-  strokeSet(.6*a,[[pt(0),pt(5),pt(6)],[pt(1),pt(9),pt(10)]]);
-  strokeSet(a,[[pt(0),pt(1)],[pt(0),pt(3),pt(4)],[pt(1),pt(7),pt(8)]]);
-  const hd=R[2];ctx.globalAlpha=.3*a;ctx.beginPath();ctx.arc(hd.x,hd.y,12.5,0,7);ctx.fill();ctx.globalAlpha=a;ctx.beginPath();ctx.arc(hd.x,hd.y,8.5,0,7);ctx.fill();
+  const K=p.K||1;strokeSet(.6*a,[[pt(0),pt(5),pt(6)],[pt(1),pt(9),pt(10)]],K);
+  strokeSet(a,[[pt(0),pt(1)],[pt(0),pt(3),pt(4)],[pt(1),pt(7),pt(8)]],K);
+  const hd=R[2];ctx.globalAlpha=.3*a;ctx.beginPath();ctx.arc(hd.x,hd.y,12.5*K,0,7);ctx.fill();ctx.globalAlpha=a;ctx.beginPath();ctx.arc(hd.x,hd.y,8.5*K,0,7);ctx.fill();
   if(!p.out&&p.st>0&&Math.floor(G.time*30)%2){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(hd.x,hd.y,5,0,7);ctx.fill()}
   if(p.out){ctx.strokeStyle='#000';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hd.x-4,hd.y-4);ctx.lineTo(hd.x+4,hd.y+4);ctx.moveTo(hd.x+4,hd.y-4);ctx.lineTo(hd.x-4,hd.y+4);ctx.stroke()}
   ctx.globalAlpha=1;
   if(p.out)return;
-  if(p.guard>0){ctx.globalAlpha=Math.min(1,p.guard*2)*.8;ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(R[0].x,R[0].y-12,40,0,7);ctx.stroke();ctx.globalAlpha=1}
+  if(p.guard>0){ctx.globalAlpha=Math.min(1,p.guard*2)*.8;ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(R[0].x,R[0].y-12*K,40*K,0,7);ctx.stroke();ctx.globalAlpha=1}
   const w=p.weap&&p.weap.k;
   if(w||p.ph&&(p.kind==='knife'||p.kind==='sword')){const k=w||p.kind,hn=R[8],el=R[7];ctx.save();ctx.translate(hn.x,hn.y);
-    if(WEAP[k].type==='melee'){ctx.rotate(Math.atan2(hn.y-el.y,hn.x-el.x));ctx.scale(1,p.face)}else ctx.scale(p.face,1);
+    if(WEAP[k].type==='melee'){ctx.rotate(Math.atan2(hn.y-el.y,hn.x-el.x));ctx.scale(K,p.face*K)}else ctx.scale(p.face*K,K);
     drawWeapon(k,p);ctx.restore()}
-  const hx=hd.x,hy=hd.y-24,hp=Math.max(0,p.hp)/(G.mod.hp||100);
+  const hx=hd.x,hy=hd.y-14-10*K,hp=Math.max(0,p.hp)/(G.mod.hp||100);
   ctx.font='bold 17px system-ui';ctx.textBaseline='alphabetic';ctx.textAlign='center';ctx.fillStyle=col;ctx.fillText(p.name,hx,hy-8);
   ctx.fillStyle='#333';ctx.fillRect(hx-24,hy-4,48,6);ctx.fillStyle=hp>.5?'#4dff6a':hp>.25?'#ffd23a':'#ff3b3b';ctx.fillRect(hx-24,hy-4,48*hp,6);
   if(p.y+p.h<0||p.x+p.w<0||p.x>W){const ax=clamp(p.x+p.w/2,30,W-30),ay=clamp(p.y+p.h/2,30,H-30);ctx.fillStyle=col;ctx.beginPath();ctx.arc(ax,ay,16,0,7);ctx.fill();ctx.fillStyle='#000';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.name.slice(0,2),ax,ay+1)}
