@@ -213,7 +213,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 14:30';
+const VERSION='2026-12-03 14:38';
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 const W=1600;let H=900,S=1,DPR=1;
@@ -750,29 +750,29 @@ function gameTick(dt){
     p.cdA-=dt;p.cdG-=dt;p.cdD-=dt;p.inv-=dt;p.st-=dt;p.land-=dt;p.hz-=dt;p.flash-=dt;p.dash-=dt;p.wallT=(p.wallT||0)-dt;p.guard=(p.guard||0)-dt;p.wj=(p.wj||0)-dt;p.sliding=false;
     const I=p.in;
     if(p.st<=0){
-      if(p.dash>0){p.vx=p.dashDir*1150;p.vy=0;if(Math.random()<.6)G.parts.push({x:p.x+p.w/2,y:p.y+rnd(10,50),vx:0,vy:0,t:.18,col:p.col,r:4})}
-      else{const acc=p.onG?(m.ice?1100:6500):(p.wj>0?500:3000);p.vx=approach(p.vx,I.mx*580,acc*dt)}
+      if(p.dash>0){p.vx=p.dashDir*1150*p.K;p.vy=0;if(Math.random()<.6)G.parts.push({x:p.x+p.w/2,y:p.y+rnd(10,50),vx:0,vy:0,t:.18,col:p.col,r:4})}
+      else{const acc=(p.onG?(m.ice?1100:6500):(p.wj>0?500:3000))*p.K;p.vx=approach(p.vx,I.mx*580*p.K,acc*dt)}
       if(I.mx&&p.ph===0&&p.dash<=0)p.face=I.mx>0?1:-1;
       // glissade contre un mur
-      if(!p.onG&&p.wallSide&&Math.abs(I.mx)>.5&&Math.sign(I.mx)===p.wallSide&&p.vy>0){p.sliding=true;p.vy=Math.min(p.vy,230);p.face=-p.wallSide;
+      if(!p.onG&&p.wallSide&&Math.abs(I.mx)>.5&&Math.sign(I.mx)===p.wallSide&&p.vy>0){p.sliding=true;p.vy=Math.min(p.vy,230*p.K);p.face=-p.wallSide;
         if(Math.random()<.25)G.parts.push({x:p.wallSide>0?p.x+p.w:p.x,y:p.y+p.h-10,vx:-p.wallSide*rnd(20,60),vy:rnd(-60,0),t:.25,col:'#fff',r:2.5})}
       if(p.pr.jump&&!p.onG&&p.wallT>0&&!(I.down&&p.onPlat)){
         // saut mural : rebond vers le haut, à l'opposé du mur, et double saut rechargé
-        const sd=p.lastWall;p.vy=m.g?-860:-1000;p.vx=-sd*660;p.face=-sd;p.wj=.2;p.air=0;p.airDash=false;p.wallT=0;p.dash=0;SFX.jump();
+        const sd=p.lastWall;p.vy=(m.g?-860:-1000)*p.K;p.vx=-sd*660*p.K;p.face=-sd;p.wj=.2;p.air=0;p.airDash=false;p.wallT=0;p.dash=0;SFX.jump();
         for(let i=0;i<8;i++)G.parts.push({x:sd>0?p.x+p.w:p.x,y:p.y+p.h-14,vx:-sd*rnd(60,220),vy:rnd(-160,120),t:rnd(.2,.4),col:p.col,r:rnd(2,4)});
         p.pr.jump=false}
       if(p.pr.jump){
         if(I.down&&p.onPlat){p.drop=.22;p.onG=false;p.y+=3}
-        else if(p.onG||p.air<1){if(!p.onG){p.air++;puff(p.x+p.w/2,p.y+p.h,'#fff',6)}p.vy=m.g?-820:-1000;p.onG=false;p.dash=0;SFX.jump()}
+        else if(p.onG||p.air<1){if(!p.onG){p.air++;puff(p.x+p.w/2,p.y+p.h,'#fff',6)}p.vy=(m.g?-820:-1000)*p.K;p.onG=false;p.dash=0;SFX.jump()}
       }
-      if(!I.jump&&p.vy<-250)p.vy+=2600*(m.g||1)*dt*1.3;
+      if(!I.jump&&p.vy<-250*p.K)p.vy+=2600*p.K*(m.g||1)*dt*1.3;
       if(p.pr.dash&&p.cdD<=0&&(p.onG||!p.airDash)){p.dash=.14;p.dashDir=I.mx?Math.sign(I.mx):p.face;p.face=p.dashDir;p.cdD=.5;if(!p.onG)p.airDash=true;SFX.dash()}
       const w=p.weap&&WEAP[p.weap.k];
       if(w&&w.auto){if(I.atk&&p.cdA<=0&&p.ph===0)fireWeapon(p)}
       else if(p.pr.atk&&p.cdA<=0&&p.ph===0)startAtk(p,I);
       if(p.pr.gren&&p.cdG<=0){throwG(p,I);p.cdG=m.gcd||2.4}
     }else{p.vx=approach(p.vx,0,250*dt);p.dash=0}
-    if(p.ph){p.pt-=dt;if(p.ph===2)checkHit(p);if(p.pt<=0){const A=ATK[p.kind];if(p.ph===1){p.ph=2;p.pt=A.a;if(p.kind==='stomp')p.vy=Math.max(p.vy,700)}else if(p.ph===2){p.ph=3;p.pt=A.r}else p.ph=0}}
+    if(p.ph){p.pt-=dt;if(p.ph===2)checkHit(p);if(p.pt<=0){const A=ATK[p.kind];if(p.ph===1){p.ph=2;p.pt=A.a;if(p.kind==='stomp')p.vy=Math.max(p.vy,700*p.K)}else if(p.ph===2){p.ph=3;p.pt=A.r}else p.ph=0}}
     physics(p,dt,false);hazards(p);animP(p,dt);
     if(p.x+p.w<-170||p.x>W+170||p.y>H+240||p.y<-760)ko(p);
   }
@@ -780,15 +780,15 @@ function gameTick(dt){
   updGren(dt);updBul(dt);updRockets(dt);updMines(dt);updItems(dt);
 }
 function physics(p,dt,frozen){
-  const grav=2600*((G.mod&&G.mod.g)||1);
+  const K=p.K||1,grav=2600*K*((G.mod&&G.mod.g)||1);
   if(frozen)p.vx=approach(p.vx,0,4000*dt);
-  if(!(p.dash>0&&p.st<=0))p.vy=Math.min(p.vy+grav*dt,1500);
+  if(!(p.dash>0&&p.st<=0))p.vy=Math.min(p.vy+grav*dt,1500*K);
   p.drop-=dt;const ox=p.x;p.x+=p.vx*dt;
   if(G.floor){const feet=p.y+p.h,lead=p.vx>0?p.x+p.w-3:p.x+3,gl=GYmin(Math.min(lead,p.x+p.w/2),Math.max(lead,p.x+p.w/2));
     if(gl<feet-30*p.K&&feet<=GY(ox+p.w/2)+2){p.x=ox;p.vx=p.st>0?-p.vx*.4:0;p.wallSide=p.vx>=0?1:-1}}
   for(const b of G.blocks)if(ov(p,b)){if(p.x+p.w/2<b.x+b.w/2)p.x=b.x-p.w;else p.x=b.x+b.w;p.vx=p.st>0?-p.vx*.5:0;p.dash=0}
   const prevB=p.y+p.h;p.y+=p.vy*dt;const was=p.onG;p.onG=false;p.onPlat=false;p.platRef=null;
-  const land=y=>{p.y=y-p.h;if(p.st>0&&p.vy>650){p.vy=-p.vy*.35;puff(p.x+p.w/2,y,'#fff',5)}else{if(!was&&p.vy>500){puff(p.x+p.w/2,y,'#fff',4);p.land=.1}p.vy=0;p.onG=true;p.air=0;p.airDash=false}};
+  const land=y=>{p.y=y-p.h;if(p.st>0&&p.vy>650*K){p.vy=-p.vy*.35;puff(p.x+p.w/2,y,'#fff',5)}else{if(!was&&p.vy>500){puff(p.x+p.w/2,y,'#fff',4);p.land=.1}p.vy=0;p.onG=true;p.air=0;p.airDash=false}};
   for(const b of G.blocks)if(ov(p,b)){if(p.vy>0&&prevB<=b.y+12)land(b.y);else if(p.vy<0){p.y=b.y+b.h;p.vy=0}}
   if(p.vy>=0&&p.drop<=0)for(const r of G.plats){if(p.x+p.w>r.x+2&&p.x<r.x+r.w-2&&prevB<=r.y+1&&p.y+p.h>=r.y){land(r.y);if(p.onG){p.onPlat=true;p.platRef=r}}}
   if(G.floor){const g=GY(p.x+p.w/2);if(p.vy>=0&&(p.y+p.h>=g||(was&&p.st<=0&&p.y+p.h>=g-22*p.K)))land(g)}
@@ -807,7 +807,7 @@ function startAtk(p,I){
   let k=I.up?'up':I.down?(p.onG?'sweep':'stomp'):'jab';
   if(w&&k==='jab'){k=p.weap.k;p.weap.ammo--;if(p.weap.ammo<=0){p.weap=null;G.texts.push({x:p.x+p.w/2,y:p.y-30,s:'Cassé !',col:'#aaa',t:.8})}SFX.slash()}else SFX.swing();
   const A=ATK[k];p.kind=k;p.ph=1;p.pt=A.s;p.hitSet=new Set();p.cdA=A.s+A.a+A.r*.6;
-  if(k==='up'&&!p.onG)p.vy=Math.min(p.vy,-300);
+  if(k==='up'&&!p.onG)p.vy=Math.min(p.vy,-300*p.K);
 }
 function atkBox(p){const k=p.kind,f=p.face,cx=p.x+p.w/2,K=p.K||1;
   if(k==='up')return{x:cx-(34-f*10)*K,y:p.y-58*K,w:68*K,h:78*K};
@@ -822,7 +822,7 @@ function checkHit(p){
   for(const k of G.brk)if(!k.dead&&!p.hitSet.has(k)&&ov(b,k)){p.hitSet.add(k);damageBrk(k,A.dmg);SFX.hit()}
   for(const q of G.players){if(q===p||q.out||q.dead>0||q.inv>0||p.hitSet.has(q))continue;
     if(q.guard>0)continue;
-    if(ov(b,q)&&!losBlocked(p.x+p.w/2,p.y+22,q.x+q.w/2,q.y+q.h/2)){p.hitSet.add(q);hurt(q,A.dmg,A.dir[0]*p.face,A.dir[1],A.kb,p.col,true);G.hs=.045;if(p.kind==='stomp'&&!p.onG)p.vy=-500}}
+    if(ov(b,q)&&!losBlocked(p.x+p.w/2,p.y+22,q.x+q.w/2,q.y+q.h/2)){p.hitSet.add(q);hurt(q,A.dmg,A.dir[0]*p.face,A.dir[1],A.kb,p.col,true);G.hs=.045;if(p.kind==='stomp'&&!p.onG)p.vy=-500*p.K}}
   for(const it of G.items)if(it.k==='boom'&&!it.gone&&ov(b,it))blowBarrel(it,p);
 }
 // une étagère ou un bloc entre deux points bloque les coups (on ne frappe plus à travers une plateforme)
@@ -831,7 +831,7 @@ function losBlocked(ax,ay,bx,by){
   for(const b of G.blocks)for(let i=1;i<10;i++){const x=ax+(bx-ax)*i/10,y=ay+(by-ay)*i/10;if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)return b}
   return null}
 function hurt(q,dmg,dx,dy,kb0,col,melee){
-  if(q.out)return;q.hp-=dmg;let k=kb0*(G.mod.kb||1),brk=false;
+  if(q.out)return;q.hp-=dmg;let k=kb0*(G.mod.kb||1)*(q.K||1),brk=false;
   if(melee){q.combo=G.time-(q.lastHit??-9)<.9?(q.combo||0)+1:1;q.lastHit=G.time;
     if(q.combo>=3){brk=true;q.combo=0;q.guard=.8;k*=1.35;G.texts.push({x:q.x+q.w/2,y:q.y-46,s:'Dégagé !',col:'#fff',t:.9})}}
   q.vx=dx*k;q.vy=dy*k;q.onG=false;q.st=brk?.12:.1+k/3200;q.ph=0;q.dash=0;if(dx)q.face=dx>0?-1:1;
