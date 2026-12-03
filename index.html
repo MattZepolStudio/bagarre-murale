@@ -206,7 +206,8 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
   <button id="phRetake">📷 Refaire la photo</button>
   <button id="phCorners">Régler les coins</button>
   <button id="phKs">📐 Redresser : Oui</button>
-  <button id="phDetect" class="pri">✨ Détecter mes meubles</button>
+  <button id="phTap" class="pri">👆 Toucher un meuble</button>
+  <button id="phDetect">✨ Tout détecter (essai)</button>
   <button id="phSens">Sensibilité : moyenne</button>
   <button id="phAlpha">Photo : forte</button>
   <button id="phNext" class="pri">✓ Les coins sont bons</button>
@@ -307,7 +308,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 19:05';
+const VERSION='2026-12-03 19:20';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -460,7 +461,7 @@ function refreshEd(){
   $('bPhoto').classList.toggle('on',edView==='photo');$('bPhoto').textContent=map().photo?(edView==='photo'?'📷 Vue mur':'📷 Vue photo'):'📷 Photo';
   const ph=mode==='editor'&&edView==='photo';$('phbar').hidden=!ph;$('phtop').hidden=!ph;applyKS();
   $('phKs').textContent=map().ks?'📐 Redresser : Oui':'📐 Redresser : Non';$('phKs').classList.toggle('on',!!map().ks);
-  if(ph){const c=phStep==='corners';$('phtop').style.top=c?'50%':'';$('phtop').style.transform=c?'translate(-50%,-50%)':'';$('phCorners').hidden=c;$('phAlpha').hidden=c;$('phKs').hidden=c;$('phDetect').hidden=c;$('phSens').hidden=c;$('phNext').textContent=c?'✓ Les coins sont bons':'✓ Terminé : voir sur le mur';
+  if(ph){const c=phStep==='corners';$('phtop').style.top=c?'50%':'';$('phtop').style.transform=c?'translate(-50%,-50%)':'';$('phCorners').hidden=c;$('phAlpha').hidden=c;$('phKs').hidden=c;$('phDetect').hidden=c;$('phTap').hidden=c;$('phTap').classList.toggle('on',phTap);$('phTap').textContent=phTap?'👆 Touche le dessus d\'un meuble… (fini)':'👆 Toucher un meuble';$('phSens').hidden=c;$('phNext').textContent=c?'✓ Les coins sont bons':'✓ Terminé : voir sur le mur';
     $('phStepLbl').textContent=c?'Étape 2 sur 3 · Repérer le cadre':'Étape 3 sur 3 · Tracer tes meubles';
     $('phHelp').textContent=c?(phFound?'J\'ai repéré les 4 carrés de couleur ✓ Vérifie que chaque rond est sur le carré de sa couleur.':'Fais glisser chaque rond sur le carré de la même couleur (1 rouge, 2 vert, 3 rose, 4 jaune).')
       :'Photo redressée en plein écran : trace autour de tes meubles, fais glisser une forme pour la déplacer, tire le rond blanc ⤡ pour l\'agrandir.'}
@@ -480,7 +481,29 @@ $('bPhoto').onclick=()=>{if(!map().photo||!map().cornerRef){openCam();return}edV
 $('phRetake').onclick=()=>openCam();
 let detSens=1;const SENSN=['faible','moyenne','forte'];
 $('phSens').onclick=()=>{detSens=(detSens+1)%3;$('phSens').textContent='Sensibilité : '+SENSN[detSens];if(map().rects.some(r=>r.auto))detectFurniture()};
-$('phDetect').onclick=()=>detectFurniture();
+$('phDetect').onclick=()=>{phTap=false;detectFurniture()};
+let phTap=false;
+$('phTap').onclick=()=>{phTap=!phTap;refreshEd();if(phTap)toast('Touche le bord du dessus d\'un meuble sur la photo (le haut d\'une étagère, d\'une table…) : une plateforme se pose dessus. Un meuble par toucher.')};
+// photo redressée à la taille voulue (mêmes coordonnées que le jeu)
+function photoGrid(GW){const m=map(),im=photoImg();if(!im||!im.naturalWidth)return null;
+  const GH=Math.max(40,Math.round(GW*H/W)),c=document.createElement('canvas');c.width=GW;c.height=GH;const x=c.getContext('2d');
+  if(m.ks){const R=m.ks.r;x.drawImage(im,R[0],R[1],R[2],R[3],0,0,GW,GH)}else{const r=rectified();if(!r)return null;x.drawImage(r,0,0,GW,GH)}
+  return{d:x.getImageData(0,0,GW,GH).data,GW,GH}}
+// toucher un meuble : on cherche le bord horizontal le plus net près du doigt, puis on le suit à gauche et à droite
+function tapDetect(p){
+  const P=photoGrid(480);if(!P){toast('Prends d\'abord une photo');return}const{d,GW,GH}=P,k=GW/W;
+  const L=new Float32Array(GW*GH);for(let i=0;i<GW*GH;i++)L[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;
+  const gr=(X,y)=>{if(X<1||X>=GW-1||y<2||y>=GH-2)return 0;let s=0;for(let c=0;c<3;c++)s+=Math.abs(d[((y+2)*GW+X)*4+c]+d[((y+1)*GW+X)*4+c]-d[((y-1)*GW+X)*4+c]-d[((y-2)*GW+X)*4+c]);return s/2};
+  const tx=Math.round(p.x*k),ty=Math.round(p.y*k),R=Math.round(55*k);let by=-1,bs=0;
+  for(let y=Math.max(3,ty-R);y<=Math.min(GH-3,ty+R);y++){let s=0;for(let X=tx-5;X<=tx+5;X++)s+=gr(X,y);s/=11;s*=1-.35*Math.abs(y-ty)/R;if(s>bs){bs=s;by=y}}
+  if(by<0||bs<28){toast('Pas de bord net à cet endroit : touche pile sur le haut du meuble, ou trace la plateforme à la main');return}
+  const th=Math.max(18,bs*.33),ys=[by];
+  const trace=dir=>{let X=tx,y=by,miss=0,last=tx;while(true){X+=dir;if(X<1||X>=GW-1)break;let bv=0,bY=y;for(let j=-1;j<=1;j++){const v=gr(X,y+j);if(v>bv){bv=v;bY=y+j}}
+      if(bv>=th){y=bY;miss=0;last=X;ys.push(y)}else if(++miss>Math.round(6*k*2.5))break}return last};
+  const x0=trace(-1),x1=trace(1);if((x1-x0)/k<40){toast('Bord trop court : touche un autre endroit du dessus du meuble');return}
+  ys.sort((a,b)=>a-b);const y=ys[Math.floor(ys.length*.25)]+1;
+  map().rects.push({x:x0/GW,y:y/GH,w:(x1-x0+1)/GW,h:14/H,t:'p',inv:true});sel=map().rects.length-1;save();updSel();
+  toast('Plateforme posée ✓ Touche un autre meuble, ou « fini » pour arrêter');SFX.beep&&SFX.beep()}
 /* ---------- détection automatique des meubles sur la photo redressée ----------
  1) la couleur la plus fréquente = le mur ; 2) ce qui s'en distingue = objets ; 3) le sol suit le dessus de ce qui touche le bas ;
  4) chaque objet « suspendu » donne une plateforme sur son dessus (un bloc s'il est grand). Tout est invisible et retouchable. */
@@ -560,6 +583,7 @@ function newRectFromWorld(x,y,w,h){
 cv.addEventListener('pointerdown',e=>{
   if(mode!=='editor')return;e.preventDefault();const p=toW(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}
   if(edView==='photo'&&phStep==='corners'){$('phtop').style.opacity=.12;phDown(p);return}
+  if(edView==='photo'&&phTap&&hitRect(p)<0){tapDetect(p);return}
   const R=map().rects;
   if(sel>=0&&R[sel]&&R[sel].t!=='d'){const r=wr(R[sel]);if(Math.hypot(p.x-(r.x+r.w),p.y-(r.y+r.h))<70){drag={k:'size',ox:r.x+r.w-p.x,oy:r.y+r.h-p.y};return}}
   const hit=hitRect(p);
@@ -711,7 +735,7 @@ function rectified(){
 }
 function banner(t){ctx.font='24px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const w=ctx.measureText(t).width+40;ctx.fillStyle='rgba(0,0,0,.75)';rr(W/2-w/2,H-130,w,46,12);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(t,W/2,H-107)}
 let stream=null;
-const CAMMSG="Place-toi bien en face du mur, prends le téléphone en main et recule jusqu'à voir dans l'aperçu tout le cadre blanc projeté avec ses 4 carrés de couleur. Touche « Prendre la photo » puis ne bouge plus pendant le décompte.";
+const CAMMSG="Place-toi bien en face du mur, prends le téléphone en main et recule jusqu'à voir dans l'aperçu tout le cadre blanc projeté avec ses 4 carrés de couleur. Touche « Prendre la photo » puis ne bouge plus jusqu'au bip aigu final (2 secondes après le décompte, le temps que le mur n'affiche plus que le cadre).";
 async function openCam(){
   setMode('cam');$('camMsg').textContent=CAMMSG;
   try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});const v=$('vid');v.srcObject=stream;await v.play()}
@@ -720,7 +744,7 @@ async function openCam(){
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
 $('camCancel').onclick=()=>{setMode('editor')};
 $('camShot').onclick=()=>{const v=$('vid');if(!stream||!v.videoWidth){toast('La caméra n\'est pas prête');return}let n=3;const b=$('camShot');b.disabled=true;
-  const tick=()=>{if(mode!=='cam'){b.disabled=false;return}if(n>0){b.textContent='📸 '+n;SFX.beep();n--;setTimeout(tick,700)}else{b.textContent='📸 Prendre la photo';$('cam').style.opacity=0;setTimeout(()=>{b.disabled=false;usePhoto(v,v.videoWidth,v.videoHeight);$('cam').style.opacity=''},500)}};tick()};
+  const tick=()=>{if(mode!=='cam'){b.disabled=false;return}if(n>0){b.textContent='📸 '+n;SFX.beep();n--;setTimeout(tick,700)}else{b.textContent='📸 Prendre la photo';$('cam').style.opacity=0;setTimeout(()=>{b.disabled=false;SFX.go();usePhoto(v,v.videoWidth,v.videoHeight);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}$('cam').style.opacity=''},castMode()?2000:600)}};tick()};
 $('camFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{usePhoto(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(f);e.target.value=''};
 function usePhoto(src,w0,h0){
   const k=Math.min(1,1024/Math.max(w0,h0)),w=Math.round(w0*k),h=Math.round(h0*k);
