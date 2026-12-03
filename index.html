@@ -36,8 +36,8 @@ h2{font-size:22px}
 .sw i{width:17px;height:17px;border-radius:50%;display:block;border:2px solid transparent}
 .sw i.on{border-color:#fff}
 .sw i.taken{opacity:.2}
-#edbar{position:fixed;top:max(5px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:4px;align-items:center;background:rgba(0,0,0,.78);padding:4px;border-radius:13px;border:1px solid #333;white-space:nowrap}
-#edbar button{padding:6px 8px;font-size:12px;border-radius:9px}
+#edbar{max-width:99vw;overflow-x:auto;scrollbar-width:none;position:fixed;top:max(5px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:4px;align-items:center;background:rgba(0,0,0,.78);padding:4px;border-radius:13px;border:1px solid #333;white-space:nowrap}
+#edbar button{padding:6px 7px;font-size:11.5px;border-radius:9px;flex:none}
 #edbar.mini>*:not(#bFold){display:none}
 #selpanel{position:fixed;bottom:max(8px,env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;background:rgba(0,0,0,.78);padding:7px;border-radius:14px;border:1px solid #333}
 #selpanel.r{right:max(8px,env(safe-area-inset-right))}
@@ -94,6 +94,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
   <button data-tool="b">■ Bloc</button>
   <button data-tool="s">▲ Pics</button>
   <button data-tool="l">≈ Lave</button>
+  <button data-tool="d">▦ Cassable</button>
   <button id="bVis">👁 Visible</button>
   <button id="bFloor">Sol</button>
   <button id="bGuides">#</button>
@@ -212,7 +213,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 13:55';
+const VERSION='2026-12-03 14:05';
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 const W=1600;let H=900,S=1,DPR=1;
@@ -227,8 +228,8 @@ let toastT=0;function toast(m){const t=$('toast');t.textContent=m;t.style.opacit
 
 /* ---------- cartes ---------- */
 const KEY='bagarre-murale-v1';
-const TYPES={p:{n:'Plateforme',c:'46,242,255'},b:{n:'Bloc',c:'255,150,40'},s:{n:'Pics',c:'255,255,255'},l:{n:'Lave',c:'255,70,20'}};
-const TORDER=['p','b','s','l'];
+const TYPES={p:{n:'Plateforme',c:'46,242,255'},b:{n:'Bloc',c:'255,150,40'},s:{n:'Pics',c:'255,255,255'},l:{n:'Lave',c:'255,70,20'},d:{n:'Cassable',c:'230,160,90'}};
+const TORDER=['p','b','d','s','l'];
 function defMap(){return{floor:true,rects:[
   {x:.08,y:.58,w:.22,h:.025,t:'p'},{x:.7,y:.58,w:.22,h:.025,t:'p'},
   {x:.39,y:.32,w:.22,h:.025,t:'p'},{x:.45,y:.74,w:.1,h:.26,t:'b'},{x:.12,y:.545,w:.07,h:.035,t:'s'}]};}
@@ -387,6 +388,7 @@ function updSel(){
 function hitRect(p){const R=map().rects;for(let i=R.length-1;i>=0;i--){const r=wr(R[i]);const pad=Math.max(8,34-r.h/2);if(p.x>r.x-10&&p.x<r.x+r.w+10&&p.y>r.y-pad&&p.y<r.y+r.h+pad)return i}return -1}
 function newRectFromWorld(x,y,w,h){
   if(w<26)return;
+  if(tool==='d'){w=Math.max(w,30);h=Math.max(h,30)}
   if(tool==='p'){if(h<30){y=y+h/2-7;h=14}}else if(tool==='s'){if(h<40){y=y+h-22;h=22}}else h=Math.max(h,30);
   x=clamp(x,-20,W);y=clamp(y,0,H);
   map().rects.push({x:sn(x)/W,y:sn(y)/H,w:sn(w)/W,h:Math.max(8,sn(h))/H,t:tool,inv:newInv||undefined});sel=map().rects.length-1;
@@ -445,6 +447,7 @@ function drawShape(r,on,alpha){
   if(r.inv){ctx.save();ctx.setLineDash([9,7]);const c=TYPES[r.t].c;ctx.fillStyle=`rgba(${c},${on?.22:.07})`;ctx.fillRect(r.x,r.y,r.w,r.h);ctx.strokeStyle=on?'#fff':`rgba(${c},.85)`;ctx.lineWidth=on?4:2.5;ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.restore();
     if(alpha===undefined){ctx.font='18px system-ui';ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillStyle='rgba(255,255,255,.8)';ctx.fillText('👻',r.x+2,r.y-2)}return}
   const c=TYPES[r.t].c;
+  if(r.t==='d'){ctx.globalAlpha=alpha!==undefined?.6:1;crateArt(r,1,false,false);ctx.globalAlpha=1;if(on){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.strokeRect(r.x,r.y,r.w,r.h)}return}
   if(r.t==='s'){spikesPath(r.x,r.y,r.w,r.h);ctx.fillStyle=`rgba(${c},${on?.9:.7})`;ctx.fill();ctx.strokeStyle=on?'#2ef2ff':`rgba(${c},.4)`;ctx.lineWidth=on?3:1;ctx.strokeRect(r.x,r.y,r.w,r.h);return}
   ctx.fillStyle=`rgba(${c},${on?.45:alpha||.25})`;ctx.fillRect(r.x,r.y,r.w,r.h);
   ctx.strokeStyle=`rgb(${c})`;ctx.lineWidth=on?5:3;ctx.strokeRect(r.x,r.y,r.w,r.h);
@@ -670,7 +673,7 @@ const CSZ=[.6,.75,.9,1,1.2,1.45];const csNow=()=>map().cs||1;
 function mkP(i,c){const K=csNow();return{K,i,c,name:c.name,col:PAL[c.col],x:0,y:0,vx:0,vy:0,w:30*K,h:62*K,face:1,onG:false,onPlat:false,air:0,hp:100,rag:null,corpse:false,st:0,inv:0,dead:0,out:false,
   ph:0,pt:0,kind:'jab',hitSet:new Set(),cdA:0,cdG:0,cdD:0,dash:0,dashDir:1,airDash:false,weap:null,drop:0,prev:NONE,in:NONE,pr:{},bot:c.type==='bot',land:0,hz:0,anim:0,spin:0,flash:0,bt:{}}}
 function startMatch(){if(slots.length<2)return;G={players:slots.map((c,i)=>mkP(i,c)),score:slots.map(()=>0),round:0,time:0,hs:0};nextRound();setMode('game');$('ov').hidden=true}
-function buildLevel(){const R=map().rects.map(wr);G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=G.blocks=R.filter(r=>r.t==='b');G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.plats.length&&!G.blocks.length}
+function buildLevel(){const R=map().rects.map(wr);G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=R.filter(r=>r.t==='b');G.brk=R.filter(r=>r.t==='d').map(r=>({...r,brk:true,hp:60,hit:0}));G.blocks=G.sBlocks.concat(G.brk);G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.plats.length&&!G.blocks.length}
 function supports(){const c=[...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40);if(G.floor)c.push({x:0,y:0,w:W,h:8,floor:true});return c}
 function spawnPts(){
   // un point d'apparition doit laisser le corps entier libre : pas dans un bloc (visible ou invisible), pas sous un meuble,
@@ -785,8 +788,11 @@ function atkBox(p){const k=p.kind,f=p.face,cx=p.x+p.w/2,K=p.K||1;
   if(k==='stomp')return{x:p.x-12*K,y:p.y+p.h-16*K,w:p.w+24*K,h:46*K};
   if(k==='sweep'){const w=84*K;return{x:f>0?p.x+p.w-6*K:p.x-w+6*K,y:p.y+p.h-30*K,w,h:30*K}}
   const r=(ATK[k].range||72)*K,h=(k==='sword'?84:48)*K;return{x:f>0?p.x+p.w-6*K:p.x-r+6*K,y:p.y+(k==='sword'?-14:6)*K,w:r,h}}
+function damageBrk(o,dmg,x,y){if(!o||!o.brk||o.dead)return;o.hp-=dmg;o.hit=.12;puff(x??o.x+o.w/2,y??o.y+o.h/2,'#e6a05a',5);
+  if(o.hp<=0){o.dead=true;for(let i=0;i<26;i++)G.parts.push({x:rnd(o.x,o.x+o.w),y:rnd(o.y,o.y+o.h),vx:rnd(-280,280),vy:rnd(-460,-60),t:rnd(.5,1),col:i%3?'#c98a4b':'#7a4f27',r:rnd(4,10)});SFX.crack();G.shake=Math.max(G.shake,6);refreshLists()}}
 function checkHit(p){
   const b=atkBox(p),A=ATK[p.kind];
+  for(const k of G.brk)if(!k.dead&&!p.hitSet.has(k)&&ov(b,k)){p.hitSet.add(k);damageBrk(k,A.dmg);SFX.hit()}
   for(const q of G.players){if(q===p||q.out||q.dead>0||q.inv>0||p.hitSet.has(q))continue;
     if(q.guard>0)continue;
     if(ov(b,q)&&!losBlocked(p.x+p.w/2,p.y+22,q.x+q.w/2,q.y+q.h/2)){p.hitSet.add(q);hurt(q,A.dmg,A.dir[0]*p.face,A.dir[1],A.kb,p.col,true);G.hs=.045;if(p.kind==='stomp'&&!p.onG)p.vy=-500}}
@@ -850,7 +856,7 @@ function updBul(dt){
   for(const b of G.bul){
     const oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.t-=dt;const o={x:b.x-6,y:b.y-3,w:12,h:6};
     if(G.plats.some(r=>(oy-r.y)*(b.y-r.y)<0&&b.x>r.x&&b.x<r.x+r.w)){b.done=true;puff(b.x,b.y,'#ffd23a',4);continue}
-    if(solidAt(o)){b.done=true;puff(b.x,b.y,'#ffd23a',5);continue}
+    {const so=solidAt(o);if(so){b.done=true;puff(b.x,b.y,'#ffd23a',5);damageBrk(so,b.dmg,b.x,b.y);continue}}
     for(const q of G.players){if(q===b.o||q.out||q.dead>0||q.inv>0)continue;if(ov(o,q)){b.done=true;hurt(q,b.dmg,Math.sign(b.vx)*.95,-.3,b.kb,b.o.col);break}}
     for(const it of G.items)if(!b.done&&it.k==='boom'&&!it.gone&&ov(o,it)){b.done=true;blowBarrel(it,b.o)}
     if(b.t<=0||b.x<-60||b.x>W+60)b.done=true;
@@ -909,6 +915,7 @@ function explode(x,y,owner,R,pow){
   }
   for(const it of G.items)if(it.k==='boom'&&!it.gone&&Math.hypot(it.x+18-x,it.y+18-y)<R)blowBarrel(it,owner);
   for(const q of G.players)if(q.corpse&&q.rag){const h=q.rag[0],d=Math.hypot(h.x-x,h.y-y);if(d<R*1.3){const f=1-d/(R*1.3);ragKick(q,(h.x-x)/(d||1)*900*f,-900*f)}}
+  for(const k of G.brk)if(!k.dead){const dd=Math.hypot(clamp(x,k.x,k.x+k.w)-x,clamp(y,k.y,k.y+k.h)-y);if(dd<R)damageBrk(k,(20+70*(1-dd/R))*pow)}
   for(const d of G.dyn){const dd=Math.hypot(d.x+d.w/2-x,d.y+d.h/2-y);if(dd<R+d.w/2){if(d.k==='block'&&d.st!=='warn'){d.hp-=70*(1-Math.min(1,dd/(R+d.w/2)))*pow+20;if(d.hp<=0){d.dead=true;debris(d)}}else if(d.k==='frag'&&d.st!=='appear'){d.st='crack';d.t=Math.min(d.t,.12)}}}
   for(const m of G.mines)if(!m.done&&Math.hypot(m.x+10-x,m.y-y)<R*.8){m.done=true;const mm=m;setTimeout(()=>{if(G)explode(mm.x+10,mm.y,mm.o,125,1)},80)}
 }
@@ -953,6 +960,7 @@ function botInput(p){
   if(dy>90&&p.onPlat&&R()<.02){I.down=true;I.jump=true}
   const wall=t&&!crate&&losBlocked(cx,p.y+22,t.x+t.w/2,t.y+t.h/2);
   if(wall){if(G.plats.includes(wall)&&t.y<p.y){if(p.onG&&R()<.1)I.jump=true;if(!p.onG&&p.vy>-100&&p.air<1&&R()<.2)I.jump=true}
+    else if(wall.brk&&Math.abs(wall.x+wall.w/2-cx)<wall.w/2+70*p.K){I.mx=Math.sign(wall.x+wall.w/2-cx)*.01;if(bt.rest<=0&&R()<.15){I.atk=true;bt.rest=.25}}
     else{const l=wall.x-40,r=wall.x+wall.w+40;I.mx=Math.abs(cx-l)<Math.abs(cx-r)?(cx>l?-1:1):(cx<r?1:-1);if(p.onG&&R()<.05)I.jump=true}}
   if(t&&!crate&&!wall&&t.inv<=0){const tdx=t.x+t.w/2-cx,tdy=t.y-p.y,w=p.weap&&WEAP[p.weap.k];
     const close=Math.abs(tdx)<(w?110:85)*p.K&&Math.abs(tdy)<60*p.K;bt.near=close?(bt.near||0)+1/120:0;const ready=bt.rest<=0&&bt.near>=LV.react;
@@ -1150,8 +1158,18 @@ function drawGrenade(x,y,a,blink){
 }
 
 /* ---------- rendu jeu ---------- */
+/* ---------- blocs cassables ---------- */
+function crateArt(r,ratio,flash,ghost){
+  if(!ghost){ctx.fillStyle=flash?'#fff3e0':'#8a5a2b';ctx.fillRect(r.x,r.y,r.w,r.h);
+    ctx.strokeStyle='#d9a066';ctx.lineWidth=3;ctx.strokeRect(r.x+1.5,r.y+1.5,r.w-3,r.h-3);
+    ctx.strokeStyle='#b07a43';ctx.lineWidth=2;ctx.beginPath();for(let y=r.y+14;y<r.y+r.h-4;y+=14){ctx.moveTo(r.x+3,y);ctx.lineTo(r.x+r.w-3,y)}ctx.stroke();
+    ctx.strokeStyle='#e8b27a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(r.x+4,r.y+4);ctx.lineTo(r.x+r.w-4,r.y+r.h-4);ctx.stroke()}
+  if(ratio<1){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();const n=Math.ceil((1-ratio)*6);
+    for(let i=0;i<n;i++){const sx=r.x+r.w*((i*37%100)/100),sy=r.y+(i%2?r.h:0);ctx.moveTo(sx,sy);ctx.lineTo(sx+(i%3-1)*r.w*.18,r.y+r.h*.35);ctx.lineTo(sx+(i%2?-1:1)*r.w*.12,r.y+r.h*.65)}ctx.stroke()}
+}
+function drawBrk(){for(const k of G.brk){if(k.dead)continue;k.hit=Math.max(0,k.hit-1/60);crateArt(k,k.hp/60,k.hit>0,k.inv)}}
 /* ---------- décor mobile ---------- */
-function refreshLists(){G.blocks=G.sBlocks.concat(G.dyn.filter(d=>d.k==='block'&&(d.st==='solid'||d.st==='blink')));G.plats=G.sPlats.concat(G.dyn.filter(d=>d.k==='frag'&&(d.st==='idle'||d.st==='crack')))}
+function refreshLists(){G.blocks=G.sBlocks.concat(G.brk.filter(b=>!b.dead),G.dyn.filter(d=>d.k==='block'&&(d.st==='solid'||d.st==='blink')));G.plats=G.sPlats.concat(G.dyn.filter(d=>d.k==='frag'&&(d.st==='idle'||d.st==='crack')))}
 function debris(d){const col=d.k==='block'?'#ff5cf0':'#a98bff';for(let i=0;i<22;i++)G.parts.push({x:rnd(d.x,d.x+d.w),y:rnd(d.y,d.y+d.h),vx:rnd(-260,260),vy:rnd(-420,-60),t:rnd(.4,.9),col,r:rnd(4,9)});SFX.crack()}
 function landOn(d,prevB){
   for(const b of G.blocks)if(b!==d&&d.x+d.w>b.x+2&&d.x<b.x+b.w-2&&prevB<=b.y+1&&d.y+d.h>=b.y)return b.y;
@@ -1236,7 +1254,7 @@ function big(t,y,s,col){ctx.font=`900 ${Math.round(s)}px system-ui`;ctx.lineWidt
 function drawGame(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   ctx.save();if(G.shake>0)ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
-  drawLevel();drawDyn();
+  drawLevel();drawBrk();drawDyn();
   for(const it of G.items){if(it.k==='weapon'){const cx=it.x+20,cy=it.y+11,pl=.5+.5*Math.sin(G.time*6+it.x);ctx.strokeStyle=`rgba(255,255,255,${.25+.35*pl})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,26+pl*4,0,7);ctx.stroke();
       const bob=it.vy===0?Math.sin(G.time*3+it.x)*3:0;ctx.save();ctx.translate(cx-12,cy-4+bob);ctx.scale(1.15,1.15);drawWeapon(it.wk,{col:'#fff',flash:0,ph:0});ctx.restore();
       if(it.vy===0){ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText(WEAP[it.wk].n,cx,cy-30+bob)}}
