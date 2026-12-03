@@ -558,8 +558,10 @@ function startMatch(){if(slots.length<2)return;G={players:slots.map((c,i)=>mkP(i
 function buildLevel(){const R=map().rects.map(wr);G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=G.blocks=R.filter(r=>r.t==='b');G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.plats.length&&!G.blocks.length}
 function supports(){const c=[...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40);if(G.floor)c.push({x:0,y:H-8,w:W,h:8});return c}
 function spawnPts(){
-  const c=[...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40).map(r=>({x:r.x+r.w/2,y:r.y}));
-  if(G.floor)c.push({x:W*.15,y:H-8},{x:W*.38,y:H-8},{x:W*.62,y:H-8},{x:W*.85,y:H-8});
+  const bad=pt=>[...G.lava,...G.spikes].some(h=>pt.x>h.x-40&&pt.x<h.x+h.w+40&&pt.y>h.y-80&&pt.y<h.y+h.h+20);
+  const c=[];
+  for(const r of [...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40)){for(const f of[.5,.25,.75]){const pt={x:r.x+r.w*f,y:r.y};if(!bad(pt)){c.push(pt);break}}}
+  if(G.floor)for(const f of[.15,.38,.62,.85,.05,.27,.5,.73,.95]){const pt={x:W*f,y:H-8};if(!bad(pt))c.push(pt);if(c.length>=6)break}
   if(!c.length)c.push({x:W*.3,y:H*.6},{x:W*.7,y:H*.6});
   return c.sort((a,b)=>a.x-b.x);
 }
@@ -795,7 +797,8 @@ function botInput(p){
   if(cx<50||cx>W-50||(!G.floor&&!p.onG&&p.y>H*.7)){I.mx=cx<W/2?1:-1;I.jump=p.vy>100&&R()<.3;I.dash=R()<.02;return I}
   let t=null,best=1e9;for(const q of foes){const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<best){best=d;t=q}}
   let tx,ty;
-  let crate=!p.weap&&G.items.find(i=>i.k==='weapon'&&i.vy===0&&!(i.skip&&i.skip.has(p))&&Math.hypot(i.x-p.x,i.y-p.y)<520);
+  const HZ=botHazards(),inHz=r=>HZ.find(h=>ov(r,h));
+  let crate=!p.weap&&G.items.find(i=>i.k==='weapon'&&i.vy===0&&!(i.skip&&i.skip.has(p))&&!inHz({x:i.x-20,y:i.y-10,w:i.w+40,h:i.h+40})&&Math.hypot(i.x-p.x,i.y-p.y)<520);
   if(crate){if(p.bt.cr!==crate){p.bt.cr=crate;p.bt.ct=0}p.bt.ct+=1/120;if(p.bt.ct>3.5){(crate.skip=crate.skip||new Set()).add(p);crate=null}}
   if(crate){tx=crate.x+20;ty=crate.y}else if(t&&t.inv<=0){tx=t.x+t.w/2;ty=t.y}else{tx=W/2;ty=p.y}
   const dx=tx-cx,dy=ty-p.y;
@@ -811,7 +814,28 @@ function botInput(p){
     if(w&&w.type==='mine'&&R()<.02)I.atk=true;
     if(Math.abs(tdx)>280&&Math.sign(tdx)===p.face&&R()<.006)I.gren=true;
     if(Math.abs(tdx)>200&&p.onG&&R()<.004)I.dash=true}
+  botSafety(p,I,HZ,inHz);
   return I;
+}
+function botHazards(){return[...G.lava.map(l=>({x:l.x-8,y:l.y,w:l.w+16,h:l.h})),...G.spikes.map(s=>({x:s.x-10,y:s.y-4,w:s.w+20,h:s.h+4}))]}
+function botSafety(p,I,HZ,inHz){
+  const cx=p.x+p.w/2,R=Math.random,sup=[...G.plats,...G.blocks];
+  const shielded=(y0,h)=>sup.some(r=>r.y>=y0-2&&r.y<h.y-4&&p.x+p.w>r.x+4&&p.x<r.x+r.w-4);
+  // 1. en l'air au-dessus d'un piège : filer vers le bord le plus sûr
+  if(!p.onG){const h=inHz({x:p.x-4,y:p.y+p.h,w:p.w+8,h:320});
+    if(h&&!shielded(p.y+p.h,h)){const goR=Math.abs(p.vx)>150?p.vx>0:cx>h.x+h.w/2;I.mx=goR?1:-1;I.down=false;
+      if(p.vy>-50&&p.air<1)I.jump=true;else if(p.vy>250&&!p.airDash&&p.cdD<=0)I.dash=true;return}}
+  // 2. ne pas descendre d'une étagère au-dessus d'un piège
+  if(I.down&&p.onPlat){const h=inHz({x:p.x,y:p.y+p.h+4,w:p.w,h:340});if(h&&!shielded(p.y+p.h+6,h)){I.down=false;I.jump=false}}
+  // 3. au sol, piège devant : sauter par-dessus s'il est court, sinon s'arrêter
+  if(p.onG&&Math.abs(I.mx)>.5){const d=Math.sign(I.mx),ahead={x:d>0?p.x+p.w:p.x-80,y:p.y,w:80,h:p.h+36},h=inHz(ahead);
+    if(h){const far=d>0?h.x+h.w-p.x:p.x+p.w-h.x;if(far<300&&p.cdD<=0&&R()<.5){I.jump=true;I.dash=far>200}else if(far<260)I.jump=true;else{I.mx=0;I.dash=false;I.jump=false}}}
+  // 3b. jamais de dash vers un piège
+  if(I.dash){const d=I.mx?Math.sign(I.mx):p.face,pr={x:d>0?p.x+p.w:p.x-220,y:p.y,w:220,h:p.h+60};if(inHz(pr))I.dash=false}
+  // 4. déjà dans un piège : en sortir
+  const inside=inHz(p);if(inside){I.mx=cx<inside.x+inside.w/2?-1:1;I.jump=p.onG}
+  // 5. bloc annoncé ou qui tombe au-dessus : s'écarter
+  for(const d of G.dyn||[])if(d.k==='block'&&(d.st==='warn'||d.st==='fall')&&d.y<p.y&&cx>d.x-30&&cx<d.x+d.w+30){I.mx=cx<d.x+d.w/2?-1:1;if(p.onG&&R()<.05)I.dash=true;break}
 }
 
 /* ---------- personnages en bâtons ---------- */
