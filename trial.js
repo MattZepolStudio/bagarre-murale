@@ -2,7 +2,7 @@
    Utilise le tronc commun (index.html) : map(), wr(), fpWorld(), wallsOf(), readCtrl(), SFX, ctx, W, H, csNow(), winTo()…
    Physique « à points » : roue arrière, roue avant et pilote reliés par des liaisons rigides. */
 
-const TRIAL={g:1500,gas:2000,vmax:600,hop:560,lean:2400,brake:.86,sz:1.25};
+const TRIAL={g:1500,gas:2000,vmax:600,hop:560,airRot:3.4,wheelie:42,stoppie:22,press:900,brake:.86,sz:1.25};
 let trSegs=[],trHaz=[],trL=0,trR=W,trGates=[];
 
 function trialTerrain(){
@@ -46,17 +46,27 @@ function trCollide(q,r,dt){let hit=null;
   return hit}
 function trDist(a,b,L,w){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,k=(d-L)/d;a.x+=dx*k*w;a.y+=dy*k*w;b.x-=dx*k*(1-w);b.y-=dy*k*(1-w)}
 
-function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt(K)),rw=14*K,L=52*K,LT=Math.hypot(30*K,34*K),LF=Math.hypot(22*K,34*K);
+function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt(K)),rw=14*K,L=52*K;
+  // position du pilote sur la moto (stick gauche, analogique) : en arrière sur la selle ↔ en avant sur le guidon
+  p.lean=(p.lean||0)+((I.lean||0)-(p.lean||0))*Math.min(1,dt*10);const ln=p.lean,lu=26+ln*9,lv=34-Math.abs(ln)*5;
+  const LT=Math.hypot(lu,lv)*K,LF=Math.hypot(52-lu,lv)*K;
   // axe de la moto (de l'arrière vers l'avant) et sa normale (vers le haut de la moto)
   const ax=(F.x-R.x)/L,ay=(F.y-R.y)/L,nx=ay,ny=-ax;
   // pencher : on pousse le pilote vers l'avant ou l'arrière, les roues dans l'autre sens (fait tourner la moto)
-  if(I.lean){const f=TRIAL.lean*I.lean*(p.onG?.55:1)*dt;T.vx+=ax*f;T.vy+=ay*f;R.vx+=nx*f*.3;R.vy+=ny*f*.3;F.vx-=nx*f*.3;F.vy-=ny*f*.3}
+  // bascule : en l'air on fait tourner la moto ; au sol, en arrière + gaz lève la roue avant, en avant appuie sur l'avant (et lève l'arrière au freinage)
+  // (réglage « asservi » : la moto va vers un angle ou une vitesse de rotation qui dépend de la position du pilote, sans s'emballer)
+  {const pitch=-Math.atan2(ay,ax)*57.3,vrel=(F.vx-R.vx)*nx+(F.vy-R.vy)*ny,om=vrel/L;
+    if(!p.onG){const wd=-ln*TRIAL.airRot,dv=(wd-om)*L*Math.min(1,dt*7)*.5;F.vx+=nx*dv;F.vy+=ny*dv;R.vx-=nx*dv;R.vy-=ny*dv}
+    else if(ln<-.05){const tgt=-ln*(I.gas?TRIAL.wheelie:TRIAL.wheelie*.4),err=tgt-pitch;{const a=clamp(err*95,-3600,3600)-vrel*7;if(a>0||pitch>8){F.vx+=nx*a*dt*K;F.vy+=ny*a*dt*K}}}
+    else if(pitch>10){const a=clamp(-pitch*60,-2400,0)-vrel*5;F.vx+=nx*a*dt*K;F.vy+=ny*a*dt*K}
+    if(p.onG&&ln>.05){const k=TRIAL.press*ln*dt*K;F.vx-=nx*k;F.vy-=ny*k;
+      if(I.brake){const tgt=-ln*TRIAL.stoppie,err=pitch-tgt;if(err>0){const a=Math.min(3000,err*90)+vrel*7;if(a>0){R.vx+=nx*a*dt*K;R.vy+=ny*a*dt*K}}}}}
   // saut (hop) : seulement roues au sol ; impulsion vers le haut de la moto, un peu plus sur l'avant si on se penche en arrière
   if(I.hop&&p.onG&&p.hopCd<=0){const v=TRIAL.hop*Math.sqrt(K),ux=nx*.4,uy=ny*.4-.6,ul=Math.hypot(ux,uy);for(const[q,f]of[[R,1],[F,I.lean<0?1.12:1],[T,1]]){q.vx+=ux/ul*v*f;q.vy+=uy/ul*v*f}p.hopCd=.35;SFX.jump()}
   p.hopCd=(p.hopCd||0)-dt;
   for(const q of[R,F,T]){q.px=q.x;q.py=q.y;q.vy+=g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt}
   let cR=null,cF=null;
-  for(let it=0;it<4;it++){trDist(R,F,L,.5);trDist(R,T,LT,.5);trDist(F,T,LF,.5);cR=trCollide(R,rw)||cR;cF=trCollide(F,rw)||cF}
+  for(let it=0;it<4;it++){trDist(R,F,L,.5);trDist(R,T,LT,.62);trDist(F,T,LF,.62);cR=trCollide(R,rw)||cR;cF=trCollide(F,rw)||cF}
   for(const q of[R,F,T]){q.vx=(q.x-q.px)/dt;q.vy=(q.y-q.py)/dt}
   p.onG=!!(cR||cF);p.air=p.onG?0:p.air+dt;
   // moteur sur la roue arrière, frein sur les deux
@@ -67,7 +77,7 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
   drive(R,cR,I.gas);drive(F,cF,0);
   const sp=(R.vx*ax+R.vy*ay);p.rot+=sp*dt/rw;p.spd=Math.abs(sp);
   // chute : le pilote touche le décor, la moto est à l'envers au sol, ou elle sort de l'image
-  const head={x:T.x+nx*8*K,y:T.y+ny*8*K,px:T.px,py:T.py};
+  const head={x:T.x+nx*12*K+ax*(p.lean||0)*6*K,y:T.y+ny*12*K+ay*(p.lean||0)*6*K,px:T.px,py:T.py};
   if(trCollide(head,9*K)){p.why='tête';return'crash'}
   if(ny>.55&&p.onG){p.why='envers';return'crash'}
   for(const h of trHaz)for(const q of[R,F,T])if(q.x>h.x-rw*.6&&q.x<h.x+h.w+rw*.6&&q.y>h.y-rw*.6&&q.y<h.y+h.h+rw){p.why='piège';return'crash'}
@@ -147,7 +157,7 @@ function trialDraw(){const g=G;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
     ctx.textAlign='right';ctx.fillStyle='#8a9';ctx.font='700 13px system-ui';ctx.fillText(`porte ${Math.min(p.cp,trGates.length-1)}/${trGates.length-1}`,x+cw-12,y+42)});
   const rec=(prefs.trialBest||{})['trial:'+store.cur];if(rec){ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='700 16px system-ui';ctx.fillText(`Record : ${fmtT(rec.t)} (${rec.n})`,W/2,84)}
   ctx.textAlign='center';ctx.textBaseline='middle';
-  if(g.phase==='count'){big('TRIAL · COURSE '+g.round,H*.3,56,'#fff');big('A / RT gaz · X saut · B frein · ◀ ▶ pencher · Y porte',H*.42,26,'#aaa');big(''+Math.max(1,Math.ceil(g.pt)),H*.6,110,'#ffd23a')}
+  if(g.phase==='count'){big('TRIAL · COURSE '+g.round,H*.3,56,'#fff');big('A / RT gaz · X saut · B frein · stick : pilote en arrière / en avant · Y porte',H*.42,24,'#aaa');big(''+Math.max(1,Math.ceil(g.pt)),H*.6,110,'#ffd23a')}
   if(g.phase==='end')big(g.firstDone?`${g.firstDone.name} gagne la course`:'Course terminée',H*.4,54,g.firstDone?g.firstDone.col:'#fff');
 }
 function drawBike(p){const K=p.K,R=p.R,F=p.F,T=p.T,rw=14*K,col=p.col;
@@ -161,7 +171,7 @@ function drawBike(p){const K=p.K,R=p.R,F=p.F,T=p.T,rw=14*K,col=p.col;
   ctx.strokeStyle='#dfe6ee';ctx.lineWidth=3.5*K;ctx.beginPath();ctx.moveTo(R.x,R.y);ctx.lineTo(...eng);ctx.lineTo(...seat);ctx.moveTo(...eng);ctx.lineTo(...tank);ctx.lineTo(...head);ctx.lineTo(F.x,F.y);ctx.stroke();
   ctx.strokeStyle=col;ctx.lineWidth=6*K;ctx.beginPath();ctx.moveTo(...seat);ctx.lineTo(...tank);ctx.stroke();
   // pilote
-  const hip=P(22,30),sh=[T.x+nx*2*K,T.y+ny*2*K],hd=[T.x+nx*14*K+ux*3*K,T.y+ny*14*K+uy*3*K],hand=P(47,34),knee=P(34,22),foot=P(26,10);
+  const ln=p.lean||0,hip=P(22+ln*10,30-Math.abs(ln)*3),sh=[T.x+nx*2*K+ux*ln*6*K,T.y+ny*2*K+uy*ln*6*K],hd=[sh[0]+nx*12*K+ux*(3+ln*6)*K,sh[1]+ny*12*K+uy*(3+ln*6)*K],hand=P(47,34),knee=P(32+ln*5,22),foot=P(26,10);
   ctx.strokeStyle=col;ctx.lineWidth=4.5*K;ctx.beginPath();ctx.moveTo(...hip);ctx.lineTo(...sh);ctx.lineTo(...hand);ctx.moveTo(...hip);ctx.lineTo(...knee);ctx.lineTo(...foot);ctx.stroke();
   ctx.fillStyle=col;ctx.beginPath();ctx.arc(hd[0],hd[1],7*K,0,7);ctx.fill();
   ctx.restore();
