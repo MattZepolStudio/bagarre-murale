@@ -310,7 +310,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 22:10';
+const VERSION='2026-12-03 22:40';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -791,7 +791,7 @@ function findMarkers(x,w,h){
   const d=x.getImageData(0,0,w,h).data,sc=[
     (r,g,b)=>r-Math.max(g,b),          // rouge
     (r,g,b)=>g-Math.max(r,b),          // vert
-    (r,g,b)=>Math.min(r,b)-g,          // rose / magenta
+    (r,g,b)=>Math.min(b,(r+b)/2)-g,   // rose / magenta (souvent violet-bleu sur la photo)
     (r,g,b)=>Math.min(r,g)-b];         // jaune
   // cherche le carré k dans une zone : score de couleur moins le fond de la zone (un mur jaunâtre sous une lampe ne compte pas),
   // puis le paquet le plus dense de pixels colorés (le carré projeté, pas un objet de la même couleur ailleurs)
@@ -843,9 +843,9 @@ function blockLum(F,N2P){const P=scanPat(),d=F.x.getImageData(0,0,F.w,F.h).data,
 function patCorr(L){const P=scanPat();let n=0,sl=0,se=0,sll=0,see=0,sle=0;for(let k=0;k<L.length;k++){if(P.ign[k])continue;const l=L[k],e=P.on[k];n++;sl+=l;se+=e;sll+=l*l;see+=e*e;sle+=l*e}
   const vl=sll/n-(sl/n)**2,ve=see/n-(se/n)**2;return vl>1e-6?(sle/n-sl*se/n/n)/Math.sqrt(vl*ve):0}
 // exporte les 3 images du scan + la photo du mur en une seule image, pour pouvoir l'envoyer et régler la détection
-function exportScan(){if(!lastFrames){toast('Fais d\'abord un scan');return}const F=[lastFrames.A,lastFrames.B],w=F[0].w,h=F[0].h,im=photoImg();
-  const c=document.createElement('canvas');c.width=w;c.height=h*3;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,w,h*3);F.forEach((f,i)=>x.drawImage(f.x.canvas,0,i*h));
-  if(im&&im.naturalWidth){const k=Math.min(w/im.naturalWidth,h/im.naturalHeight);x.drawImage(im,0,2*h,im.naturalWidth*k,im.naturalHeight*k)}
+function exportScan(){if(!lastFrames){toast('Fais d\'abord un scan');return}const F=[lastFrames.A,lastFrames.B,lastFrames.C].filter(Boolean),w=F[0].w,h=F[0].h,im=photoImg(),nF=F.length;
+  const c=document.createElement('canvas');c.width=w;c.height=h*(nF+1);const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,w,h*(nF+1));F.forEach((f,i)=>x.drawImage(f.x.canvas,0,i*h));
+  if(im&&im.naturalWidth){const k=Math.min(w/im.naturalWidth,h/im.naturalHeight);x.drawImage(im,0,nF*h,im.naturalWidth*k,im.naturalHeight*k)}
   x.fillStyle='#ff0';x.font='bold 18px sans-serif';x.fillText(VERSION+' · '+W+'x'+Math.round(H)+' · cs '+(map().cs||1),8,22);
   c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='scan-bagarre-murale.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);toast('Image enregistrée dans tes téléchargements : scan-bagarre-murale.jpg')},'image/jpeg',.88)}
 $('phExport').onclick=exportScan;$('camExport').onclick=exportScan;
@@ -897,6 +897,14 @@ function wallFit(F,H0,sign){const P=scanPat(),d=F.x.getImageData(0,0,F.w,F.h).da
     let H2;try{H2=homog(ids.map(i=>S[i]),ids.map(i=>D[i]))}catch(e){continue}if(!H2.every(Number.isFinite))continue;const n=inl(H2).filter(Boolean).length;if(n>bn){bn=n;best=H2}}
   if(!best||bn<5)return null;let I=inl(best);const fit=()=>homogLS(S.filter((_,i)=>I[i]),D.filter((_,i)=>I[i]));let H2=fit();I=inl(H2);H2=fit();
   const sc=Sc.filter((_,i)=>I[i]);return{H:H2,score:sc.reduce((a,b)=>a+b,0)/Math.max(1,sc.length),n:I.filter(Boolean).length,tot:S.length}}
+// après un scan, la photo du mur et ses coins sont refaits à partir du plan du mur trouvé par le damier
+// (les carrés de couleur peuvent tomber sur un meuble ou une porte : les coins de la photo étaient alors faux, d'où un décalage)
+function recalFromScan(HA,A,C){const m=map(),sh=alignShift(A,C);
+  const c=document.createElement('canvas');c.width=C.w;c.height=C.h;const x=c.getContext('2d');const id=C.x.getImageData(0,0,C.w,C.h);let sum=0;for(let i=0;i<id.data.length;i+=16)sum+=id.data[i]*.3+id.data[i+1]*.59+id.data[i+2]*.11;
+  const mean=sum/(id.data.length/16),g=clamp(110/Math.max(1,mean),1,4);if(g>1.05)for(let i=0;i<id.data.length;i+=4){id.data[i]=Math.min(255,id.data[i]*g);id.data[i+1]=Math.min(255,id.data[i+1]*g);id.data[i+2]=Math.min(255,id.data[i+2]*g)}x.putImageData(id,0,0);
+  const want=m.ksWant!==false,was=!!m.ks;ksOff(m);
+  m.photo=c.toDataURL('image/jpeg',.72);m.cornerRef=mkRef();m.corners=mkRef().map(([u,v])=>{const[X,Y]=hap(HA,u,v);return[X-sh[0],Y-sh[1]]});rectImg=null;rectKey='';
+  if(was||want)ksOn(m);save()}
 function scanProcess(A,B,C){
   // repères sur chaque image (le téléphone peut avoir bougé), puis recalage fin sur le damier
   // A − C (image noire) : il ne reste que la lumière du projecteur, les carrés de couleur ressortent même sur un mur chargé
@@ -907,6 +915,7 @@ function scanProcess(A,B,C){
   let WA=null;for(const pts of cand){const r=wallFit(A,homog(mkRef(),pts),1);if(r&&(!WA||r.n>WA.n))WA=r;if(WA&&WA.n>=WA.tot*.6)break}
   if(!WA)return{err:'Je ne reconnais pas bien le damier sur le mur. Baisse la lumière de la pièce, garde tout le cadre dans l\'image, et recommence.'};
   const WB=wallFit(B,WA.H,-1)||{H:WA.H,score:0};
+  if(C)recalFromScan(WA.H,A,C);
   const RA={f:(u,v)=>hap(WA.H,u,v),score:WA.score},RB={f:(u,v)=>hap(WB.H,u,v),score:WB.score},P=scanPat(),{nx,ny}=P;
   if(RA.score<.15||RB.score<.15)return{err:`Je ne reconnais pas bien le damier sur le mur (${Math.round(RA.score*100)} / ${Math.round(RB.score*100)} %). Baisse la lumière de la pièce, garde tout le cadre dans l'image, et recommence.`};
   if(window.__dbg){__dbg.f=RA.f;__dbg.scores=[RA.score,RB.score]}const da=A.x.getImageData(0,0,A.w,A.h).data,db=B.x.getImageData(0,0,B.w,B.h).data;
@@ -942,7 +951,7 @@ function shapesFromMask(mask,GW,GH,ign,conv,refine){
   const pts=tops.map((v,X)=>[X,v]);const dp=(a,b,out)=>{let mi=-1,md=0;const[x1,y1]=pts[a],[x2,y2]=pts[b];for(let i=a+1;i<b;i++){const[x0,y0]=pts[i];const dd=Math.abs((y2-y1)*x0-(x2-x1)*y0+x2*y1-y2*x1)/Math.hypot(y2-y1,x2-x1);if(dd>md){md=dd;mi=i}}
     if(md>1.3){dp(a,mi,out);out.push(pts[mi]);dp(mi,b,out)}};const keep=[pts[0]];dp(0,GW-1,keep);keep.push(pts[GW-1]);
   let fp=keep.map(([X,y])=>conv((X+.5)/GW,Math.min(1,y/GH)));fp.sort((a,b)=>a[0]-b[0]);fp[0][0]=0;fp[fp.length-1][0]=1;fp=fp.map(([x,y])=>[clamp(x,0,1),clamp(y,0,1)]);
-  if(refine){const P=photoGrid(480);if(P)for(let i=0;i<fp.length-1;i++){const[a0,b0]=fp[i],[a1,b1]=fp[i+1];if(Math.abs(b0-b1)<.012&&b0<.97&&a1-a0>.02){const e=edgeAt(P,Math.round((a0+a1)/2*P.GW),Math.round(b0*P.GH),Math.round(P.GH*SBS*1.6/H),30);if(e){fp[i][1]=fp[i+1][1]=e.y/P.GH}}}}
+  if(refine){const P=photoGrid(480);if(P)for(let i=0;i<fp.length-1;i++){const[a0,b0]=fp[i],[a1,b1]=fp[i+1];if(Math.abs(b0-b1)<.012&&b0<.97&&a1-a0>.02){const e=edgeAt(P,Math.round((a0+a1)/2*P.GW),Math.round(b0*P.GH),Math.round(P.GH*SBS*1.0/H),30);if(e){fp[i][1]=fp[i+1][1]=e.y/P.GH}}}}
   const lab=new Int32Array(N).fill(-1),objs=[];
   for(let y=0;y<GH;y++)for(let X=0;X<GW;X++){const i=y*GW+X;if(!mask[i]||lab[i]>=0||y>=tops[X]-1)continue;const st=[i];lab[i]=objs.length;let x0=X,x1=X,y0=y,y1=y,n=0;
     while(st.length){const q=st.pop(),qx=q%GW,qy=(q-qx)/GW;n++;x0=Math.min(x0,qx);x1=Math.max(x1,qx);y0=Math.min(y0,qy);y1=Math.max(y1,qy);
@@ -962,7 +971,7 @@ function shapesFromMask(mask,GW,GH,ign,conv,refine){
 // recale le dessus d'une plateforme sur le bord net le plus proche de la photo (la grille du scan est un peu grossière)
 let snapP=null;
 function snapTop(r){if(!snapP)snapP={g:photoGrid(480)};const P=snapP.g;if(!P)return;const{GW,GH}=P;
-  const cx=Math.round((r.x+r.w/2)*GW),w0=r.w*GW,e=edgeAt(P,cx,Math.round(r.y*GH),Math.round(GH*SBS*1.6/H),30);if(!e)return;
+  const cx=Math.round((r.x+r.w/2)*GW),w0=r.w*GW,e=edgeAt(P,cx,Math.round(r.y*GH),Math.round(GH*SBS*1.0/H),30);if(!e)return;
   r.y=e.y/GH;const x0=Math.max(e.x0,r.x*GW-w0*.6),x1=Math.min(e.x1,(r.x+r.w)*GW+w0*.6);if(x1-x0>w0*.5){r.x=x0/GW;r.w=(x1-x0+1)/GW}}
 function drawCamFrame(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);if(camPat===3)return;
