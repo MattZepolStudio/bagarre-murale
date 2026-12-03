@@ -119,6 +119,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <div id="phbar" hidden>
   <button id="phRetake">📷 Refaire la photo</button>
   <button id="phCorners">Régler les coins</button>
+  <button id="phAlpha">Photo : forte</button>
   <button id="phNext" class="pri">✓ Les coins sont bons</button>
 </div>
 
@@ -300,7 +301,7 @@ $('bMaps').onclick=$('bMaps2').onclick=()=>openMaps();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{b.closest('.sheet').hidden=true;if(mode==='menu')$('mName').textContent=store.cur});
 
 /* ---------- éditeur ---------- */
-let phFound=false,newInv=false,sel=-1,drag=null,tool='p',guides=false,tmp=null,nmode='move',edView='wall',phStep='draw';
+let phAlpha=.85,phFound=false,newInv=false,sel=-1,drag=null,tool='p',guides=false,tmp=null,nmode='move',edView='wall',phStep='draw';
 const SN=4,sn=v=>Math.round(v/SN)*SN;
 function toW(e){return{x:e.clientX/S,y:e.clientY/S}}
 function setRect(i,x,y,w,h){const r=map().rects[i];r.x=x/W;r.y=y/H;r.w=w/W;r.h=h/H}
@@ -310,10 +311,10 @@ function refreshEd(){
   $('bVis').classList.toggle('on',newInv);$('bVis').textContent=newInv?'👻 Invisible':'👁 Visible';$('bGuides').classList.toggle('on',guides);
   $('bPhoto').classList.toggle('on',edView==='photo');$('bPhoto').textContent=map().photo?(edView==='photo'?'📷 Vue mur':'📷 Vue photo'):'📷 Photo';
   const ph=mode==='editor'&&edView==='photo';$('phbar').hidden=!ph;$('phtop').hidden=!ph;
-  if(ph){const c=phStep==='corners';$('phtop').style.top=c?'50%':'';$('phtop').style.transform=c?'translate(-50%,-50%)':'';$('phCorners').hidden=c;$('phNext').textContent=c?'✓ Les coins sont bons':'✓ Terminé : voir sur le mur';
+  if(ph){const c=phStep==='corners';$('phtop').style.top=c?'50%':'';$('phtop').style.transform=c?'translate(-50%,-50%)':'';$('phCorners').hidden=c;$('phAlpha').hidden=c;$('phNext').textContent=c?'✓ Les coins sont bons':'✓ Terminé : voir sur le mur';
     $('phStepLbl').textContent=c?'Étape 2 sur 3 · Repérer le cadre':'Étape 3 sur 3 · Tracer tes meubles';
     $('phHelp').textContent=c?(phFound?'J\'ai repéré les 4 carrés de couleur ✓ Vérifie que chaque rond est sur le carré de sa couleur.':'Fais glisser chaque rond sur le carré de la même couleur (1 rouge, 2 vert, 3 bleu, 4 jaune).')
-      :'Glisse le doigt sur la photo autour de chaque étagère ou meuble. Choisis le type en haut (Plate., Bloc…). Touche une forme pour la modifier.'}
+      :'Photo redressée en plein écran : trace autour de tes meubles, fais glisser une forme pour la déplacer, tire le rond blanc ⤡ pour l\'agrandir.'}
 }
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;refreshEd()});
 $('bFloor').onclick=()=>{const m=map();if(m.floor&&!m.floorInv)m.floorInv=true;else if(m.floor){m.floor=false;m.floorInv=false}else m.floor=true;save();refreshEd();toast(m.floor?(m.floorInv?'Sol invisible : on marche sur le bas de l\'image sans trait affiché':'Sol visible'):'Pas de sol : tomber en bas fait perdre')};
@@ -325,12 +326,13 @@ $('bEdPlay').onclick=()=>openLobby();
 $('bFold').onclick=()=>{const e=$('edbar');e.classList.toggle('mini');$('bFold').textContent=e.classList.contains('mini')?'▾ Outils':'▴'};
 $('bPhoto').onclick=()=>{if(!map().photo||!map().cornerRef){openCam();return}edView=edView==='photo'?'wall':'photo';phStep='draw';sel=-1;updSel();refreshEd()};
 $('phRetake').onclick=()=>openCam();
+$('phAlpha').onclick=()=>{phAlpha=phAlpha>.7?.45:phAlpha>.3?.2:.85;$('phAlpha').textContent='Photo : '+(phAlpha>.7?'forte':phAlpha>.3?'moyenne':'légère')};
 $('phCorners').onclick=()=>{phStep='corners';sel=-1;updSel();refreshEd()};
 $('phNext').onclick=()=>{if(phStep==='corners'){phStep='draw';save()}else{edView='wall';toast('Regarde le mur : chaque forme doit tomber pile sur son meuble. Ajuste-la avec les flèches si besoin.')}sel=-1;updSel();refreshEd()};
 function updSel(){
   const p=$('selpanel'),R=map().rects;
   if(mode!=='editor'||sel<0||!R[sel]||(edView==='photo'&&phStep==='corners')){p.hidden=true;return}
-  p.hidden=false;const r=wr(R[sel]);p.className=edView==='photo'||r.x+r.w/2<W*.55?'r':'l';
+  p.hidden=false;const r=wr(R[sel]);p.className=r.x+r.w/2<W*.55?'r':'l';
   $('sType').textContent='Type : '+TYPES[R[sel].t].n;$('sVis').textContent=R[sel].inv?'👻 Invisible':'👁 Visible';$('sVis').classList.toggle('on',!!R[sel].inv);
   $('nMode').textContent=nmode==='move'?'Mode : Bouger':'Mode : Taille';
 }
@@ -343,7 +345,7 @@ function newRectFromWorld(x,y,w,h){
 }
 cv.addEventListener('pointerdown',e=>{
   if(mode!=='editor')return;e.preventDefault();const p=toW(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}
-  if(edView==='photo'){$('phtop').style.opacity=.12;phDown(p);return}
+  if(edView==='photo'&&phStep==='corners'){$('phtop').style.opacity=.12;phDown(p);return}
   const R=map().rects;
   if(sel>=0&&R[sel]){const r=wr(R[sel]);if(Math.hypot(p.x-(r.x+r.w),p.y-(r.y+r.h))<70){drag={k:'size',ox:r.x+r.w-p.x,oy:r.y+r.h-p.y};return}}
   const hit=hitRect(p);
@@ -352,15 +354,15 @@ cv.addEventListener('pointerdown',e=>{
   updSel();
 });
 cv.addEventListener('pointermove',e=>{
-  if(mode!=='editor'||!drag)return;const p=toW(e),R=map().rects;
-  if(edView==='photo'){phMove(p);return}
+  if(mode!=='editor'||!drag)return;const p=toW(e),R=map().rects;if(drag.k==='corner'&&edView!=='photo'){drag=null;return}
+  if(edView==='photo'&&phStep==='corners'){phMove(p);return}
   if(drag.k==='move'&&R[sel]){const r=wr(R[sel]);setRect(sel,sn(clamp(p.x-drag.ox,-r.w+30,W-30)),sn(clamp(p.y-drag.oy,0,H-8)),r.w,r.h)}
   else if(drag.k==='size'&&R[sel]){const r=wr(R[sel]);setRect(sel,r.x,r.y,Math.max(24,sn(p.x+drag.ox-r.x)),Math.max(R[sel].t==='p'?8:20,sn(p.y+drag.oy-r.y)))}
   else if(drag.k==='new'){tmp={x:Math.min(drag.sx,p.x),y:Math.min(drag.sy,p.y),w:Math.abs(p.x-drag.sx),h:Math.abs(p.y-drag.sy)}}
 });
 function endDrag(){
   if(!drag)return;
-  if(edView==='photo'){phUp();return}
+  if(edView==='photo'&&phStep==='corners'){phUp();return}
   if(drag.k==='new'&&tmp)newRectFromWorld(tmp.x,tmp.y,tmp.w,tmp.h);
   tmp=null;drag=null;save();updSel();
 }
@@ -395,6 +397,7 @@ function drawShape(r,on,alpha){
 }
 function drawEditor(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  if(edView==='photo'&&map().photo){const r=rectified();if(r){ctx.globalAlpha=phAlpha;ctx.drawImage(r,0,0,W,H);ctx.globalAlpha=1}}
   ctx.strokeStyle='#fff';ctx.lineWidth=6;ctx.strokeRect(3,3,W-6,H-6);
   if(guides){ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=2;ctx.beginPath();for(let x=100;x<W;x+=100){ctx.moveTo(x,0);ctx.lineTo(x,H)}for(let y=100;y<H;y+=100){ctx.moveTo(0,y);ctx.lineTo(W,y)}ctx.stroke();
     ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(W/2-40,H/2);ctx.lineTo(W/2+40,H/2);ctx.moveTo(W/2,H/2-40);ctx.lineTo(W/2,H/2+40);ctx.stroke()}
@@ -422,46 +425,48 @@ let phImg=null,phSrc=null;
 function photoImg(){const s=map().photo;if(!s)return null;if(phSrc!==s){phSrc=s;phImg=new Image();phImg.src=s}return phImg}
 function phFit(){const im=photoImg();const ps=Math.min(W/im.naturalWidth,H/im.naturalHeight);return{ps,ox:(W-im.naturalWidth*ps)/2,oy:(H-im.naturalHeight*ps)/2}}
 const p2s=(f,x,y)=>[f.ox+x*f.ps,f.oy+y*f.ps], s2p=(f,x,y)=>[(x-f.ox)/f.ps,(y-f.oy)/f.ps];
+// Étape 2 : déplacer les 4 ronds sur la photo brute (avec une loupe sous le doigt)
+let phPt=null;
 function phDown(p){
   const im=photoImg();if(!im||!im.naturalWidth)return;const f=phFit(),C=map().corners;
-  if(phStep==='corners'){let best=-1,bd=90;C.forEach((c,i)=>{const[sx,sy]=p2s(f,c[0],c[1]);const d=Math.hypot(sx-p.x,sy-p.y);if(d<bd){bd=d;best=i}});if(best>=0)drag={k:'corner',i:best};return}
-  const N2P=homog(REF(),C),R=map().rects;
-  for(let i=R.length-1;i>=0;i--){const r=R[i];const q=[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.h],[r.x,r.y+r.h]].map(([x,y])=>{const[a,b]=hap(N2P,x,y);return p2s(f,a,b)});
-    const xs=q.map(v=>v[0]),ys=q.map(v=>v[1]);if(p.x>Math.min(...xs)-10&&p.x<Math.max(...xs)+10&&p.y>Math.min(...ys)-18&&p.y<Math.max(...ys)+18){sel=i;drag=null;updSel();return}}
-  sel=-1;updSel();drag={k:'new',sx:p.x,sy:p.y};tmp={x:p.x,y:p.y,w:0,h:0};
+  let best=-1,bd=1e9;C.forEach((c,i)=>{const[sx,sy]=p2s(f,c[0],c[1]);const d=Math.hypot(sx-p.x,sy-p.y);if(d<bd){bd=d;best=i}});
+  if(bd<160){const[sx,sy]=p2s(f,C[best][0],C[best][1]);drag={k:'corner',i:best,ox:sx-p.x,oy:sy-p.y};phPt=p}
 }
 function phMove(p){
-  if(!drag)return;const f=phFit();
-  if(drag.k==='corner'){const[x,y]=s2p(f,p.x,p.y);map().corners[drag.i]=[x,y];return}
-  if(drag.k==='new')tmp={x:Math.min(drag.sx,p.x),y:Math.min(drag.sy,p.y),w:Math.abs(p.x-drag.sx),h:Math.abs(p.y-drag.sy)};
+  if(!drag||drag.k!=='corner')return;const f=phFit();phPt=p;
+  const[x,y]=s2p(f,p.x+drag.ox,p.y+drag.oy);const im=photoImg();map().corners[drag.i]=[clamp(x,0,im.naturalWidth),clamp(y,0,im.naturalHeight)];
 }
-function phUp(){
-  if(drag&&drag.k==='new'&&tmp&&tmp.w>12){
-    const f=phFit(),P2N=homog(map().corners,REF());
-    const q=[[tmp.x,tmp.y],[tmp.x+tmp.w,tmp.y],[tmp.x+tmp.w,tmp.y+tmp.h],[tmp.x,tmp.y+tmp.h]].map(([x,y])=>{const[a,b]=s2p(f,x,y);return hap(P2N,a,b)});
-    const xs=q.map(v=>v[0]*W),ys=q.map(v=>v[1]*H);const x0=Math.min(...xs),y0=Math.min(...ys);
-    newRectFromWorld(x0,y0,Math.max(...xs)-x0,Math.max(...ys)-y0);
-  }
-  tmp=null;drag=null;save();updSel();
-}
+function phUp(){drag=null;phPt=null;save()}
 function drawPhoto(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   const im=photoImg();if(!im||!im.naturalWidth){ctx.fillStyle='#888';ctx.font='28px system-ui';ctx.textAlign='center';ctx.fillText('Chargement de la photo…',W/2,H/2);return}
   const f=phFit(),C=map().corners;ctx.drawImage(im,f.ox,f.oy,im.naturalWidth*f.ps,im.naturalHeight*f.ps);
   const sc=C.map(c=>p2s(f,c[0],c[1]));
   ctx.strokeStyle='#ffe23b';ctx.lineWidth=3;ctx.beginPath();sc.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.stroke();
-  if(phStep==='corners'){
-    ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(0,0,W,H);ctx.drawImage(im,f.ox,f.oy,im.naturalWidth*f.ps,im.naturalHeight*f.ps);
-    ctx.strokeStyle='#ffe23b';ctx.lineWidth=3;ctx.beginPath();sc.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.stroke();
-    sc.forEach(([x,y],i)=>{ctx.lineWidth=7;ctx.strokeStyle='#000';ctx.beginPath();ctx.arc(x,y,28,0,7);ctx.stroke();ctx.lineWidth=4;ctx.strokeStyle=MKC[i];ctx.stroke();
-      ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.beginPath();ctx.moveTo(x-10,y);ctx.lineTo(x+10,y);ctx.moveTo(x,y-10);ctx.lineTo(x,y+10);ctx.stroke();
-      ctx.fillStyle=MKC[i];ctx.font='900 22px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(''+(i+1),x+(i===1||i===2?-44:44),y+(i>1?-34:34))});
-    return}
-  const N2P=homog(REF(),C);
-  map().rects.forEach((r,i)=>{const q=[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.h],[r.x,r.y+r.h]].map(([x,y])=>{const[a,b]=hap(N2P,x,y);return p2s(f,a,b)});
-    const c=TYPES[r.t].c,on=i===sel;ctx.beginPath();q.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
-    if(r.inv)ctx.setLineDash([9,7]);ctx.fillStyle=`rgba(${c},${on?.55:r.inv?.15:.35})`;ctx.fill();ctx.strokeStyle=on?'#fff':`rgb(${c})`;ctx.lineWidth=on?4:2.5;ctx.stroke();ctx.setLineDash([])});
-  if(tmp){ctx.setLineDash([10,7]);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(tmp.x,tmp.y,tmp.w,tmp.h);ctx.setLineDash([])}
+  sc.forEach(([x,y],i)=>{const on=drag&&drag.i===i;ctx.lineWidth=7;ctx.strokeStyle='#000';ctx.beginPath();ctx.arc(x,y,on?34:28,0,7);ctx.stroke();ctx.lineWidth=4;ctx.strokeStyle=MKC[i];ctx.stroke();
+    ctx.lineWidth=2;ctx.strokeStyle='#fff';ctx.beginPath();ctx.moveTo(x-10,y);ctx.lineTo(x+10,y);ctx.moveTo(x,y-10);ctx.lineTo(x,y+10);ctx.stroke();
+    ctx.fillStyle=MKC[i];ctx.font='900 22px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(''+(i+1),x+(i===1||i===2?-44:44),y+(i>1?-34:34))});
+  // loupe ×3 au-dessus du doigt pendant qu'on déplace un rond
+  if(drag&&drag.k==='corner'){const c=C[drag.i],[cx,cy]=p2s(f,c[0],c[1]),R=120,z=3;let lx=cx,ly=cy-200;if(ly<R+10)ly=cy+200;lx=clamp(lx,R+10,W-R-10);
+    ctx.save();ctx.beginPath();ctx.arc(lx,ly,R,0,7);ctx.clip();ctx.fillStyle='#000';ctx.fillRect(lx-R,ly-R,2*R,2*R);
+    const s2=f.ps*z;ctx.drawImage(im,lx-c[0]*s2,ly-c[1]*s2,im.naturalWidth*s2,im.naturalHeight*s2);
+    ctx.strokeStyle=MKC[drag.i];ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(lx-R,ly);ctx.lineTo(lx+R,ly);ctx.moveTo(lx,ly-R);ctx.lineTo(lx,ly+R);ctx.stroke();ctx.restore();
+    ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.beginPath();ctx.arc(lx,ly,R,0,7);ctx.stroke()}
+}
+// Étape 3 : la photo est redressée (perspective corrigée) et sert de fond à l'éditeur normal, en plein écran
+let rectImg=null,rectKey='';
+function affine(s,d){const A=s.map(([x,y])=>[x,y,1]);const ab=solve(A.map(r=>r.slice()),d.map(v=>v[0])),de=solve(A.map(r=>r.slice()),d.map(v=>v[1]));return[ab[0],de[0],ab[1],de[1],ab[2],de[2]]}
+function rectified(){
+  const m=map(),im=photoImg();if(!im||!im.naturalWidth||!m.corners)return null;
+  const key=m.photo.length+':'+JSON.stringify(m.corners)+':'+Math.round(H);if(rectKey===key)return rectImg;
+  const ow=1280,oh=Math.round(1280*H/W),c=document.createElement('canvas');c.width=ow;c.height=oh;const x=c.getContext('2d');
+  const N2P=homog(REF(),m.corners),GX=28,GY=16;
+  const grow=(t)=>{const cx=(t[0][0]+t[1][0]+t[2][0])/3,cy=(t[0][1]+t[1][1]+t[2][1])/3;return t.map(([a,b])=>{const dx=a-cx,dy=b-cy,l=Math.hypot(dx,dy)||1;return[a+dx/l*.8,b+dy/l*.8]})};
+  const tri=(sT,dT)=>{const M=affine(sT,dT);x.save();const g=grow(dT);x.beginPath();x.moveTo(g[0][0],g[0][1]);x.lineTo(g[1][0],g[1][1]);x.lineTo(g[2][0],g[2][1]);x.closePath();x.clip();x.setTransform(M[0],M[1],M[2],M[3],M[4],M[5]);x.drawImage(im,0,0);x.restore()};
+  for(let i=0;i<GX;i++)for(let j=0;j<GY;j++){const u0=i/GX,u1=(i+1)/GX,v0=j/GY,v1=(j+1)/GY;
+    const S=[[u0,v0],[u1,v0],[u1,v1],[u0,v1]].map(([u,v])=>hap(N2P,u,v)),D=[[u0*ow,v0*oh],[u1*ow,v0*oh],[u1*ow,v1*oh],[u0*ow,v1*oh]];
+    tri([S[0],S[1],S[2]],[D[0],D[1],D[2]]);tri([S[0],S[2],S[3]],[D[0],D[2],D[3]])}
+  rectImg=c;rectKey=key;return c;
 }
 function banner(t){ctx.font='24px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const w=ctx.measureText(t).width+40;ctx.fillStyle='rgba(0,0,0,.75)';rr(W/2-w/2,H-130,w,46,12);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(t,W/2,H-107)}
 let stream=null;
@@ -1190,7 +1195,7 @@ function loop(t){
   const dt=Math.min(.05,(t-last)/1000);last=t;
   ctx.setTransform(DPR*S,0,0,DPR*S,0,0);
   if(mode==='game'&&G){acc+=dt;let n=0;while(acc>=STEP&&n<8){gameTick(STEP);acc-=STEP;n++;if(!G)break}if(G)drawGame();else drawBg()}
-  else if(mode==='editor'){edView==='photo'&&map().photo?drawPhoto():drawEditor()}
+  else if(mode==='editor'){edView==='photo'&&map().photo&&phStep==='corners'?drawPhoto():drawEditor()}
   else if(mode==='cam')drawCamFrame();
   else{if(mode==='lobby')pollLobby();drawBg()}
 }
