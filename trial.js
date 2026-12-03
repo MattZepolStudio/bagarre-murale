@@ -2,7 +2,7 @@
    Utilise le tronc commun (index.html) : map(), wr(), fpWorld(), wallsOf(), readCtrl(), SFX, ctx, W, H, csNow(), winTo()…
    Physique « à points » : roue arrière, roue avant et pilote reliés par des liaisons rigides. */
 
-const TRIAL={g:1500,gas:2000,vmax:600,lean:2400,brake:.86,sz:1.25};
+const TRIAL={g:1500,gas:2000,vmax:600,hop:560,lean:2400,brake:.86,sz:1.25};
 let trSegs=[],trHaz=[],trL=0,trR=W,trGates=[];
 
 function trialTerrain(){
@@ -32,8 +32,11 @@ function trialRound(){
   G.round++;G.mod={n:'Trial'};buildLevel();trialTerrain();G.phase='count';G.pt=3;G.lastBeep=4;G.time=0;G.raceT=0;G.firstDone=null;G.paused=false;G.parts=[];G.texts=[];
   G.players.forEach((p,k)=>{p.cp=0;p.done=false;p.time=0;p.crashes=0;mkBike(p,trGates[0].x-30-k*14);trEngine(p,true)})}
 
-function trInput(p){const c=readCtrl(p.c);p.pr={start:c.start&&!p.prev.start,dash:c.dash&&!p.prev.dash};p.prev=c;
-  return{gas:c.jump||c.atk,brake:c.gren||c.down,lean:c.mx,reset:p.pr.dash,start:p.pr.start}}
+// manette : A ou RT = gaz, LT ou B = frein, X = sauter (hop), Y = revenir à la porte · clavier : Espace/↑ gaz, F/K saut, G/L frein, H/J porte
+function trInput(p){const c=readCtrl(p.c);let gas=c.jump,brake=c.gren||c.down,hop=c.atk;
+  if(p.c.type==='pad'){const gp=pads()[p.c.i];if(gp){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);gas=b(0)||b(7);brake=b(1)||b(6)||c.down;hop=b(2)}}
+  const pr={start:c.start&&!p.prev.start,dash:c.dash&&!p.prev.dash,hop:hop&&!p.prevHop};p.prev=c;p.prevHop=hop;p.pr=pr;
+  return{gas,brake,lean:c.mx,hop:pr.hop,reset:pr.dash,start:pr.start}}
 
 function trCollide(q,r,dt){let hit=null;
   for(const s of trSegs){const dx=s.bx-s.ax,dy=s.by-s.ay,l2=dx*dx+dy*dy||1;let t=((q.x-s.ax)*dx+(q.y-s.ay)*dy)/l2;t=t<0?0:t>1?1:t;
@@ -48,6 +51,9 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
   const ax=(F.x-R.x)/L,ay=(F.y-R.y)/L,nx=ay,ny=-ax;
   // pencher : on pousse le pilote vers l'avant ou l'arrière, les roues dans l'autre sens (fait tourner la moto)
   if(I.lean){const f=TRIAL.lean*I.lean*(p.onG?.55:1)*dt;T.vx+=ax*f;T.vy+=ay*f;R.vx+=nx*f*.3;R.vy+=ny*f*.3;F.vx-=nx*f*.3;F.vy-=ny*f*.3}
+  // saut (hop) : seulement roues au sol ; impulsion vers le haut de la moto, un peu plus sur l'avant si on se penche en arrière
+  if(I.hop&&p.onG&&p.hopCd<=0){const v=TRIAL.hop*Math.sqrt(K),ux=nx*.4,uy=ny*.4-.6,ul=Math.hypot(ux,uy);for(const[q,f]of[[R,1],[F,I.lean<0?1.12:1],[T,1]]){q.vx+=ux/ul*v*f;q.vy+=uy/ul*v*f}p.hopCd=.35;SFX.jump()}
+  p.hopCd=(p.hopCd||0)-dt;
   for(const q of[R,F,T]){q.px=q.x;q.py=q.y;q.vy+=g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt}
   let cR=null,cF=null;
   for(let it=0;it<4;it++){trDist(R,F,L,.5);trDist(R,T,LT,.5);trDist(F,T,LF,.5);cR=trCollide(R,rw)||cR;cF=trCollide(F,rw)||cF}
@@ -62,9 +68,9 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
   const sp=(R.vx*ax+R.vy*ay);p.rot+=sp*dt/rw;p.spd=Math.abs(sp);
   // chute : le pilote touche le décor, la moto est à l'envers au sol, ou elle sort de l'image
   const head={x:T.x+nx*8*K,y:T.y+ny*8*K,px:T.px,py:T.py};
-  if(trCollide(head,9*K))return'crash';
-  if(ny>.55&&p.onG)return'crash';
-  for(const h of trHaz)for(const q of[R,F,T])if(q.x>h.x-rw*.6&&q.x<h.x+h.w+rw*.6&&q.y>h.y-rw*.6&&q.y<h.y+h.h+rw)return'crash';
+  if(trCollide(head,9*K)){p.why='tête';return'crash'}
+  if(ny>.55&&p.onG){p.why='envers';return'crash'}
+  for(const h of trHaz)for(const q of[R,F,T])if(q.x>h.x-rw*.6&&q.x<h.x+h.w+rw*.6&&q.y>h.y-rw*.6&&q.y<h.y+h.h+rw){p.why='piège';return'crash'}
   if(T.y>H+80||R.y>H+120)return'crash';
   return null}
 
@@ -140,7 +146,7 @@ function trialDraw(){const g=G;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
     for(let i=0;i<winTo();i++){ctx.fillStyle=i<g.score[k]?'#ffd23a':'#3a3a3a';ctx.beginPath();ctx.arc(x+18+i*14,y+38,5,0,7);ctx.fill()}
     ctx.textAlign='right';ctx.fillStyle='#8a9';ctx.font='700 13px system-ui';ctx.fillText(`porte ${Math.min(p.cp,3)}/3`,x+cw-12,y+42)});
   const rec=(prefs.trialBest||{})['trial:'+store.cur];if(rec){ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='700 16px system-ui';ctx.fillText(`Record : ${fmtT(rec.t)} (${rec.n})`,W/2,84)}
-  if(g.phase==='count'){big('TRIAL · COURSE '+g.round,H*.3,56,'#fff');big('A ou gâchette : gaz · B : frein · ◀ ▶ : se pencher · Y : revenir à la porte (2× : passer, +10 s)',H*.42,22,'#aaa');big(''+Math.max(1,Math.ceil(g.pt)),H*.6,110,'#ffd23a')}
+  if(g.phase==='count'){big('TRIAL · COURSE '+g.round,H*.3,56,'#fff');big('A / RT : gaz · X : sauter · B / LT : frein · ◀ ▶ : se pencher · Y : porte précédente (2× : passer, +10 s)',H*.42,22,'#aaa');big(''+Math.max(1,Math.ceil(g.pt)),H*.6,110,'#ffd23a')}
   if(g.phase==='end')big(g.firstDone?`${g.firstDone.name} gagne la course`:'Course terminée',H*.4,54,g.firstDone?g.firstDone.col:'#fff');
 }
 function drawBike(p){const K=p.K,R=p.R,F=p.F,T=p.T,rw=14*K,col=p.col;
