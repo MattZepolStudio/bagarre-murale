@@ -297,7 +297,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 18:45';
+const VERSION='2026-12-03 18:55';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -988,13 +988,16 @@ function gameTick0(dt){
     if(p.st<=0){
       if(p.dash>0){p.vx=p.dashDir*1150*p.K;p.vy=0;if(Math.random()<.6)G.parts.push({x:p.x+p.w/2,y:p.y+rnd(10,50),vx:0,vy:0,t:.18,col:p.col,r:4})}
       else{const ms=(1-((p.weap&&WEAP[p.weap.k].mass)||0)-(p.shield?.04:0))*(p.block?.45:1)*(p.charge>0?.6:1),acc=(p.onG?(m.ice?1100:6500):(p.wj>0?500:3000))*p.K;p.vx=approach(p.vx,I.mx*580*p.K*ms,acc*dt)}
-      if(I.mx&&p.ph===0&&p.dash<=0)p.face=I.mx>0?1:-1;
+      if(I.mx&&p.ph===0&&p.dash<=0)p.face=I.mx>0?1:-1;p.hold=I.mx;
       // glissade contre un mur
       if(!p.onG&&p.wallSide&&Math.abs(I.mx)>.5&&Math.sign(I.mx)===p.wallSide&&p.vy>0){p.sliding=true;p.vy=Math.min(p.vy,230*p.K);p.face=-p.wallSide;
         if(Math.random()<.25)G.parts.push({x:p.wallSide>0?p.x+p.w:p.x,y:p.y+p.h-10,vx:-p.wallSide*rnd(20,60),vy:rnd(-60,0),t:.25,col:'#fff',r:2.5})}
       if(p.pr.jump&&!p.onG&&p.wallT>0&&!(I.down&&p.onPlat)){
         // saut mural : rebond vers le haut, à l'opposé du mur, et double saut rechargé
-        const sd=p.lastWall;p.vy=(m.g?-860:-1000)*p.K;p.vx=-sd*660*p.K;p.face=-sd;p.wj=.2;p.air=0;p.airDash=false;p.wallT=0;p.dash=0;SFX.jump();
+        // vers le mur = escalade (petit saut vertical, on reste collé) ; neutre = rebond moyen ; opposé = grand rebond
+        const sd=p.lastWall,tw=Math.abs(I.mx)>.3&&Math.sign(I.mx)===sd,aw=Math.abs(I.mx)>.3&&Math.sign(I.mx)===-sd;
+        if(tw){p.wc=(p.wc||0)+1;const f=Math.max(.55,1-.12*Math.max(0,p.wc-2));p.vy=(m.g?-780:-900)*f*p.K;p.vx=-sd*120*p.K;p.wj=.05;p.face=sd}
+        else{p.wc=0;p.vy=(m.g?-860:-1000)*p.K;p.vx=-sd*(aw?680:480)*p.K;p.face=-sd;p.wj=aw?.2:.12}p.air=0;p.airDash=false;p.wallT=0;p.dash=0;SFX.jump();
         for(let i=0;i<8;i++)G.parts.push({x:sd>0?p.x+p.w:p.x,y:p.y+p.h-14,vx:-sd*rnd(60,220),vy:rnd(-160,120),t:rnd(.2,.4),col:p.col,r:rnd(2,4)});
         p.pr.jump=false}
       if(p.pr.jump){
@@ -1032,6 +1035,8 @@ function bodyCollisions(g){
     const s=a.x+a.w/2<b.x+b.w/2?-1:1,push=ox/2+.1;a.x+=s*push;b.x-=s*push;
     const rv=a.vx-b.vx;if(rv*s<0){const ma=1+((a.weap&&WEAP[a.weap.k].mass)||0)+(a.K||1)-1,mb=1+((b.weap&&WEAP[b.weap.k].mass)||0)+(b.K||1)-1,e=rv*.8;a.vx-=e*mb/(ma+mb);b.vx+=e*ma/(ma+mb)}}
 }
+function canStand(p,y,self){const r={x:p.x,y:y-p.h-1,w:p.w,h:p.h};for(const b of G.blocks)if(b!==self&&ov(r,b))return false;return true}
+function mantle(p,y,sd){const K=p.K||1;p.y=y-p.h-1;p.vy=Math.min(p.vy,-180*K);p.vx=sd*Math.max(Math.abs(p.vx),260*K);p.wallT=0;p.wc=0;if(Math.random()<.5)puff(p.x+p.w/2+sd*p.w/2,y,'#fff',3)}
 function physics(p,dt,frozen){
   const K=p.K||1,grav=2600*K*((G.mod&&G.mod.g)||1);
   if(frozen)p.vx=approach(p.vx,0,4000*dt);
@@ -1040,10 +1045,14 @@ function physics(p,dt,frozen){
   if(G.wl!=null&&p.x<G.wl){p.x=G.wl;p.vx=p.st>0?-p.vx*.45:0;p.dash=0}
   if(G.wr!=null&&p.x+p.w>G.wr){p.x=G.wr-p.w;p.vx=p.st>0?-p.vx*.45:0;p.dash=0}
   if(G.floor){const feet=p.y+p.h,lead=p.vx>0?p.x+p.w-3:p.x+3,gl=GYmin(Math.min(lead,p.x+p.w/2),Math.max(lead,p.x+p.w/2));
-    if(gl<feet-30*p.K&&feet<=GY(ox+p.w/2)+2){p.x=ox;p.vx=p.st>0?-p.vx*.4:0;p.wallSide=p.vx>=0?1:-1}}
-  for(const b of G.blocks)if(ov(p,b)){if(p.x+p.w/2<b.x+b.w/2)p.x=b.x-p.w;else p.x=b.x+b.w;p.vx=p.st>0?-p.vx*.5:0;p.dash=0}
+    if(gl<feet-30*p.K&&gl>=feet-.5*p.h&&p.st<=0&&p.vy>-500*K&&p.hold&&Math.sign(p.hold)===Math.sign(p.vx||p.hold)){mantle(p,gl,Math.sign(p.hold))}
+    else if(gl<feet-30*p.K&&feet<=GY(ox+p.w/2)+2){p.x=ox;p.vx=p.st>0?-p.vx*.4:0;p.wallSide=p.vx>=0?1:-1}}
+  for(const b of G.blocks)if(ov(p,b)){const sd=p.x+p.w/2<b.x+b.w/2?1:-1;
+    // rebord : si les pieds sont juste sous le dessus du bloc et qu'on pousse vers lui, on se hisse dessus
+    if(p.st<=0&&p.hold&&Math.sign(p.hold)===sd&&p.y+p.h-b.y>0&&p.y+p.h-b.y<.5*p.h&&p.vy>-500*K&&canStand(p,b.y,b)){mantle(p,b.y,sd);continue}
+    if(sd>0)p.x=b.x-p.w;else p.x=b.x+b.w;p.vx=p.st>0?-p.vx*.5:0;p.dash=0}
   const prevB=p.y+p.h;p.y+=p.vy*dt;const was=p.onG;p.onG=false;p.onPlat=false;p.platRef=null;
-  const land=y=>{p.y=y-p.h;if(p.st>0&&p.vy>650*K){p.vy=-p.vy*.35;puff(p.x+p.w/2,y,'#fff',5)}else{if(!was&&p.vy>500){puff(p.x+p.w/2,y,'#fff',4);p.land=.1}p.vy=0;p.onG=true;p.air=0;p.airDash=false}};
+  const land=y=>{p.y=y-p.h;p.wc=0;if(p.st>0&&p.vy>650*K){p.vy=-p.vy*.35;puff(p.x+p.w/2,y,'#fff',5)}else{if(!was&&p.vy>500){puff(p.x+p.w/2,y,'#fff',4);p.land=.1}p.vy=0;p.onG=true;p.air=0;p.airDash=false}};
   for(const b of G.blocks)if(ov(p,b)){if(p.vy>0&&prevB<=b.y+12)land(b.y);else if(p.vy<0){p.y=b.y+b.h;p.vy=0}}
   if(p.vy>=0&&p.drop<=0)for(const r of G.plats){if(p.x+p.w>r.x+2&&p.x<r.x+r.w-2&&prevB<=r.y+1&&p.y+p.h>=r.y){land(r.y);if(p.onG){p.onPlat=true;p.platRef=r}}}
   if(G.floor){const g=GY(p.x+p.w/2);if(p.vy>=0&&(p.y+p.h>=g||(was&&p.st<=0&&p.y+p.h>=g-22*p.K)))land(g)}
