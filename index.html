@@ -66,6 +66,9 @@ h2{font-size:22px}
 .mrow.cur span{color:#2ef2ff;font-weight:700}
 .mrow button{padding:6px 10px;font-size:12px}
 input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;color:#fff;padding:9px 10px;flex:1;min-width:140px;user-select:text;-webkit-user-select:text}
+#hand{position:fixed;left:0;top:0;z-index:20;pointer-events:none;transform:translate(-8px,-3px);filter:drop-shadow(0 0 4px #000)}
+#hand i{position:absolute;left:3px;top:-2px;width:10px;height:10px;border-radius:50%;border:2px solid #ffe23b}
+#hand.down svg path{fill:#ffe23b}
 #toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#222;border:1px solid #555;border-radius:12px;padding:9px 14px;font-size:13px;max-width:90vw;text-align:center;transition:opacity .3s;pointer-events:none}
 #rotate{position:fixed;inset:0;background:#000;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:18px;text-align:center;padding:20px;z-index:9}
 #rotate.on{display:flex}
@@ -189,6 +192,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
       <tr><td><b>Modes</b></td><td><b>Épée & bouclier</b> et <b>Arc & bouclier</b> : <b>B</b> maintenu lève le bouclier (bloque coups, balles et flèches venant de face). <b>Arc</b> : maintiens <b>X</b> pour bander, relâche pour tirer (plus c'est tendu, plus ça va loin et fait mal ; tir dans la tête = bonus)</td></tr>
       <tr><td><b>Y</b> (△) ou <b>RB</b></td><td>Dash (une fois en l'air)</td></tr>
       <tr><td><b>START</b></td><td>Pause</td></tr>
+      <tr><td><b>Éditeur à la manette</b></td><td>Stick gauche : déplacer la main (stick droit ou croix : au pixel près) · <b>A</b> maintenu : cliquer / faire glisser (formes, points du sol, boutons) · <b>X</b> supprimer · <b>Y</b> changer d'outil · <b>LB</b> dupliquer · <b>RB</b> visible / invisible · <b>B</b> désélectionner · <b>START</b> jouer · <b>SELECT</b> menu</td></tr>
       <tr><td><b>Clavier J1</b></td><td>ZQSD/WASD · Espace sauter · F frapper · G grenade · H dash</td></tr>
       <tr><td><b>Clavier J2</b></td><td>Flèches · K frapper · L grenade · J dash</td></tr>
     </table>
@@ -214,12 +218,13 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 </div>
 
 <div id="toast" style="opacity:0"></div>
+<div id="hand" hidden><svg width="38" height="44" viewBox="0 0 38 44"><path d="M8 3c2.2 0 3.6 1.6 3.6 3.6v11.2l1.6-.4V11c0-2 1.5-3.4 3.4-3.4s3.4 1.5 3.4 3.4v6l1.6-.2v-3.6c0-1.9 1.5-3.3 3.3-3.3s3.3 1.5 3.3 3.3v4.2l1.4-.1c1.8 0 3.3 1.5 3.3 3.3v8.6c0 7.5-5.4 13.1-12.6 13.1h-2.4c-4.3 0-7.4-1.9-9.6-5.4L2.4 25.6c-1-1.6-.5-3.6 1.1-4.6 1.4-.9 3.2-.6 4.3.7V6.6C4.4 4.6 5.8 3 8 3z" fill="#fff" stroke="#000" stroke-width="2.2" stroke-linejoin="round"/></svg><i></i></div>
 <div id="rotate"><div class="ph"></div>Tourne le téléphone à l'horizontale</div>
 
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 16:05';
+const VERSION='2026-12-03 16:20';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d');
 const W=1600;let H=900,S=1,DPR=1;
@@ -660,6 +665,44 @@ function uiMove(box,dir){const L=uiButtons(box);if(!L.length)return;if(!uiF||!L.
   if(best)uiSet(best)}
 function uiBox(){for(const id of['ctl','help','maps'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
 const uiPrev={};
+/* ---------- éditeur à la manette : une petite main comme une souris ---------- */
+const hand={x:0,y:0,on:false,down:false,prev:{},rep:0,nudge:null,pid:77};
+const HB={a:0,b:1,x:2,y:3,lb:4,rb:5,sel:8,st:9,u:12,d:13,l:14,r:15};
+function handEv(type){cv.dispatchEvent(new PointerEvent(type,{clientX:hand.x,clientY:hand.y,pointerId:hand.pid,bubbles:true,cancelable:true,isPrimary:true,pointerType:'mouse'}))}
+function handShow(){const h=$('hand');h.hidden=!hand.on||mode!=='editor';h.style.left=hand.x+'px';h.style.top=hand.y+'px';h.classList.toggle('down',hand.down||!!hand.nudge)}
+cv.addEventListener('pointerdown',e=>{if(e.pointerId!==hand.pid&&e.pointerType==='touch'){hand.on=false;handShow()}},true);
+function edPad(dt){
+  if(mode!=='editor'){if(hand.on){$('hand').hidden=true}return}
+  const P=pads().filter(Boolean);if(!P.length)return;
+  let mx=0,my=0,fx=0,fy=0;const cur={};for(const k in HB)cur[k]=false;
+  for(const gp of P){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const ax=gp.axes[0]||0,ay=gp.axes[1]||0,rx=gp.axes[2]||0,ry=gp.axes[3]||0;
+    if(Math.hypot(ax,ay)>.16){mx+=ax;my+=ay}if(Math.hypot(rx,ry)>.16){fx+=rx;fy+=ry}for(const k in HB)if(b(HB[k]))cur[k]=true}
+  const pv=hand.prev,E=k=>cur[k]&&!pv[k];hand.prev=cur;
+  const any=mx||my||fx||fy||Object.values(cur).some(Boolean);if(!any&&!hand.on)return;
+  if(!hand.on){hand.on=true;hand.x=innerWidth/2;hand.y=innerHeight/2;toast('🎮 Main à la manette : stick = déplacer · A = cliquer/glisser · X = supprimer · Y = outil · LB = dupliquer · RB = visible');handShow();return}
+  // déplacement : stick gauche rapide (accélération progressive), stick droit lent, croix au pixel près (avec répétition)
+  const m=Math.hypot(mx,my),sp=innerWidth*1.15*Math.pow(Math.min(1,m),2.2);let dx=0,dy=0;
+  if(m>0){dx+=mx/m*sp*dt;dy+=my/m*sp*dt}
+  const f=Math.hypot(fx,fy);if(f>0){dx+=fx/f*innerWidth*.12*Math.min(1,f)*dt;dy+=fy/f*innerWidth*.12*Math.min(1,f)*dt}
+  const dp=(cur.l?-1:0)+(cur.r?1:0),dq=(cur.u?-1:0)+(cur.d?1:0);
+  if(dp||dq){if(E('l')||E('r')||E('u')||E('d')){dx+=dp;dy+=dq;hand.rep=0}else{hand.rep+=dt;if(hand.rep>.35){dx+=dp*innerWidth*.05*dt;dy+=dq*innerWidth*.05*dt}}}
+  if(dx||dy){hand.x=clamp(hand.x+dx,0,innerWidth-1);hand.y=clamp(hand.y+dy,0,innerHeight-1);if(hand.down)handEv('pointermove')}
+  // A : bouton sous la main => clic ; sinon => appui/glisser sur la carte
+  if(E('a')){const el=document.elementFromPoint(hand.x,hand.y),btn=el&&el.closest&&el.closest('button,label,.sw i');
+    if(btn&&btn.dataset&&btn.dataset.n){hand.nudge=btn.dataset.n;nudge(hand.nudge);hand.nt=0}
+    else if(btn){btn.click()}
+    else if(el===cv){hand.down=true;handEv('pointerdown')}}
+  if(cur.a&&hand.nudge){hand.nt+=dt;if(hand.nt>.3)nudge(hand.nudge)}
+  if(!cur.a&&pv.a){if(hand.down){handEv('pointerup');hand.down=false}hand.nudge=null}
+  if(E('b')){if(hand.down){handEv('pointerup');hand.down=false}sel=-1;updSel();for(const id of['maps','ctl','help'])$(id).hidden=true}
+  if(E('x')&&sel>=0)$('sDel').click();
+  if(E('y')){tool=TORDER[(TORDER.indexOf(tool)+1)%TORDER.length];refreshEd();toast('Outil : '+TYPES[tool].n)}
+  if(E('lb')&&sel>=0)$('sDup').click();
+  if(E('rb')){if(sel>=0)$('sVis').click();else $('bVis').click()}
+  if(E('st')){if(hand.down){handEv('pointerup');hand.down=false}$('bEdPlay').click();P.forEach(gp=>{if(gp&&gp.buttons[9]&&gp.buttons[9].pressed)join({type:'pad',i:gp.index})});hand.on=false;$('hand').hidden=true}
+  if(E('sel')){if(hand.down){handEv('pointerup');hand.down=false}$('bEdBack').click()}
+  handShow();
+}
 function uiPoll(){
   const box=uiBox(),P=pads();
   if(!box){if(uiF)uiSet(null);P.forEach(gp=>{if(gp)uiPrev[gp.index]=padState(gp)});return}
@@ -1541,7 +1584,7 @@ function loop(t){
   if(mode==='game'&&G){acc+=dt;let n=0;while(acc>=STEP&&n<4){gameTick(STEP);acc-=STEP;n++;if(!G)break}if(acc>STEP*2)acc=0;if(G)drawGame();else drawBg();
     // si le téléphone n'arrive pas à suivre (moins de ~45 images/s pendant 2 s), on baisse la résolution
     if(fpsAvg>1/45&&!G.paused){slowT+=dt;if(slowT>2&&QMAX>.75){QMAX=QMAX>1.01?1:.75;resize();if(typeof applyKS==='function')applyKS();slowT=0;fpsAvg=1/60;toast('Qualité réduite pour garder le jeu fluide')}}else slowT=Math.max(0,slowT-dt)}
-  else if(mode==='editor'){edView==='photo'&&map().photo&&phStep==='corners'?drawPhoto():drawEditor()}
+  else if(mode==='editor'){edPad(dt);edView==='photo'&&map().photo&&phStep==='corners'?drawPhoto():drawEditor()}
   else if(mode==='cam')drawCamFrame();
   else{if(mode==='lobby')pollLobby();drawBg()}
 }
