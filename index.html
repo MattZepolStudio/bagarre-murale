@@ -213,7 +213,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 14:12';
+const VERSION='2026-12-03 14:20';
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 const W=1600;let H=900,S=1,DPR=1;
@@ -649,7 +649,19 @@ $('bBot').onclick=()=>join({type:'bot',i:0});
 function refreshDyn(){$('bDyn').textContent='Décor mobile : '+(prefs.dyn!==false?'Oui':'Non');$('bDyn').classList.toggle('on',prefs.dyn!==false)}
 $('bDyn').onclick=()=>{prefs.dyn=prefs.dyn===false;savePrefs();refreshDyn()};refreshDyn();
 function refreshSize(){$('bSize').textContent='Taille des persos : '+Math.round(csNow()*100)+' %'}
-function cycleSize(){const i=CSZ.indexOf(csNow());map().cs=CSZ[(i+1)%CSZ.length];save();refreshSize()}
+function cycleSize(){const old=csNow(),i=CSZ.indexOf(old);map().cs=CSZ[(i+1)%CSZ.length];rescaleCrates(old,map().cs);save();refreshSize()}
+// redimensionne les caisses en gardant les piles : chaque groupe de caisses collées grandit/rétrécit autour de son pied, puis se repose
+function rescaleCrates(oldK,newK){
+  const m=map(),C=m.rects.filter(r=>r.t==='d');if(!C.length||oldK===newK)return;const f=newK/oldK;
+  const P=C.map(r=>wr(r)),par=C.map((_,i)=>i),find=i=>par[i]===i?i:(par[i]=find(par[i]));
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j];if(a.x<=b.x+b.w+2&&a.x+a.w+2>=b.x&&a.y<=b.y+b.h+2&&a.y+a.h+2>=b.y)par[find(i)]=find(j)}
+  const groups={};P.forEach((_,i)=>{(groups[find(i)]=groups[find(i)]||[]).push(i)});
+  const skip=new Set(C);
+  for(const g of Object.values(groups)){const x0=Math.min(...g.map(i=>P[i].x)),x1=Math.max(...g.map(i=>P[i].x+P[i].w)),yb=Math.max(...g.map(i=>P[i].y+P[i].h)),ax=(x0+x1)/2;
+    const np=g.map(i=>({i,x:ax+(P[i].x-ax)*f,y:yb+(P[i].y-yb)*f,w:P[i].w*f,h:P[i].h*f}));
+    const nx0=Math.min(...np.map(q=>q.x)),nx1=Math.max(...np.map(q=>q.x+q.w));const sb=surfaceBelow(nx0,nx1,yb-(yb-Math.min(...np.map(q=>q.y)))*.3,skip);const dy=sb!==null?sb-yb:0;
+    for(const q of np){const r=C[q.i];r.x=q.x/W;r.y=(q.y+dy)/H;r.w=q.w/W;r.h=q.h/H}}
+}
 $('bSize').onclick=()=>{cycleSize();toast('Taille enregistrée pour la carte « '+store.cur+' »')};
 function refreshLv(){$('bLv').textContent='Mannequins : '+BOTLV[prefs.botLv??1].n}
 $('bLv').onclick=()=>{prefs.botLv=((prefs.botLv??1)+1)%3;savePrefs();refreshLv()};
@@ -730,7 +742,7 @@ function gameTick(dt){
   if(g.phase==='end'){g.pt-=dt;for(const p of g.players){if(!p.out){physics(p,dt,true);animP(p,dt)}ragStep(p,dt)}
     if(g.pt<=0){const best=Math.max(...g.score);if(best>=WIN){g.phase='over';g.pt=1;const w=g.score.indexOf(best),P=g.players[w];showOv(`${P.name} gagne la partie !`,g.players.map((p,k)=>p.name+' '+g.score[k]).join(' · '),'Revanche','A pour la revanche')}else nextRound()}return}
   if(g.goT>0)g.goT-=dt;
-  updDyn(dt);
+  updDyn(dt);updBrk(dt);
   const m=g.mod;
   for(const p of g.players){
     if(p.out)continue;
@@ -1180,6 +1192,20 @@ function crateArt(r,ratio,flash,ghost){
     ctx.strokeStyle='#e8b27a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(r.x+4,r.y+4);ctx.lineTo(r.x+r.w-4,r.y+r.h-4);ctx.stroke()}
   if(ratio<1){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();const n=Math.ceil((1-ratio)*6);
     for(let i=0;i<n;i++){const sx=r.x+r.w*((i*37%100)/100),sy=r.y+(i%2?r.h:0);ctx.moveTo(sx,sy);ctx.lineTo(sx+(i%3-1)*r.w*.18,r.y+r.h*.35);ctx.lineTo(sx+(i%2?-1:1)*r.w*.12,r.y+r.h*.65)}ctx.stroke()}
+}
+function brkSupported(k){const y=k.y+k.h;if(G.floor&&GYmin(k.x+3,k.x+k.w-3)<=y+1.5)return true;
+  for(const r of G.plats)if(r.x<k.x+k.w-3&&r.x+r.w>k.x+3&&r.y>=y-2&&r.y<=y+2)return true;
+  for(const b of G.blocks)if(b!==k&&b.x<k.x+k.w-3&&b.x+b.w>k.x+3&&b.y>=y-2&&b.y<=y+2)return true;return false}
+function updBrk(dt){
+  const list=G.brk.filter(k=>!k.dead).sort((a,b)=>(b.y+b.h)-(a.y+a.h));
+  for(const k of list){
+    if(!k.vy&&brkSupported(k))continue;
+    k.vy=Math.min((k.vy||0)+2600*(G.mod.g||1)*dt,1400);const prevB=k.y+k.h;k.y+=k.vy*dt;
+    const ly=landOn(k,prevB);
+    if(ly!==null){k.y=ly-k.h;if(k.vy>500){puff(k.x+k.w/2,ly,'#c98a4b',6);SFX.thud()}k.vy=0;for(const p of G.players)if(!p.out&&ov(k,p)){p.y=k.y-p.h;p.vy=Math.min(p.vy,0)}}
+    else for(const p of G.players)if(!p.out&&k.vy>350&&ov(k,p)&&p.y>k.y){k.hitP=k.hitP||new Set();if(!k.hitP.has(p)){k.hitP.add(p);hurt(p,20,Math.sign(p.x+p.w/2-(k.x+k.w/2))||1,.2,450,'#c98a4b')}}
+    if(k.y>H+100)k.dead=true;
+  }
 }
 function drawBrk(){for(const k of G.brk){if(k.dead)continue;k.hit=Math.max(0,k.hit-1/60);crateArt(k,k.hp/60,k.hit>0,k.inv)}}
 /* ---------- décor mobile ---------- */
