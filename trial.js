@@ -19,7 +19,11 @@ function trialTerrain(){
 // première surface sous y0 à l'abscisse x
 function surfAt(x,y0){let best=H+200;for(const s of trSegs){if(s.ax===s.bx)continue;const lo=Math.min(s.ax,s.bx),hi=Math.max(s.ax,s.bx);if(x<lo||x>hi)continue;const y=s.ay+(s.by-s.ay)*(x-s.ax)/(s.bx-s.ax);if(y>=y0&&y<best)best=y}return best}
 
-function mkBike(p,x){const K=p.K,y=surfAt(x,60)-14*K-2,L=26*K;
+function mkBike(p,x){const K=p.K,L=26*K,rw=14*K;
+  // jamais derrière le bord gauche ni à cheval sur un obstacle : la moto entière doit être libre, sinon elle serait éjectée
+  const lo=trL+L+rw+8,hi=trR-L-rw-8,flat=v=>{const a=surfAt(v-L-rw,60),b=surfAt(v,60),c=surfAt(v+L+rw,60);return Math.max(a,b,c)-Math.min(a,b,c)<10&&b<H+50};
+  x=clamp(x,lo,hi);for(let d=0;d<=260;d+=12){if(flat(clamp(x+d,lo,hi))){x=clamp(x+d,lo,hi);break}if(flat(clamp(x-d,lo,hi))){x=clamp(x-d,lo,hi);break}}
+  let y=Math.min(surfAt(x-L,60),surfAt(x,60),surfAt(x+L,60))-rw-2;if(y>H)y=H*.5;
   const pt=(px,py)=>({x:px,y:py,px,py,vx:0,vy:0});
   p.R=pt(x-L,y);p.F=pt(x+L,y);p.T=pt(x,y-34*K);p.rot=0;p.crashT=0;p.onG=false;p.air=0}
 
