@@ -113,6 +113,14 @@ h2{font-size:22px}
 #phbar button{padding:8px 9px;font-size:12px;white-space:normal}
 #pauseBtn{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));padding:5px 12px;font-size:12px;opacity:.45;border-radius:10px}
 #cam video{width:34vw;max-height:42vh;border-radius:12px;border:2px solid #333;object-fit:cover;background:#111}
+.ask{position:fixed;left:0;right:0;top:0;z-index:9999;display:flex;justify-content:center;padding:8px;background:rgba(0,0,0,.6);height:100%;align-items:flex-start}
+.ask[hidden]{display:none}
+.ask>div{width:min(560px,96%);background:#141826;border:1px solid var(--line);border-radius:14px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;box-shadow:0 8px 30px #000}
+.ask b{font-size:14px;opacity:.85}
+.ask .r{display:flex;gap:6px}
+.ask input{flex:1;min-width:0;font-size:18px;font-weight:800;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:#0b0e18;color:#fff}
+.ask button{padding:8px 14px}
+.tap{cursor:pointer;caret-color:transparent}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.6);padding:16px 18px;max-width:640px;width:100%;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;touch-action:pan-y}
 .card p,.card li,.card td{font-size:13.5px;color:#ccc;line-height:1.45}
@@ -136,6 +144,8 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 </style>
 </head>
 <body>
+<div class="ask" id="ask" hidden><div><b id="askT"></b><div class="r"><input id="askI" autocomplete="off" enterkeyhint="done"><button id="askOk" class="on">OK</button><button id="askNo">✕</button></div></div></div>
+
 <canvas id="c"></canvas>
 
 <div id="menu" class="scr">
@@ -297,7 +307,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 18:55';
+const VERSION='2026-12-03 19:05';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -756,10 +766,25 @@ function renderMaps(){
   Object.keys(store.maps).forEach(n=>{const d=document.createElement('div');d.className='mrow'+(n===store.cur?' cur':'');
     const s=document.createElement('span');s.textContent=n+(n===store.cur?' (ouverte)':'')+' · '+store.maps[n].rects.length+' formes'+(store.maps[n].photo?' · 📷':'');d.appendChild(s);
     if(n!==store.cur){const o=document.createElement('button');o.textContent='Ouvrir';o.onclick=()=>{store.cur=n;save();sel=-1;edView='wall';updSel();refreshEd();renderMaps()};d.appendChild(o)}
+    {const r=document.createElement('button');r.textContent='✏️ Renommer';r.onclick=()=>renameMap(n);d.appendChild(r)}
     if(Object.keys(store.maps).length>1){const x=document.createElement('button');x.textContent='Supprimer';x.onclick=()=>{if(x.dataset.c){delete store.maps[n];if(store.cur===n)store.cur=Object.keys(store.maps)[0];save();sel=-1;edView='wall';updSel();refreshEd();renderMaps()}else{x.dataset.c=1;x.textContent='Sûr ?';x.style.borderColor='#f44'}};d.appendChild(x)}
     L.appendChild(d)});
 }
+// saisie de texte en haut de l'écran, pour que le clavier du téléphone ne la cache jamais
+let askCb=null;
+function askText(title,val,max,cb){const I=$('askI');$('askT').textContent=title;I.value=val||'';I.maxLength=max||30;askCb=cb;$('ask').hidden=false;
+  setTimeout(()=>{I.focus();try{I.setSelectionRange(0,I.value.length)}catch(e){}},30)}
+function askEnd(ok){const I=$('askI'),cb=askCb;askCb=null;I.blur();$('ask').hidden=true;if(ok&&cb)cb(I.value.trim());if(document.fullscreenElement==null&&typeof goFs==='function')goFs()}
+$('askOk').onclick=()=>askEnd(true);$('askNo').onclick=()=>askEnd(false);
+$('askI').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();askEnd(true)}else if(e.key==='Escape')askEnd(false)});
+$('ask').addEventListener('pointerdown',e=>{if(e.target.id==='ask')askEnd(false)});
+// un champ qui ouvre la saisie en haut au lieu du clavier par-dessus
+function tapField(inp,title,max,cb){inp.readOnly=true;inp.classList.add('tap');inp.setAttribute('inputmode','none');
+  inp.onclick=e=>{e.preventDefault();askText(title,inp.value,max,v=>{inp.value=v;cb&&cb(v)})}}
+function renameMap(n){askText('Nouveau nom de la carte',n,30,v=>{v=(v||'').trim();if(!v||v===n)return;if(store.maps[v]){toast('Une carte s\'appelle déjà « '+v+' »');return}
+  const o={};for(const k of Object.keys(store.maps))o[k===n?v:k]=store.maps[k];store.maps=o;if(store.cur===n)store.cur=v;save();refreshEd();renderMaps();toast('Carte renommée : '+v)})}
 function newName(base){let n=(base||'').trim()||'Nouveau mur',k=n,i=2;while(store.maps[k])k=n+' '+(i++);return k}
+tapField($('mapNew'),'Nom de la nouvelle carte',30);
 $('bSaveAs').onclick=()=>{const n=newName($('mapNew').value);store.maps[n]=JSON.parse(JSON.stringify(map()));store.cur=n;$('mapNew').value='';save();refreshEd();renderMaps()};
 $('bNewEmpty').onclick=()=>{const n=newName($('mapNew').value||'Nouveau mur');store.maps[n]={floor:false,rects:[]};store.cur=n;$('mapNew').value='';save();sel=-1;edView='wall';updSel();refreshEd();renderMaps()};
 
@@ -776,7 +801,7 @@ function renderLobby(){
     if(c){const col=PAL[c.col];el.style.setProperty('--pc',col);const bot=c.type==='bot';
       el.innerHTML=`<div class="sh"><span>${bot?'🤖 Mannequin':(c.type==='pad'?'🎮 ':'⌨️ ')+ctrlName(c)}</span><button class="x" title="Retirer">✕</button></div>`+stickSvg(col)+`<input maxlength="10">`+
         (bot?`<div class="seg">${LVN.map((n,j)=>`<button class="chip${(c.lv??1)===j?' on':''}" data-lv="${j}">${n}</button>`).join('')}</div>`:`<div class="sw"></div>`);
-      const inp=el.querySelector('input');inp.value=c.name;inp.style.color=col;inp.oninput=()=>{c.name=inp.value.trim()||('J'+(k+1));if(!bot){prefs.names[k]=c.name;savePrefs()}};
+      const inp=el.querySelector('input');inp.value=c.name;inp.style.color=col;tapField(inp,bot?'Nom du mannequin':'Nom du joueur '+(k+1),10,v=>{c.name=v||(bot?c.name:'J'+(k+1));inp.value=c.name;if(!bot){prefs.names[k]=c.name;savePrefs()}renderLobby()});
       el.querySelector('.x').onclick=()=>{slots.splice(k,1);uiSet(null);renderLobby()};
       if(bot)el.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{c.lv=+b.dataset.lv;prefs.botLv=c.lv;savePrefs();renderLobby();uiSet(box.children[k].querySelector(`[data-lv="${c.lv}"]`))});
       else{const sw=el.querySelector('.sw'),taken=slots.filter((s,j)=>j!==k).map(s=>s.col);
@@ -802,7 +827,7 @@ function uiMove(box,dir){const L=uiButtons(box);if(!L.length)return;if(!uiF||!L.
   for(const e of L){if(e===uiF)continue;const r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay;
     const hz=dir==='l'||dir==='r',main=dir==='l'?-dx:dir==='r'?dx:dir==='u'?-dy:dy,overlap=hz?(r.top<a.bottom&&r.bottom>a.top):(r.left<a.right&&r.right>a.left),side=overlap?0:(hz?Math.abs(dy):Math.abs(dx))*3+80;if(main<=4)continue;const sc=main+side;if(sc<bd){bd=sc;best=e}}
   if(best)uiSet(best)}
-function uiBox(){for(const id of['ctl','help','maps'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
+function uiBox(){if(!$('ask').hidden)return null;for(const id of['ctl','help','maps'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
 const uiPrev={};
 /* ---------- éditeur à la manette : une petite main comme une souris ---------- */
 const hand={x:0,y:0,on:false,down:false,prev:{},rep:0,nudge:null,pid:77};
