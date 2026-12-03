@@ -237,7 +237,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
   <button id="bFold">▴</button>
 </div>
 
-<div id="gatebar" hidden><b>🏁 Portes du trial</b><span>glisse les lignes</span><button id="gAdd">＋ Passage</button><button id="gDel">－ Passage</button><button id="gAuto">Auto</button><button id="gOk" class="pri">OK</button></div>
+<div id="gatebar" hidden><b>🏁 Trial</b><span>glisse la moto et les lignes</span><button id="gAdd">＋ Passage</button><button id="gDel">－ Passage</button><button id="gAuto">Auto</button><button id="gOk" class="pri">OK</button></div>
 <div id="selpanel" class="r" hidden>
   <div class="pad">
     <span></span><button data-n="u">▲</button><span></span>
@@ -371,7 +371,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 05:50';
+const VERSION='2026-12-04 06:05';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -607,12 +607,19 @@ $('bGuides').onclick=()=>{guides=!guides;refreshEd()};
 let edGates=false;
 function defGates(){const wl=wallsOf(map()),L=wl?wl.l:0,R=wl?wl.r:1;return[L+90/W,L+(R-L)*.36,L+(R-L)*.66,R-70/W]}
 function gatesOf(m){m=m||map();return m.gates&&m.gates.length>=2?m.gates:defGates()}
-$('bGates').onclick=()=>{edGates=!edGates;if(edGates&&!map().gates){map().gates=defGates();save()}refreshEd();if(edGates)toast('Portes du trial : glisse chaque ligne pour la placer. La première est le départ, la dernière l\'arrivée. Le parcours va de gauche à droite.')};
+// point de départ des motos (à placer soi-même) ; par défaut juste avant la porte de départ, sur le sol
+function surfBelowEd(x,y){let best=map().floor?GY(x):H;for(const r0 of map().rects){if(!(r0.t==='p'||r0.t==='b'||r0.t==='d'))continue;const r=wr(r0);if(x>=r.x&&x<=r.x+r.w&&r.y>=y-30&&r.y<best)best=r.y}return best}
+function trialStartOf(m){m=m||map();if(m.tstart)return m.tstart;const g=gatesOf(m)[0];return{x:Math.max(.03,g-60/W),y:null}}
+$('bGates').onclick=()=>{edGates=!edGates;if(edGates&&!map().gates){map().gates=defGates();save()}refreshEd();if(edGates)toast('Portes du trial : glisse la moto pour placer le départ, et chaque ligne pour placer les portes (la dernière est l\'arrivée). Le parcours va de gauche à droite.')};
 $('gOk').onclick=()=>{edGates=false;refreshEd()};
 $('gAdd').onclick=()=>{const g=gatesOf().slice();if(g.length>=8)return;let bi=0,bd=0;for(let i=0;i<g.length-1;i++)if(g[i+1]-g[i]>bd){bd=g[i+1]-g[i];bi=i}g.splice(bi+1,0,(g[bi]+g[bi+1])/2);map().gates=g;save();toast(g.length-2+' passage'+(g.length>3?'s':''))};
 $('gDel').onclick=()=>{const g=gatesOf().slice();if(g.length<=2)return;g.splice(Math.floor(g.length/2),1);map().gates=g;save();toast(g.length-2+' passage'+(g.length>3?'s':''))};
-$('gAuto').onclick=()=>{map().gates=defGates();save();toast('Portes remises à leur place automatique')};
-function drawGatesEd(){const g=gatesOf();ctx.save();g.forEach((v,i)=>{const x=v*W,last=i===g.length-1,first=i===0,col=first?'#2ef2ff':last?'#fff':'#ffd23a',on=drag&&drag.k==='gate'&&drag.i===i;
+$('gAuto').onclick=()=>{map().gates=defGates();delete map().tstart;save();toast('Portes et départ remis à leur place automatique')};
+function drawGatesEd(){const g=gatesOf();ctx.save();
+  {const st=trialStartOf(),x=st.x*W,y=st.y!=null?st.y*H:(map().floor?GY(x):H*.9),on=drag&&drag.k==='tstart',K=csNow()*1.25;
+    ctx.strokeStyle=on?'#fff':'#2ef2ff';ctx.lineWidth=4;ctx.setLineDash([]);for(const dx of[-26,26]){ctx.beginPath();ctx.arc(x+dx*K,y-14*K,14*K,0,7);ctx.stroke()}
+    ctx.beginPath();ctx.moveTo(x-26*K,y-14*K);ctx.lineTo(x,y-30*K);ctx.lineTo(x+26*K,y-14*K);ctx.moveTo(x,y-30*K);ctx.lineTo(x+4*K,y-58*K);ctx.stroke();ctx.beginPath();ctx.arc(x+6*K,y-66*K,7*K,0,7);ctx.fillStyle=ctx.strokeStyle;ctx.fill();
+    ctx.font='900 18px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle='#2ef2ff';ctx.fillText('Départ des motos',x,y-80*K)}g.forEach((v,i)=>{const x=v*W,last=i===g.length-1,first=i===0,col=first?'#2ef2ff':last?'#fff':'#ffd23a',on=drag&&drag.k==='gate'&&drag.i===i;
   ctx.strokeStyle=col;ctx.lineWidth=on?6:4;ctx.setLineDash([16,10]);ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();ctx.setLineDash([]);
   const t=first?'Départ':last?'🏁 Arrivée':'Porte '+i;ctx.font='900 22px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const w2=ctx.measureText(t).width+24;
   ctx.fillStyle='rgba(0,0,0,.75)';rr(x-w2/2,H*.5-18,w2,36,18);ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=col;ctx.fillText(t,x,H*.5+1)});ctx.restore()}
@@ -731,7 +738,8 @@ function newRectFromWorld(x,y,w,h){
 cv.addEventListener('pointerdown',e=>{
   if(mode!=='editor')return;e.preventDefault();const p=toW(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}
   if(edView==='photo'&&phStep==='corners'){$('phtop').style.opacity=.12;phDown(p);return}
-  if(edGates&&!wiz){const g=gatesOf();let bi=-1,bd=50;g.forEach((v,i)=>{const d=Math.abs(v*W-p.x);if(d<bd){bd=d;bi=i}});if(bi>=0){if(!map().gates)map().gates=g.slice();sel=-1;updSel();drag={k:'gate',i:bi};return}}
+  if(edGates&&!wiz){{const st=trialStartOf(),sx=st.x*W,sy=st.y!=null?st.y*H:(map().floor?GY(sx):H*.9);if(Math.abs(p.x-sx)<70&&p.y>sy-110&&p.y<sy+20){sel=-1;updSel();drag={k:'tstart'};return}}
+    const g=gatesOf();let bi=-1,bd=50;g.forEach((v,i)=>{const d=Math.abs(v*W-p.x);if(d<bd){bd=d;bi=i}});if(bi>=0){if(!map().gates)map().gates=g.slice();sel=-1;updSel();drag={k:'gate',i:bi};return}}
   if(wiz==='bords'){const wl=wallsOf(map());if(wl){let bs=null,bd=80;for(const side of['l','r']){const d=Math.abs(p.x-wl[side]*W);if(d<bd){bd=d;bs=side}}if(bs)drag={k:'wall',side:bs}}return}
   if(wiz==='sol'){if(!map().floor)return;const P=fpWorld();let bi=-1,bd=50;P.forEach(([x,y],i)=>{const d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;bi=i}});
     if(bi>=0){const now=performance.now();if(lastFp.i===bi&&now-lastFp.t<350&&bi>0&&bi<P.length-1){floorPts().splice(bi,1);fpVer++;save();lastFp={i:-1,t:0};wizRender();return}lastFp={i:bi,t:now};drag={k:'fpt',i:bi};return}
@@ -755,6 +763,7 @@ cv.addEventListener('pointerdown',e=>{
 cv.addEventListener('pointermove',e=>{
   if(mode!=='editor'||!drag)return;const p=toW(e),R=map().rects;if(drag.k==='corner'&&edView!=='photo'){drag=null;return}
   if(edView==='photo'&&phStep==='corners'){phMove(p);return}
+  if(drag.k==='tstart'){const x=clamp(p.x/W,.02,.98);map().tstart={x,y:clamp(surfBelowEd(x*W,p.y+40)/H,.05,1)};return}
   if(drag.k==='gate'){const g=map().gates,i=drag.i,lo=i>0?g[i-1]+.02:.01,hi=i<g.length-1?g[i+1]-.02:.99;g[i]=clamp(p.x/W,lo,hi);return}
   if(drag.k==='wfloor'){const dy=(p.y-drag.y0)/H,m=map();m.floorPts=drag.F0.map(([x,y])=>[x,clamp(y+dy,.12,1)]);fpVer++;return}
   if(drag.k==='wall'){const wl=map().walls;if(drag.side==='l')wl.l=clamp(p.x/W,0,wl.r-.1);else wl.r=clamp(p.x/W,wl.l+.1,1);return}

@@ -19,11 +19,11 @@ function trialTerrain(){
 // première surface sous y0 à l'abscisse x
 function surfAt(x,y0){let best=H+200;for(const s of trSegs){if(s.ax===s.bx)continue;const lo=Math.min(s.ax,s.bx),hi=Math.max(s.ax,s.bx);if(x<lo||x>hi)continue;const y=s.ay+(s.by-s.ay)*(x-s.ax)/(s.bx-s.ax);if(y>=y0&&y<best)best=y}return best}
 
-function mkBike(p,x){const K=p.K,L=26*K,rw=14*K;
+function mkBike(p,x,y0,exact){y0=y0||60;const K=p.K,L=26*K,rw=14*K;
   // jamais derrière le bord gauche ni à cheval sur un obstacle : la moto entière doit être libre, sinon elle serait éjectée
   const lo=trL+L+rw+8,hi=trR-L-rw-8,flat=v=>{const a=surfAt(v-L-rw,60),b=surfAt(v,60),c=surfAt(v+L+rw,60);return Math.max(a,b,c)-Math.min(a,b,c)<10&&b<H+50};
-  x=clamp(x,lo,hi);for(let d=0;d<=260;d+=12){if(flat(clamp(x+d,lo,hi))){x=clamp(x+d,lo,hi);break}if(flat(clamp(x-d,lo,hi))){x=clamp(x-d,lo,hi);break}}
-  let y=Math.min(surfAt(x-L,60),surfAt(x,60),surfAt(x+L,60))-rw-2;if(y>H)y=H*.5;
+  x=clamp(x,lo,hi);if(!exact)for(let d=0;d<=260;d+=12){if(flat(clamp(x+d,lo,hi))){x=clamp(x+d,lo,hi);break}if(flat(clamp(x-d,lo,hi))){x=clamp(x-d,lo,hi);break}}
+  let y=Math.min(surfAt(x-L,y0),surfAt(x,y0),surfAt(x+L,y0))-rw-2;if(y>H)y=Math.min(H*.9,y0);
   const pt=(px,py)=>({x:px,y:py,px,py,vx:0,vy:0});
   p.R=pt(x-L,y);p.F=pt(x+L,y);p.T=pt(x,y-34*K);p.rot=0;p.crashT=0;p.onG=false;p.air=0}
 
@@ -34,7 +34,7 @@ function trialStart(){
   trialRound();setMode('game');$('ov').hidden=true}
 function trialRound(){
   G.round++;G.mod={n:'Trial'};buildLevel();trialTerrain();G.phase='count';G.pt=3;G.lastBeep=4;G.time=0;G.raceT=0;G.firstDone=null;G.paused=false;G.parts=[];G.texts=[];
-  G.players.forEach((p,k)=>{p.cp=0;p.done=false;p.time=0;p.crashes=0;mkBike(p,trGates[0].x-30-k*14);trEngine(p,true)})}
+  const st=trialStartOf();G.players.forEach((p,k)=>{p.cp=0;p.done=false;p.time=0;p.crashes=0;mkBike(p,st.x*W-k*14,st.y!=null?st.y*H-40:60,map().tstart);trEngine(p,true)})}
 
 // manette : A ou RT = gaz, LT ou B = frein, X = sauter (hop), Y = revenir à la porte · clavier : Espace/↑ gaz, F/K saut, G/L frein, H/J porte
 function trInput(p){const c=readCtrl(p.c);let gas=c.jump,brake=c.gren||c.down,hop=c.atk;
@@ -94,7 +94,7 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
 
 function trCrash(p){p.crashT=1.1;p.crashes++;SFX.kill();G.shake=10;
   for(let i=0;i<22;i++){const a=Math.random()*7,s=80+Math.random()*420;G.parts.push({x:p.T.x,y:p.T.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-120,t:.5+Math.random()*.5,col:i%3?p.col:'#fff',r:2+Math.random()*3})}}
-function trRespawn(p){const gx=trGates[p.cp].x;mkBike(p,p.cp===0?gx-30:gx+20);p.T.vx=p.R.vx=p.F.vx=0}
+function trRespawn(p){const gx=trGates[p.cp].x,st=trialStartOf();if(p.cp===0)mkBike(p,st.x*W,st.y!=null?st.y*H-40:60,map().tstart);else mkBike(p,gx+20);p.T.vx=p.R.vx=p.F.vx=0}
 
 function trialTick(dt){const g=G;g.time+=dt;
   const ins=g.players.map(trInput);
