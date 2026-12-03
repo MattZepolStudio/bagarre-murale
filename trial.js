@@ -2,7 +2,7 @@
    Utilise le tronc commun (index.html) : map(), wr(), fpWorld(), wallsOf(), readCtrl(), SFX, ctx, W, H, csNow(), winTo()…
    Physique « à points » : roue arrière, roue avant et pilote reliés par des liaisons rigides. */
 
-const TRIAL={g:1500,gas:3800,vmax:620,hop:230,airRot:3.4,wheelie:42,stoppie:22,press:900,brake:.86,sz:1.25};
+const TRIAL={g:1500,gas:3400,vmax:620,hop:230,airRot:3.4,wheelie:42,stoppie:22,press:900,brake:.86,sz:1.25};
 let trSegs=[],trHaz=[],trL=0,trR=W,trGates=[];
 
 function trialTerrain(){
@@ -21,7 +21,7 @@ function surfAt(x,y0){let best=H+200;for(const s of trSegs){if(s.ax===s.bx)conti
 
 function mkBike(p,x){const K=p.K,y=surfAt(x,60)-14*K-2,L=26*K;
   const pt=(px,py)=>({x:px,y:py,px,py,vx:0,vy:0});
-  p.R=pt(x-L,y);p.F=pt(x+L,y);p.T=pt(x-4*K,y-34*K);p.rot=0;p.crashT=0;p.onG=false;p.air=0}
+  p.R=pt(x-L,y);p.F=pt(x+L,y);p.T=pt(x,y-34*K);p.rot=0;p.crashT=0;p.onG=false;p.air=0}
 
 function trialStart(){
   const hum=slots.filter(c=>c.type!=='bot');if(!hum.length)return;
@@ -74,8 +74,10 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
   // moteur sur la roue arrière, frein sur les deux
   const drive=(q,c,pow)=>{if(!c)return;const tx=-c.ny,ty=c.nx,s=Math.sign(tx*ax+ty*ay)||1;const vt=(q.vx*tx+q.vy*ty)*s;
     if(I.brake){q.vx-=tx*vt*s*(1-TRIAL.brake);q.vy-=ty*vt*s*(1-TRIAL.brake)}
-    else if(pow){const vm=TRIAL.vmax*Math.sqrt(K),f=vt<0?1:Math.max(0,1-vt/vm),up=Math.max(0,-ty*s),a=TRIAL.gas*Math.sqrt(K)*(.25+.75*f)*(1+1.6*up)*dt*(vt<vm?1:0);q.vx+=tx*s*a;q.vy+=ty*s*a}
+    else if(pow){const vm=TRIAL.vmax*Math.sqrt(K),f=vt<0?1:Math.max(0,1-vt/vm),up=Math.max(0,-ty*s),a=TRIAL.gas*Math.sqrt(K)*p.thr*(.35+.65*f)*(1+1.6*up)*dt*(vt<vm?1:0);q.vx+=tx*s*a;q.vy+=ty*s*a}
     else{q.vx*=.999;q.vy*=.999}};
+  // poignée de gaz progressive (pas de démarrage en catapulte)
+  p.thr=Math.max(0,Math.min(1,(p.thr||0)+(I.gas?dt/.45:-dt/.15)));
   drive(R,cR,I.gas);drive(F,cF,0);
   const sp=(R.vx*ax+R.vy*ay);p.rot+=sp*dt/rw;p.spd=Math.abs(sp);
   // chute : le pilote touche le décor, la moto est à l'envers au sol, ou elle sort de l'image
