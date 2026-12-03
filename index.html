@@ -136,6 +136,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
     <button id="bCtl">Commandes</button>
     <button id="bBot">+ Mannequin</button>
     <button id="bDyn">Décor mobile : Oui</button>
+    <button id="bLv">Mannequins : Normal</button>
     <button id="bGo" class="pri" disabled>Lancer ▶</button>
   </div>
 </div>
@@ -522,6 +523,8 @@ function pollLobby(){
 $('bBot').onclick=()=>join({type:'bot',i:0});
 function refreshDyn(){$('bDyn').textContent='Décor mobile : '+(prefs.dyn!==false?'Oui':'Non');$('bDyn').classList.toggle('on',prefs.dyn!==false)}
 $('bDyn').onclick=()=>{prefs.dyn=prefs.dyn===false;savePrefs();refreshDyn()};refreshDyn();
+function refreshLv(){$('bLv').textContent='Mannequins : '+BOTLV[prefs.botLv??1].n}
+$('bLv').onclick=()=>{prefs.botLv=((prefs.botLv??1)+1)%3;savePrefs();refreshLv()};
 $('bLBack').onclick=()=>setMode('menu');
 $('bGo').onclick=()=>startMatch();
 function onKey(code){if(mode==='lobby'){if(code==='KeyF')join({type:'kb',i:0});if(code==='KeyK')join({type:'kb',i:1});if(code==='Enter'&&slots.length>=2)startMatch()}}
@@ -599,7 +602,7 @@ function gameTick(dt){
   for(const p of g.players){
     if(p.out)continue;
     if(p.dead>0){p.dead-=dt;if(p.dead<=0)respawn(p);continue}
-    p.cdA-=dt;p.cdG-=dt;p.cdD-=dt;p.inv-=dt;p.st-=dt;p.land-=dt;p.hz-=dt;p.flash-=dt;p.dash-=dt;p.wallT=(p.wallT||0)-dt;p.wj=(p.wj||0)-dt;p.sliding=false;
+    p.cdA-=dt;p.cdG-=dt;p.cdD-=dt;p.inv-=dt;p.st-=dt;p.land-=dt;p.hz-=dt;p.flash-=dt;p.dash-=dt;p.wallT=(p.wallT||0)-dt;p.guard=(p.guard||0)-dt;p.wj=(p.wj||0)-dt;p.sliding=false;
     const I=p.in;
     if(p.st<=0){
       if(p.dash>0){p.vx=p.dashDir*1150;p.vy=0;if(Math.random()<.6)G.parts.push({x:p.x+p.w/2,y:p.y+rnd(10,50),vx:0,vy:0,t:.18,col:p.col,r:4})}
@@ -667,7 +670,8 @@ function atkBox(p){const k=p.kind,f=p.face,cx=p.x+p.w/2;
 function checkHit(p){
   const b=atkBox(p),A=ATK[p.kind];
   for(const q of G.players){if(q===p||q.out||q.dead>0||q.inv>0||p.hitSet.has(q))continue;
-    if(ov(b,q)&&!losBlocked(p.x+p.w/2,p.y+22,q.x+q.w/2,q.y+q.h/2)){p.hitSet.add(q);hurt(q,A.dmg,A.dir[0]*p.face,A.dir[1],A.kb,p.col);G.hs=.045;if(p.kind==='stomp'&&!p.onG)p.vy=-500}}
+    if(q.guard>0)continue;
+    if(ov(b,q)&&!losBlocked(p.x+p.w/2,p.y+22,q.x+q.w/2,q.y+q.h/2)){p.hitSet.add(q);hurt(q,A.dmg,A.dir[0]*p.face,A.dir[1],A.kb,p.col,true);G.hs=.045;if(p.kind==='stomp'&&!p.onG)p.vy=-500}}
   for(const it of G.items)if(it.k==='boom'&&!it.gone&&ov(b,it))blowBarrel(it,p);
 }
 // une étagère ou un bloc entre deux points bloque les coups (on ne frappe plus à travers une plateforme)
@@ -675,9 +679,11 @@ function losBlocked(ax,ay,bx,by){
   for(const r of G.plats)if((ay-r.y)*(by-r.y)<0){const t=(r.y-ay)/(by-ay),x=ax+(bx-ax)*t;if(x>=r.x-2&&x<=r.x+r.w+2)return r}
   for(const b of G.blocks)for(let i=1;i<10;i++){const x=ax+(bx-ax)*i/10,y=ay+(by-ay)*i/10;if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)return b}
   return null}
-function hurt(q,dmg,dx,dy,kb0,col){
-  if(q.out)return;q.hp-=dmg;const k=kb0*(G.mod.kb||1);
-  q.vx=dx*k;q.vy=dy*k;q.onG=false;q.st=.1+k/3200;q.ph=0;q.dash=0;if(dx)q.face=dx>0?-1:1;
+function hurt(q,dmg,dx,dy,kb0,col,melee){
+  if(q.out)return;q.hp-=dmg;let k=kb0*(G.mod.kb||1),brk=false;
+  if(melee){q.combo=G.time-(q.lastHit??-9)<.9?(q.combo||0)+1:1;q.lastHit=G.time;
+    if(q.combo>=3){brk=true;q.combo=0;q.guard=.8;k*=1.35;G.texts.push({x:q.x+q.w/2,y:q.y-46,s:'Dégagé !',col:'#fff',t:.9})}}
+  q.vx=dx*k;q.vy=dy*k;q.onG=false;q.st=brk?.12:.1+k/3200;q.ph=0;q.dash=0;if(dx)q.face=dx>0?-1:1;
   ragKick(q,dx*k*1.4,dy*k*1.4);
   G.shake=Math.min(16,G.shake+3+k/300);SFX.hit();puff(q.x+q.w/2,q.y+q.h/2-10,col||'#fff',12);
   G.texts.push({x:q.x+q.w/2,y:q.y-24,s:'-'+dmg,col:'#fff',t:.6});
@@ -807,8 +813,10 @@ function updFx(dt){
 }
 /* mannequin */
 function supported(x,y){const pr={x:x-2,y:y,w:4,h:30};if(G.floor&&y+30>=H-8)return true;for(const r of[...G.plats,...G.blocks])if(ov(pr,r))return true;return false}
+const BOTLV=[{n:'Facile',react:.32,rest:[.6,1.1],fire:.4},{n:'Normal',react:.18,rest:[.32,.65],fire:.7},{n:'Difficile',react:.09,rest:[.14,.32],fire:1}];
 function botInput(p){
   const I={...NONE};if(p.dead>0||G.phase!=='fight')return I;
+  const LV=BOTLV[prefs.botLv??1],bt=p.bt;bt.rest=(bt.rest||0)-1/120;
   const cx=p.x+p.w/2,R=Math.random;
   const foes=G.players.filter(q=>q!==p&&!q.out&&q.dead<=0);
   if(cx<50||cx>W-50||(!G.floor&&!p.onG&&p.y>H*.7)){I.mx=cx<W/2?1:-1;I.jump=p.vy>100&&R()<.3;I.dash=R()<.02;return I}
@@ -829,9 +837,11 @@ function botInput(p){
   if(wall){if(G.plats.includes(wall)&&t.y<p.y){if(p.onG&&R()<.1)I.jump=true;if(!p.onG&&p.vy>-100&&p.air<1&&R()<.2)I.jump=true}
     else{const l=wall.x-40,r=wall.x+wall.w+40;I.mx=Math.abs(cx-l)<Math.abs(cx-r)?(cx>l?-1:1):(cx<r?1:-1);if(p.onG&&R()<.05)I.jump=true}}
   if(t&&!crate&&!wall&&t.inv<=0){const tdx=t.x+t.w/2-cx,tdy=t.y-p.y,w=p.weap&&WEAP[p.weap.k];
-    if(w&&w.type!=='melee'&&w.type!=='mine'){if(Math.abs(tdy)<45&&Math.sign(tdx)===p.face)I.atk=R()<(w.auto?.9:.15);if(Math.abs(tdx)<220)I.mx=-Math.sign(tdx)*(R()<.5?1:0)||Math.sign(tdx)*.01}
-    else if(Math.abs(tdx)<(w?110:85)&&Math.abs(tdy)<60&&R()<.12){I.atk=true;if(p.ph===0)I.mx=Math.sign(tdx)*.01}
-    else if(tdy<-70&&Math.abs(tdx)<60&&R()<.08){I.atk=true;I.up=true}
+    const close=Math.abs(tdx)<(w?110:85)&&Math.abs(tdy)<60;bt.near=close?(bt.near||0)+1/120:0;const ready=bt.rest<=0&&bt.near>=LV.react;
+    if(w&&w.type!=='melee'&&w.type!=='mine'){if(Math.abs(tdy)<45&&Math.sign(tdx)===p.face&&bt.rest<=0)I.atk=R()<(w.auto?.9:.15*LV.fire);if(I.atk&&!w.auto)bt.rest=rnd(...LV.rest)*.6;if(Math.abs(tdx)<220)I.mx=-Math.sign(tdx)*(R()<.5?1:0)||Math.sign(tdx)*.01}
+    else if(close){if(ready&&t.guard<=0){I.atk=true;bt.rest=rnd(...LV.rest)}if(p.ph===0)I.mx=Math.sign(tdx)*.01;
+      if(t.guard>0&&p.onG&&R()<.02){I.mx=-Math.sign(tdx)}}
+    else if(tdy<-70&&Math.abs(tdx)<60&&bt.rest<=0&&R()<.08){I.atk=true;I.up=true;bt.rest=rnd(...LV.rest)}
     if(w&&w.type==='mine'&&R()<.02)I.atk=true;
     if(Math.abs(tdx)>280&&Math.sign(tdx)===p.face&&R()<.006)I.gren=true;
     if(Math.abs(tdx)>200&&p.onG&&R()<.004)I.dash=true}
@@ -933,6 +943,7 @@ function drawStick(p){
   if(p.out){ctx.strokeStyle='#000';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hd.x-4,hd.y-4);ctx.lineTo(hd.x+4,hd.y+4);ctx.moveTo(hd.x+4,hd.y-4);ctx.lineTo(hd.x-4,hd.y+4);ctx.stroke()}
   ctx.globalAlpha=1;
   if(p.out)return;
+  if(p.guard>0){ctx.globalAlpha=Math.min(1,p.guard*2)*.8;ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(R[0].x,R[0].y-12,40,0,7);ctx.stroke();ctx.globalAlpha=1}
   const w=p.weap&&p.weap.k;
   if(w||p.ph&&(p.kind==='knife'||p.kind==='sword')){const k=w||p.kind,hn=R[8],el=R[7];ctx.save();ctx.translate(hn.x,hn.y);
     if(WEAP[k].type==='melee'){ctx.rotate(Math.atan2(hn.y-el.y,hn.x-el.x));ctx.scale(1,p.face)}else ctx.scale(p.face,1);
@@ -1082,7 +1093,7 @@ function loop(t){
   else if(mode==='cam')drawCamFrame();
   else{if(mode==='lobby')pollLobby();drawBg()}
 }
-setMode('menu');requestAnimationFrame(loop);
+refreshLv();setMode('menu');requestAnimationFrame(loop);
 window.__bm={get G(){return G},startMatch,slots:()=>slots,join,setMode,map,usePhoto,WEAP};
 </script>
 </body>
