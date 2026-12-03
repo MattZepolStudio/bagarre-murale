@@ -226,6 +226,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
     <div class="opt grow"><span>Mode de jeu</span><div class="row" id="gmSeg"></div></div>
     <div class="opt"><span>Taille des persos</span><div class="row"><button id="sizeMinus" class="chip">−</button><b id="sizeVal">100 %</b><button id="sizePlus" class="chip">+</button></div></div>
     <div class="opt"><span>Décor</span><div class="row"><button id="bDyn" class="chip">Mobile : Oui</button></div></div>
+    <div class="opt"><span>Affichage</span><div class="row"><button id="bCast" class="chip on">📡 Cast</button></div></div>
     <div class="opt"><span>Images/s</span><div class="row"><button id="bFps" class="chip on">30</button></div></div>
   </div>
   <p class="hint">Manette : <b>A</b> rejoindre · <b>◀ ▶</b> couleur · <b>▼</b> réglages · <b>B</b> quitter · <b>START</b> lancer — Clavier : <b>F</b> (J1) / <b>K</b> (J2)</p>
@@ -296,7 +297,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 18:30';
+const VERSION='2026-12-03 18:45';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -785,7 +786,7 @@ function renderLobby(){
       el.querySelector('.addbot').onclick=()=>{join({type:'bot',i:0});const b=$('slots').querySelectorAll('.addbot')[0];if(uiF&&!document.body.contains(uiF))uiSet(b||$('bGo'))}}
     box.appendChild(el)}
   $('bGo').disabled=slots.length<2;$('lobbySub').textContent=slots.length<2?'Il faut au moins 2 joueurs (ajoute un mannequin pour jouer seul)':slots.length+' joueurs prêts · START ou « Lancer » pour commencer';
-  refreshGm();refreshSize();refreshDyn();refreshFps();
+  refreshGm();refreshSize();refreshDyn();refreshFps();refreshCast();
 }
 function join(c){if(slots.length>=4||(c.type!=='bot'&&slots.some(s=>s.type===c.type&&s.i===c.i)))return;const k=slots.length;
   c.name=c.type==='bot'?'Bot '+(slots.filter(s=>s.type==='bot').length+1):(prefs.names[k]||'J'+(k+1));if(c.type==='bot')c.lv=prefs.botLv??1;c.col=freeCol(k,prefs.cols[k]??k);slots.push(c);SFX.join();renderLobby()}
@@ -873,6 +874,10 @@ const GMICON={classic:'🔫',fists:'🥊',sword:'⚔️',bow:'🏹'};
 function refreshGm(){const box=$('gmSeg');if(!box.children.length){GMODES.forEach(g=>{const b=document.createElement('button');b.className='chip';b.dataset.gm=g.id;b.textContent=GMICON[g.id]+' '+g.n;b.onclick=()=>{prefs.gm=g.id;savePrefs();refreshGm();toast(g.n+' : '+g.d)};box.appendChild(b)})}
   [...box.children].forEach(b=>b.classList.toggle('on',b.dataset.gm===gmNow().id))}
 const fpsCap=()=>prefs.fps===60?60:30;
+// mode cast : moins de mouvements d'ensemble de l'image (tremblements, grands flashs), plus faciles à compresser pour le Chromecast
+const castMode=()=>prefs.cast!==false;
+function refreshCast(){$('bCast').textContent=castMode()?'📡 Cast optimisé':'📱 Écran direct';$('bCast').classList.toggle('on',castMode())}
+$('bCast').onclick=()=>{prefs.cast=!castMode();savePrefs();refreshCast();toast(castMode()?'Optimisé pour le cast : pas de tremblement d\'écran, flashs et particules réduits':'Écran direct (câble HDMI, télé) : tous les effets')};
 function refreshFps(){$('bFps').textContent=fpsCap()===30?'30 (projecteur)':'60 (fluide)';$('bFps').classList.toggle('on',fpsCap()===30)}
 $('bFps').onclick=()=>{prefs.fps=fpsCap()===30?60:30;savePrefs();refreshFps();toast(fpsCap()===30?'30 images/s : idéal pour un vidéoprojecteur ou le cast, et moins de travail pour le téléphone':'60 images/s : plus fluide sur un écran rapide, mais plus gourmand')};
 function refreshSize(){$('sizeVal').textContent=Math.round(csNow()*100)+' %'}
@@ -1254,7 +1259,7 @@ function puff(x,y,col,n){for(let i=0;i<n;i++){const a=Math.random()*7,s=60+Math.
 function updFx(dt){
   G.shake=Math.max(0,G.shake-dt*40);
   for(const f of G.fx)f.t+=dt;G.fx=G.fx.filter(f=>f.t<f.d);
-  for(const q of G.parts){q.t-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=900*dt;q.vx*=.98}G.parts=G.parts.filter(q=>q.t>0);if(G.parts.length>260)G.parts.splice(0,G.parts.length-260);
+  for(const q of G.parts){q.t-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.vy+=900*dt;q.vx*=.98}G.parts=G.parts.filter(q=>q.t>0);if(G.parts.length>(castMode()?110:260))G.parts.splice(0,G.parts.length-(castMode()?110:260));
   for(const t of G.texts){t.t-=dt;t.y-=60*dt}G.texts=G.texts.filter(t=>t.t>0);
 }
 /* mannequin */
@@ -1695,7 +1700,7 @@ function big(t,y,s,col){ctx.font=`900 ${Math.round(s)}px system-ui`;ctx.lineWidt
 function drawGame(){const _t0=performance.now();drawGame0();perf.draw=perf.draw*.9+(performance.now()-_t0)*.1}
 function drawGame0(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
-  ctx.save();if(G.shake>0)ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
+  ctx.save();if(G.shake>0&&!castMode())ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
   drawFans(G.fans,G.time);drawLevel();drawBrk();drawDyn();
   for(const it of G.items){if(it.k==='weapon'){const cx=it.x+20,cy=it.y+11,pl=.5+.5*Math.sin(G.time*6+it.x);ctx.strokeStyle=`rgba(255,255,255,${.25+.35*pl})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,26+pl*4,0,7);ctx.stroke();
       const bob=it.vy===0?Math.sin(G.time*3+it.x)*3:0;ctx.save();ctx.translate(cx-12,cy-4+bob);ctx.scale(1.15,1.15);drawWeapon(it.wk,{col:'#fff',flash:0,ph:0});ctx.restore();
@@ -1710,9 +1715,9 @@ function drawGame0(){
   for(const r of G.rockets){ctx.save();ctx.translate(r.x,r.y);ctx.rotate(Math.atan2(r.vy||0,r.vx));ctx.fillStyle='#c9d1d9';ctx.fillRect(-12,-4,20,8);ctx.fillStyle='#f33';ctx.beginPath();ctx.moveTo(8,-4);ctx.lineTo(16,0);ctx.lineTo(8,4);ctx.fill();ctx.fillStyle='#ffb020';ctx.beginPath();ctx.moveTo(-12,-4);ctx.lineTo(-22-Math.random()*8,0);ctx.lineTo(-12,4);ctx.fill();ctx.restore()}
   for(const p of G.players)drawStick(p);
   for(const f of G.fx){const k=f.t/f.d;
-    if(f.k==='ring'){ctx.globalAlpha=1-k;ctx.fillStyle='rgba(255,200,60,.35)';ctx.beginPath();ctx.arc(f.x,f.y,f.R*(.3+.7*k),0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=6*(1-k)+1;ctx.stroke()}
+    if(f.k==='ring'){ctx.globalAlpha=1-k;ctx.fillStyle='rgba(255,200,60,.35)';ctx.beginPath();ctx.arc(f.x,f.y,f.R*(.3+.7*k),0,7);if(!castMode())ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=6*(1-k)+1;ctx.stroke()}
     if(f.k==='ko'){ctx.globalAlpha=1-k;ctx.strokeStyle=f.col;ctx.lineWidth=10;ctx.beginPath();ctx.arc(f.x,f.y,40+k*260,0,7);ctx.stroke()}
-    if(f.k==='beam'){ctx.globalAlpha=1-k;ctx.fillStyle=f.col;ctx.fillRect(f.x-22*(1-k),0,44*(1-k),H)}
+    if(f.k==='beam'&&!castMode()){ctx.globalAlpha=1-k;ctx.fillStyle=f.col;ctx.fillRect(f.x-22*(1-k),0,44*(1-k),H)}
     if(f.k==='pop'){ctx.globalAlpha=1-k;ctx.strokeStyle=f.col;ctx.lineWidth=4;ctx.beginPath();ctx.arc(f.x,f.y,20+k*50,0,7);ctx.stroke()}
     ctx.globalAlpha=1}
   {let lc='';for(const q of G.parts){ctx.globalAlpha=q.t>.33?1:q.t*3;if(q.col!==lc){ctx.fillStyle=q.col;lc=q.col}ctx.fillRect(q.x-q.r/2,q.y-q.r/2,q.r,q.r)}ctx.globalAlpha=1}
