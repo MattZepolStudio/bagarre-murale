@@ -213,7 +213,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 14:05';
+const VERSION='2026-12-03 14:12';
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 const W=1600;let H=900,S=1,DPR=1;
@@ -386,9 +386,20 @@ function updSel(){
   $('nMode').textContent=nmode==='move'?'Mode : Bouger':'Mode : Taille';
 }
 function hitRect(p){const R=map().rects;for(let i=R.length-1;i>=0;i--){const r=wr(R[i]);const pad=Math.max(8,34-r.h/2);if(p.x>r.x-10&&p.x<r.x+r.w+10&&p.y>r.y-pad&&p.y<r.y+r.h+pad)return i}return -1}
+// caisses : toujours la même taille (carrées, à l'échelle des personnages) ; la zone tracée est remplie de caisses empilées
+const crateSz=()=>Math.round(46*csNow());
+// surface la plus proche sous [x0,x1] à partir de y (plateforme, bloc, caisse, sol), pour empiler automatiquement
+function surfaceBelow(x0,x1,y,skip){let best=null;const cand=v=>{if(v>=y-6&&(best===null||v<best))best=v};
+  for(const r0 of map().rects){if(skip&&skip.has(r0))continue;if(r0.t==='s'||r0.t==='l')continue;const r=wr(r0);if(r.x<x1-4&&r.x+r.w>x0+4)cand(r.y)}
+  if(map().floor)cand(GYmin(x0,x1));return best}
+function fillCrates(x,y,w,h){const c=crateSz(),nx=Math.max(1,Math.floor((w+c*.35)/c)),ny=Math.max(1,Math.floor((h+c*.35)/c));
+  const x0=w<c?x+w/2-c/2:x+(w-nx*c)/2;let yb=y+Math.max(h,c);const R=map().rects;
+  const sb=surfaceBelow(x0,x0+nx*c,yb-c*.5);if(sb!==null)yb=sb;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)R.push({x:(x0+i*c)/W,y:(yb-(j+1)*c)/H,w:c/W,h:c/H,t:'d',inv:newInv||undefined});
+  sel=R.length-1;if(nx*ny>1)toast(nx*ny+' caisses posées ('+nx+' × '+ny+')')}
 function newRectFromWorld(x,y,w,h){
+  if(tool==='d'){fillCrates(x,y,w,h);return}
   if(w<26)return;
-  if(tool==='d'){w=Math.max(w,30);h=Math.max(h,30)}
   if(tool==='p'){if(h<30){y=y+h/2-7;h=14}}else if(tool==='s'){if(h<40){y=y+h-22;h=22}}else h=Math.max(h,30);
   x=clamp(x,-20,W);y=clamp(y,0,H);
   map().rects.push({x:sn(x)/W,y:sn(y)/H,w:sn(w)/W,h:Math.max(8,sn(h))/H,t:tool,inv:newInv||undefined});sel=map().rects.length-1;
@@ -397,7 +408,7 @@ cv.addEventListener('pointerdown',e=>{
   if(mode!=='editor')return;e.preventDefault();const p=toW(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}
   if(edView==='photo'&&phStep==='corners'){$('phtop').style.opacity=.12;phDown(p);return}
   const R=map().rects;
-  if(sel>=0&&R[sel]){const r=wr(R[sel]);if(Math.hypot(p.x-(r.x+r.w),p.y-(r.y+r.h))<70){drag={k:'size',ox:r.x+r.w-p.x,oy:r.y+r.h-p.y};return}}
+  if(sel>=0&&R[sel]&&R[sel].t!=='d'){const r=wr(R[sel]);if(Math.hypot(p.x-(r.x+r.w),p.y-(r.y+r.h))<70){drag={k:'size',ox:r.x+r.w-p.x,oy:r.y+r.h-p.y};return}}
   const hit=hitRect(p);
   {const g=sizeGuidePos(),K=csNow();if(hit<0&&Math.abs(p.x-g.x)<40&&p.y<g.y+10&&p.y>g.y-80*K-30){cycleSize();toast('Taille des personnages : '+Math.round(csNow()*100)+' % (touche encore pour changer)');return}}
   if(map().floor&&hit<0){const P=fpWorld();let bi=-1,bd=46;P.forEach(([x,y],i)=>{const d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;bi=i}});
@@ -420,13 +431,14 @@ cv.addEventListener('pointermove',e=>{
 function endDrag(){
   if(!drag)return;
   if(edView==='photo'&&phStep==='corners'){phUp();return}
-  if(drag.k==='new'&&tmp)newRectFromWorld(tmp.x,tmp.y,tmp.w,tmp.h);
+  if(drag.k==='move'&&map().rects[sel]&&map().rects[sel].t==='d'){const r0=map().rects[sel],r=wr(r0),sb=surfaceBelow(r.x,r.x+r.w,r.y+r.h-r.h*.5,new Set([r0]));if(sb!==null)r0.y=(sb-r.h)/H}
+  if(drag.k==='new'&&tmp){if(tool==='d'&&tmp.w<20&&tmp.h<20){const c=crateSz();fillCrates(tmp.x-c/2,tmp.y-c/2,c,c)}else newRectFromWorld(tmp.x,tmp.y,tmp.w,tmp.h)}
   tmp=null;drag=null;save();updSel();
 }
 cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 let phFade=0;cv.addEventListener('pointerup',()=>{clearTimeout(phFade);phFade=setTimeout(()=>{$('phtop').style.opacity=1},2500)});
 function nudge(d){
-  if(sel<0||!map().rects[sel])return;const r=wr(map().rects[sel]),s=2;let{x,y,w,h}=r;
+  if(sel<0||!map().rects[sel])return;if(nmode!=='move'&&map().rects[sel].t==='d'){toast('Les caisses gardent toujours la même taille');return}const r=wr(map().rects[sel]),s=2;let{x,y,w,h}=r;
   if(nmode==='move'){if(d==='l')x-=s;if(d==='r')x+=s;if(d==='u')y-=s;if(d==='d')y+=s}
   else{if(d==='l')w=Math.max(24,w-s);if(d==='r')w+=s;if(d==='u')h=Math.max(8,h-s);if(d==='d')h+=s}
   setRect(sel,x,y,w,h);save();
@@ -437,8 +449,8 @@ document.querySelectorAll('[data-n]').forEach(b=>{
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearInterval(rep)));
 });
 $('nMode').onclick=()=>{nmode=nmode==='move'?'size':'move';updSel()};
-$('sType').onclick=()=>{const r=map().rects[sel];if(!r)return;r.t=TORDER[(TORDER.indexOf(r.t)+1)%4];if(r.t!=='p'&&r.h*H<20)r.h=22/H;save();updSel()};
-$('sDup').onclick=()=>{const r=map().rects[sel];if(!r)return;const c={...r,y:clamp(r.y-.08,0,1)};map().rects.push(c);sel=map().rects.length-1;save();updSel()};
+$('sType').onclick=()=>{const r=map().rects[sel];if(!r)return;r.t=TORDER[(TORDER.indexOf(r.t)+1)%TORDER.length];if(r.t==='d'){const c=crateSz();r.y=r.y+r.h-c/H;r.w=c/W;r.h=c/H}if(r.t!=='p'&&r.h*H<20)r.h=22/H;save();updSel()};
+$('sDup').onclick=()=>{const r=map().rects[sel];if(!r)return;const c={...r,y:clamp(r.t==='d'?r.y-r.h:r.y-.08,0,1)};map().rects.push(c);sel=map().rects.length-1;save();updSel()};
 $('sDel').onclick=()=>{if(sel<0)return;map().rects.splice(sel,1);sel=-1;save();updSel()};
 
 function rr(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h)}
@@ -472,8 +484,10 @@ function drawEditor(){
   drawSizeGuide();
   const R=map().rects;
   R.forEach((q,i)=>{const r=wr(q),on=i===sel;drawShape(r,on);
-    if(on){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(r.x+r.w,r.y+r.h,22,0,7);ctx.fill();ctx.fillStyle='#000';ctx.font='bold 22px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('⤡',r.x+r.w,r.y+r.h+1)}});
-  if(tmp){ctx.setLineDash([12,8]);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(tmp.x,tmp.y,tmp.w,tool==='p'&&tmp.h<30?14:tmp.h);ctx.setLineDash([])}
+    if(on&&q.t!=='d'){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(r.x+r.w,r.y+r.h,22,0,7);ctx.fill();ctx.fillStyle='#000';ctx.font='bold 22px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('⤡',r.x+r.w,r.y+r.h+1)}});
+  if(tmp){ctx.setLineDash([12,8]);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(tmp.x,tmp.y,tmp.w,tool==='p'&&tmp.h<30?14:tmp.h);ctx.setLineDash([]);
+    if(tool==='d'){const c=crateSz(),nx=Math.max(1,Math.floor((tmp.w+c*.35)/c)),ny=Math.max(1,Math.floor((tmp.h+c*.35)/c)),x0=tmp.w<c?tmp.x+tmp.w/2-c/2:tmp.x+(tmp.w-nx*c)/2,yb=tmp.y+Math.max(tmp.h,c);
+      ctx.globalAlpha=.6;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)crateArt({x:x0+i*c,y:yb-(j+1)*c,w:c,h:c},1,false,false);ctx.globalAlpha=1}}
   if(sel<0&&!drag){ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='26px system-ui';ctx.textAlign='center';ctx.textBaseline='alphabetic';
     ctx.fillText(R.length?'Touche une forme pour la régler · glisse sur une zone vide pour en tracer une':'Glisse le doigt sur une zone vide pour tracer ta première plateforme',W/2,map().floor?150:H-36)}
 }
