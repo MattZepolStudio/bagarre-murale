@@ -2,7 +2,7 @@
    Utilise le tronc commun (index.html) : map(), wr(), fpWorld(), wallsOf(), readCtrl(), SFX, ctx, W, H, csNow(), winTo()…
    Physique « à points » : roue arrière, roue avant et pilote reliés par des liaisons rigides. */
 
-const TRIAL={g:1500,gas:2000,vmax:600,hop:560,airRot:3.4,wheelie:42,stoppie:22,press:900,brake:.86,sz:1.25};
+const TRIAL={g:1500,gas:3800,vmax:620,hop:230,airRot:3.4,wheelie:42,stoppie:22,press:900,brake:.86,sz:1.25};
 let trSegs=[],trHaz=[],trL=0,trR=W,trGates=[];
 
 function trialTerrain(){
@@ -42,7 +42,9 @@ function trCollide(q,r,dt){let hit=null;
   for(const s of trSegs){const dx=s.bx-s.ax,dy=s.by-s.ay,l2=dx*dx+dy*dy||1;let t=((q.x-s.ax)*dx+(q.y-s.ay)*dy)/l2;t=t<0?0:t>1?1:t;
     const qx=s.ax+dx*t,qy=s.ay+dy*t;let nx=q.x-qx,ny=q.y-qy;const d=Math.hypot(nx,ny);if(d>=r||d<1e-6)continue;nx/=d;ny/=d;
     if(s.one&&(ny>-.4||q.py>qy-r*.4))continue;
-    const pen=r-d;q.x+=nx*pen;q.y+=ny*pen;if(!hit||ny<hit.ny)hit={nx,ny}}
+    const pen=r-d;q.x+=nx*pen;q.y+=ny*pen;if(!hit)hit={nx:0,ny:0};hit.nx+=nx;hit.ny+=ny}
+  // dans un angle (pied d'une pente, bord d'une caisse) : normale moyenne des contacts, la roue peut « grimper » le coin
+  if(hit){const l=Math.hypot(hit.nx,hit.ny)||1;hit.nx/=l;hit.ny/=l}
   return hit}
 function trDist(a,b,L,w){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,k=(d-L)/d;a.x+=dx*k*w;a.y+=dy*k*w;b.x-=dx*k*(1-w);b.y-=dy*k*(1-w)}
 
@@ -62,7 +64,7 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
     if(p.onG&&ln>.05){const k=TRIAL.press*ln*dt*K;F.vx-=nx*k;F.vy-=ny*k;
       if(I.brake){const tgt=-ln*TRIAL.stoppie,err=pitch-tgt;if(err>0){const a=Math.min(3000,err*90)+vrel*7;if(a>0){R.vx+=nx*a*dt*K;R.vy+=ny*a*dt*K}}}}}
   // saut (hop) : seulement roues au sol ; impulsion vers le haut de la moto, un peu plus sur l'avant si on se penche en arrière
-  if(I.hop&&p.onG&&p.hopCd<=0){const v=TRIAL.hop*Math.sqrt(K),ux=nx*.4,uy=ny*.4-.6,ul=Math.hypot(ux,uy);for(const[q,f]of[[R,1],[F,I.lean<0?1.12:1],[T,1]]){q.vx+=ux/ul*v*f;q.vy+=uy/ul*v*f}p.hopCd=.35;SFX.jump()}
+  if(I.hop&&p.onG&&p.hopCd<=0){const v=TRIAL.hop*Math.sqrt(K);for(const[q,f]of[[R,1],[F,1],[T,.6]]){q.vx+=nx*v*f;q.vy+=ny*v*f}p.hopCd=.45;SFX.jump()}
   p.hopCd=(p.hopCd||0)-dt;
   for(const q of[R,F,T]){q.px=q.x;q.py=q.y;q.vy+=g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt}
   let cR=null,cF=null;
@@ -72,7 +74,7 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
   // moteur sur la roue arrière, frein sur les deux
   const drive=(q,c,pow)=>{if(!c)return;const tx=-c.ny,ty=c.nx,s=Math.sign(tx*ax+ty*ay)||1;const vt=(q.vx*tx+q.vy*ty)*s;
     if(I.brake){q.vx-=tx*vt*s*(1-TRIAL.brake);q.vy-=ty*vt*s*(1-TRIAL.brake)}
-    else if(pow&&vt<TRIAL.vmax*Math.sqrt(K)){const a=TRIAL.gas*Math.sqrt(K)*dt;q.vx+=tx*s*a;q.vy+=ty*s*a}
+    else if(pow){const vm=TRIAL.vmax*Math.sqrt(K),f=vt<0?1:Math.max(0,1-vt/vm),up=Math.max(0,-ty*s),a=TRIAL.gas*Math.sqrt(K)*(.25+.75*f)*(1+1.6*up)*dt*(vt<vm?1:0);q.vx+=tx*s*a;q.vy+=ty*s*a}
     else{q.vx*=.999;q.vy*=.999}};
   drive(R,cR,I.gas);drive(F,cF,0);
   const sp=(R.vx*ax+R.vy*ay);p.rot+=sp*dt/rw;p.spd=Math.abs(sp);
