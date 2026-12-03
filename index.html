@@ -211,7 +211,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-03 13:30';
+const VERSION='2026-12-03 13:20';
 const $=id=>document.getElementById(id);
 const cv=$('c'),ctx=cv.getContext('2d');
 const W=1600;let H=900,S=1,DPR=1;
@@ -643,10 +643,14 @@ function startMatch(){if(slots.length<2)return;G={players:slots.map((c,i)=>mkP(i
 function buildLevel(){const R=map().rects.map(wr);G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=G.blocks=R.filter(r=>r.t==='b');G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.plats.length&&!G.blocks.length}
 function supports(){const c=[...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40);if(G.floor)c.push({x:0,y:H-8,w:W,h:8});return c}
 function spawnPts(){
-  const bad=pt=>[...G.lava,...G.spikes].some(h=>pt.x>h.x-40&&pt.x<h.x+h.w+40&&pt.y>h.y-80&&pt.y<h.y+h.h+20);
+  // un point d'apparition doit laisser le corps entier libre : pas dans un bloc (visible ou invisible), pas sous un meuble,
+  // pas sur un piège, et entièrement dans l'image
+  const solid=[...G.blocks,...G.lava,...G.spikes];
+  const free=(x,y)=>{const r={x:x-20,y:y-74,w:40,h:64};if(r.x<40||r.x+r.w>W-40||r.y<10)return false;return!solid.some(o=>ov(r,{x:o.x-6,y:o.y-4,w:o.w+12,h:o.h+8}))};
   const c=[];
-  for(const r of [...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40)){for(const f of[.5,.25,.75]){const pt={x:r.x+r.w*f,y:r.y};if(!bad(pt)){c.push(pt);break}}}
-  if(G.floor)for(const f of[.15,.38,.62,.85,.05,.27,.5,.73,.95]){const pt={x:W*f,y:H-8};if(!bad(pt))c.push(pt);if(c.length>=6)break}
+  for(const r of [...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40)){for(const f of[.5,.3,.7,.15,.85]){const pt={x:r.x+r.w*f,y:r.y};if(free(pt.x,pt.y)){c.push(pt);break}}}
+  if(G.floor)for(const f of[.15,.38,.62,.85,.05,.27,.5,.73,.95,.1,.2,.32,.44,.56,.68,.8,.9]){const pt={x:W*f,y:H-8};if(free(pt.x,pt.y))c.push(pt);if(c.length>=8)break}
+  if(!c.length){for(let y=H*.3;y<H-60&&!c.length;y+=40)for(let x=120;x<W-120;x+=80)if(free(x,y)){c.push({x,y:y});if(c.length>=2)break}}
   if(!c.length)c.push({x:W*.3,y:H*.6},{x:W*.7,y:H*.6});
   return c.sort((a,b)=>a.x-b.x);
 }
