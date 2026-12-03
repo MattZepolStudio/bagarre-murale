@@ -698,7 +698,7 @@ function checkEnd(){if(G.phase!=='fight')return;const alive=G.players.filter(q=>
 function throwG(p,I){const up=I.up,dn=I.down;G.gren.push({x:p.x+p.w/2+p.face*16,y:p.y+16,vx:p.face*(dn?160:up?420:680)+p.vx*.35,vy:dn?-120:up?-900:-560,t:1.25,o:p,a:0});SFX.swing()}
 function fireWeapon(p){
   const w=WEAP[p.weap.k];if(p.cdA>0)return;p.cdA=w.cd;
-  const mx=p.x+p.w/2+p.face*42,my=p.y+21;
+  const hd=p.rag?p.rag[8]:{x:p.x+p.w/2+p.face*26,y:p.y+26},mz=MUZ[p.weap.k]||[30,-5];const mx=hd.x+p.face*mz[0],my=hd.y+mz[1];
   if(w.type==='gun'){for(let i=0;i<(w.pellets||1);i++){const a=(Math.random()-.5)*w.spread*2;G.bul.push({x:mx,y:my,vx:Math.cos(a)*w.spd*p.face,vy:Math.sin(a)*w.spd,o:p,t:w.life||.9,dmg:w.dmg,kb:w.kb})}
     w.pellets?SFX.big():SFX.shot();p.flash=.06;G.parts.push({x:p.x+p.w/2,y:my,vx:-p.face*rnd(60,160),vy:rnd(-300,-150),t:.5,col:'#ffd23a',r:3})}
   else if(w.type==='rocket'){G.rockets.push({x:mx+10,y:my-3,vx:p.face*800,o:p,t:2.5});SFX.rocket();p.flash=.1}
@@ -953,17 +953,82 @@ function drawStick(p){
   ctx.fillStyle='#333';ctx.fillRect(hx-24,hy-4,48,6);ctx.fillStyle=hp>.5?'#4dff6a':hp>.25?'#ffd23a':'#ff3b3b';ctx.fillRect(hx-24,hy-4,48*hp,6);
   if(p.y+p.h<0||p.x+p.w<0||p.x>W){const ax=clamp(p.x+p.w/2,30,W-30),ay=clamp(p.y+p.h/2,30,H-30);ctx.fillStyle=col;ctx.beginPath();ctx.arc(ax,ay,16,0,7);ctx.fill();ctx.fillStyle='#000';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.name.slice(0,2),ax,ay+1)}
 }
+// armes dessinées en couleurs claires (un vidéoprojecteur n'affiche pas le noir), main du personnage en (0,0), canon vers +x
+const MUZ={pistol:[27,-6],rifle:[60,-5],shotgun:[58,-6],bazooka:[46,-6]};
+function poly(pts,fill,stroke,lw){ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.stroke()}}
+function rrf(x,y,w,h,r,fill,stroke,lw){rr(x,y,w,h,r);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.stroke()}}
+function line(x1,y1,x2,y2,c,w){ctx.strokeStyle=c;ctx.lineWidth=w||1;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+const MET='#dfe6ee',MET2='#aab4bf',DARK='#6e7781',WOOD='#d9924f',WOOD2='#a8652e',HI='#ffffff';
 function drawWeapon(k,p){
-  ctx.globalAlpha=1;ctx.lineWidth=2;ctx.strokeStyle=p.col;const g='#d9dde2',dk='#7d848c';
-  const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
-  if(k==='pistol'){box(-3,-5,22,6,g);box(-1,0,6,9,dk)}
-  else if(k==='rifle'){box(-20,-3,14,7,'#a57a45');box(-7,-5,26,8,g);box(19,-3,16,3,g);ctx.save();ctx.translate(8,3);ctx.rotate(.25);box(0,0,6,11,dk);ctx.restore()}
-  else if(k==='shotgun'){box(-18,-3,14,7,'#a57a45');box(-5,-4,42,5,g);box(16,1,13,5,dk)}
-  else if(k==='bazooka'){box(-26,-9,56,11,'#8fa86a');box(30,-11,6,15,dk);box(-4,2,6,9,dk)}
-  else if(k==='mines'){ctx.fillStyle=dk;ctx.beginPath();ctx.arc(6,0,7,0,7);ctx.fill();ctx.fillStyle='#f33';ctx.beginPath();ctx.arc(6,-2,2,0,7);ctx.fill()}
-  else if(k==='knife'){box(-3,-2.5,9,5,'#5a3b1e');ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(6,-3);ctx.lineTo(26,0);ctx.lineTo(6,3);ctx.fill()}
-  else if(k==='sword'){box(-4,-2.5,10,5,'#5a3b1e');box(5,-7,4,14,'#ffd23a');ctx.fillStyle='#fff';ctx.globalAlpha=.35;ctx.fillRect(9,-6,52,12);ctx.globalAlpha=1;ctx.beginPath();ctx.moveTo(9,-3.5);ctx.lineTo(56,-2);ctx.lineTo(62,0);ctx.lineTo(56,2);ctx.lineTo(9,3.5);ctx.fill()}
-  if(p.flash>0&&WEAP[k].type!=='melee'&&k!=='mines'){const mx=k==='bazooka'?38:k==='shotgun'?40:k==='rifle'?36:22;ctx.fillStyle='#fff6a0';ctx.beginPath();for(let i=0;i<8;i++){const a=i*PI/4,r=i%2?6:16;ctx.lineTo(mx+8+Math.cos(a)*r,-2+Math.sin(a)*r)}ctx.fill()}
+  ctx.save();ctx.globalAlpha=1;ctx.lineJoin='round';ctx.lineCap='round';
+  if(p.flash>0&&MUZ[k])ctx.translate(-3,0);
+  if(k==='pistol'){
+    poly([[-3,-1],[5,-1],[3,10],[-5,10]],DARK,MET2,1);                 // crosse
+    line(-2,3,2,3,MET2,1);line(-3,6,1,6,MET2,1);
+    ctx.strokeStyle=MET2;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(8,0,3.5,0,PI);ctx.stroke(); // pontet
+    rrf(-4,-3,24,4,1.5,MET2);                                          // carcasse
+    rrf(-5,-10,30,7,2,MET,HI,.8);                                      // culasse
+    for(let x=-3;x<5;x+=2)line(x,-9,x,-4.5,MET2,.8);                   // stries
+    line(5,-8.5,22,-8.5,HI,1);rrf(23,-12,2,2,.5,HI);                    // reflet + guidon
+  }else if(k==='rifle'){
+    poly([[-34,-7],[-10,-8],[-10,0],[-31,6],[-35,4]],WOOD,WOOD2,1);    // crosse bois
+    line(-30,-3,-14,-5,WOOD2,1);
+    poly([[0,-1],[6,-1],[4,10],[-2,10]],DARK,MET2,1);                  // poignée
+    ctx.fillStyle='#e0703a';ctx.beginPath();ctx.moveTo(12,-1);ctx.quadraticCurveTo(15,8,22,15);ctx.lineTo(28,12);ctx.quadraticCurveTo(21,6,19,-1);ctx.closePath();ctx.fill(); // chargeur courbe
+    ctx.strokeStyle='#ffb27a';ctx.lineWidth=1;ctx.stroke();
+    rrf(-11,-9,34,9,2,MET,MET2,1);line(-8,-7,20,-7,HI,1);              // boîtier
+    rrf(23,-8,18,7,2.5,WOOD,WOOD2,1);line(26,-6,38,-6,'#f0b27a',1);     // garde-main bois
+    rrf(23,-12,20,3,1,MET2);                                           // tube à gaz
+    rrf(41,-7,19,3,1,MET,MET2,.8);rrf(52,-13,2,6,.5,MET);               // canon + guidon
+    rrf(58,-8,4,5,1,MET2);                                             // cache-flamme
+  }else if(k==='shotgun'){
+    poly([[-30,-6],[-8,-8],[-8,0],[-28,5],[-31,3]],WOOD,WOOD2,1);
+    poly([[-2,-1],[4,-1],[2,9],[-4,9]],WOOD2,WOOD,1);
+    rrf(-9,-10,20,10,2,MET,MET2,1);line(-6,-8,8,-8,HI,1);
+    rrf(11,-9,47,5,2,MET,MET2,.8);line(13,-8,55,-8,HI,.8);            // canon
+    rrf(11,-4,38,4,2,MET2);                                            // tube magasin
+    rrf(20,-5,17,7,3,WOOD,WOOD2,1);for(let x=23;x<35;x+=3)line(x,-4,x,1,WOOD2,1); // pompe striée
+    rrf(55,-11,2,3,.5,HI);
+  }else if(k==='bazooka'){
+    rrf(-32,-14,66,13,5,'#9cc25e','#cfe89a',1.2);                       // tube
+    rrf(-36,-16,8,17,3,'#7a9a46','#cfe89a',1);                          // évasement arrière
+    rrf(-8,-15,5,15,1,'#cfe89a');rrf(18,-15,5,15,1,'#cfe89a');           // colliers
+    rrf(-2,-22,10,7,2,DARK,MET2,1);rrf(8,-21,4,3,1,'#7ff');             // viseur
+    poly([[-2,-1],[5,-1],[3,9],[-4,9]],DARK,MET2,1);                    // poignée
+    if(!p.weap||p.weap.ammo>0){poly([[34,-12],[40,-12],[50,-7.5],[40,-3],[34,-3]],'#e9eef3',MET2,1);poly([[45,-10],[50,-7.5],[45,-5]],'#ff4a3a')} // roquette
+    line(-28,-11,30,-11,'#e4f5c6',1);
+  }else if(k==='knife'){
+    rrf(-6,-3.5,13,7,3,'#3a2a1c','#8a6a4a',1);ctx.fillStyle='#c9a36a';ctx.beginPath();ctx.arc(-2,0,1,0,7);ctx.arc(3,0,1,0,7);ctx.fill();
+    rrf(7,-5.5,3,11,1,MET2);
+    poly([[10,-3.5],[28,-2.5],[34,0],[10,3]],MET,HI,1);line(11,-2,29,-1.5,HI,1.2);
+  }else if(k==='sword'){
+    rrf(-10,-3,16,6,2,'#2a2f3a','#7a8394',1);for(let x=-8;x<5;x+=4){line(x,-3,x+2,3,'#c9b27a',1);line(x+2,-3,x,3,'#c9b27a',1)} // poignée tressée
+    ctx.fillStyle='#ffd23a';ctx.beginPath();ctx.ellipse(8,0,3,8,0,0,7);ctx.fill();                                   // garde
+    if(p.ph===2){ctx.globalAlpha=.35;ctx.fillStyle='#bff';ctx.beginPath();ctx.moveTo(11,-9);ctx.quadraticCurveTo(45,-16,78,-6);ctx.lineTo(78,4);ctx.quadraticCurveTo(45,-2,11,6);ctx.fill();ctx.globalAlpha=1}
+    ctx.fillStyle=MET;ctx.beginPath();ctx.moveTo(11,-3);ctx.quadraticCurveTo(45,-6,74,-2);ctx.lineTo(78,1);ctx.quadraticCurveTo(45,0,11,3);ctx.closePath();ctx.fill(); // lame courbe
+    ctx.strokeStyle=HI;ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(13,-1.5);ctx.quadraticCurveTo(45,-4,72,-1);ctx.stroke();
+  }else if(k==='mines'){
+    drawMineShape(6,2,1,true);
+  }
+  if(p.flash>0&&MUZ[k]){const[mx,my]=MUZ[k];ctx.fillStyle='#fff6a0';ctx.beginPath();for(let i=0;i<10;i++){const a=i*PI/5,r=i%2?5:(k==='shotgun'||k==='bazooka'?20:14);ctx.lineTo(mx+10+Math.cos(a)*r*1.3,my+Math.sin(a)*r*.8)}ctx.fill();
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(mx+4,my,4,0,7);ctx.fill()}
+  ctx.restore();
+}
+function drawMineShape(x,y,s,lit){
+  ctx.fillStyle='#b8c0c8';ctx.beginPath();ctx.ellipse(x,y,11*s,4*s,0,0,7);ctx.fill();
+  ctx.fillStyle='#dfe6ee';ctx.beginPath();ctx.ellipse(x,y-3*s,8*s,5*s,0,PI,0);ctx.fill();
+  ctx.fillStyle='#8a929c';ctx.fillRect(x-2*s,y-10*s,4*s,3*s);
+  if(lit){ctx.fillStyle='#ff3b3b';ctx.beginPath();ctx.arc(x,y-11*s,2.2*s,0,7);ctx.fill()}
+}
+function drawGrenade(x,y,a,blink){
+  ctx.save();ctx.translate(x,y);ctx.rotate(a);
+  ctx.fillStyle='#7fcf45';ctx.beginPath();ctx.ellipse(0,1,8,10,0,0,7);ctx.fill();
+  ctx.strokeStyle='#4f8f25';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-8,1);ctx.lineTo(8,1);ctx.moveTo(-6,-5);ctx.lineTo(6,-5);ctx.moveTo(-6,7);ctx.lineTo(6,7);ctx.moveTo(0,-9);ctx.lineTo(0,11);ctx.stroke();
+  ctx.fillStyle='#c9d1d9';ctx.fillRect(-3,-13,6,4);ctx.fillRect(1,-12,7,2);
+  ctx.strokeStyle='#ffd23a';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(-5,-12,3,0,7);ctx.stroke();
+  ctx.fillStyle='#c6ff9a';ctx.beginPath();ctx.ellipse(-3,-3,2,3,0,0,7);ctx.fill();
+  if(blink){ctx.fillStyle='#ff3b3b';ctx.beginPath();ctx.arc(0,-15,3,0,7);ctx.fill()}
+  ctx.restore();
 }
 
 /* ---------- rendu jeu ---------- */
@@ -1042,7 +1107,7 @@ function drawHUD(){
     if(hp>0){ctx.fillStyle=hp>.5?'#4dff6a':hp>.25?'#ffd23a':'#ff3b3b';rr(x+12,y+32,(cw-24)*hp,10,5);ctx.fill()}
     for(let i=0;i<WIN;i++){ctx.fillStyle=i<G.score[k]?'#ffd23a':'#3a3a3a';ctx.beginPath();ctx.arc(x+18+i*14,y+52,5,0,7);ctx.fill()}
     if(p.out){ctx.fillStyle='#ff3b3b';ctx.font='900 14px system-ui';ctx.textAlign='right';ctx.fillText('MORT',x+cw-12,y+24)}
-    else if(p.weap){ctx.fillStyle='#ddd';ctx.font='bold 12px system-ui';ctx.textAlign='right';ctx.fillText(WEAP[p.weap.k].n+' · '+p.weap.ammo,x+cw-12,y+56)}
+    else if(p.weap){ctx.save();ctx.translate(x+cw-78,y+20);ctx.scale(.62,.62);drawWeapon(p.weap.k,{col:'#fff',flash:0,ph:0,weap:p.weap});ctx.restore();ctx.fillStyle='#fff';ctx.font='900 15px system-ui';ctx.textAlign='right';ctx.fillText('×'+p.weap.ammo,x+cw-12,y+58)}
   });
   ctx.textAlign='center';ctx.textBaseline='middle';
   if(G.phase==='count'){big('MANCHE '+G.round,H*.3,64,'#fff');big(G.mod.n,H*.42,40,'#2ef2ff');if(G.mod.d)big(G.mod.d,H*.5,26,'#aaa');big(''+Math.max(1,Math.ceil(G.pt)),H*.66,110,'#ffd23a')}
@@ -1055,10 +1120,11 @@ function drawGame(){
   ctx.save();if(G.shake>0)ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
   drawLevel();drawDyn();
   for(const it of G.items){if(it.k==='weapon'){const cx=it.x+20,cy=it.y+11,pl=.5+.5*Math.sin(G.time*6+it.x);ctx.strokeStyle=`rgba(255,255,255,${.25+.35*pl})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,26+pl*4,0,7);ctx.stroke();
-      ctx.save();ctx.translate(cx-8,cy);ctx.scale(1.3,1.3);drawWeapon(it.wk,{col:'#fff',flash:0});ctx.restore()}
+      const bob=it.vy===0?Math.sin(G.time*3+it.x)*3:0;ctx.save();ctx.translate(cx-12,cy-4+bob);ctx.scale(1.15,1.15);drawWeapon(it.wk,{col:'#fff',flash:0,ph:0});ctx.restore();
+      if(it.vy===0){ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText(WEAP[it.wk].n,cx,cy-30+bob)}}
     else{ctx.fillStyle=Math.floor(it.t*4)%2?'#ff3322':'#cc1a10';rr(it.x+2,it.y,it.w-4,it.h,6);ctx.fill();ctx.fillStyle='#ffd23a';ctx.fillRect(it.x+2,it.y+10,it.w-4,5);ctx.fillRect(it.x+2,it.y+22,it.w-4,5)}}
-  for(const m of G.mines){ctx.fillStyle='#8a929c';rr(m.x,m.y,m.w,m.h,4);ctx.fill();if(m.arm<=0&&Math.floor(m.t*4)%2||m.arm>0){ctx.fillStyle=m.arm>0?'#ffd23a':'#f22';ctx.beginPath();ctx.arc(m.x+m.w/2,m.y,3.5,0,7);ctx.fill()}}
-  for(const g of G.gren){ctx.fillStyle='#6fbf3a';ctx.beginPath();ctx.arc(g.x,g.y,9,0,7);ctx.fill();ctx.fillStyle='#3d6b1f';ctx.fillRect(g.x-3,g.y-13,6,5);if(Math.floor(g.t*(g.t<.5?16:6))%2){ctx.fillStyle='#f33';ctx.beginPath();ctx.arc(g.x+Math.cos(g.a)*6,g.y-12,3.5,0,7);ctx.fill()}}
+  for(const m of G.mines){drawMineShape(m.x+m.w/2,m.y+m.h-4,1.05,m.arm>0||Math.floor(m.t*4)%2===0);if(m.arm<=0){ctx.globalAlpha=.25+.2*Math.sin(m.t*8);ctx.strokeStyle='#ff3b3b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.x+m.w/2,m.y,28,PI,0);ctx.stroke();ctx.globalAlpha=1}}
+  for(const g of G.gren)drawGrenade(g.x,g.y,g.a,Math.floor(g.t*(g.t<.5?16:6))%2===1);
   ctx.lineCap='round';
   for(const b of G.bul){const l=Math.min(1,(.9-b.t)*30);const tx=b.x-b.vx*.022*l,ty=b.y-b.vy*.022*l;const gr=ctx.createLinearGradient(tx,ty,b.x,b.y);gr.addColorStop(0,'rgba(255,220,80,0)');gr.addColorStop(1,'#fff8c0');ctx.strokeStyle=gr;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(b.x,b.y);ctx.stroke()}
   for(const r of G.rockets){ctx.save();ctx.translate(r.x,r.y);ctx.scale(Math.sign(r.vx),1);ctx.fillStyle='#c9d1d9';ctx.fillRect(-12,-4,20,8);ctx.fillStyle='#f33';ctx.beginPath();ctx.moveTo(8,-4);ctx.lineTo(16,0);ctx.lineTo(8,4);ctx.fill();ctx.fillStyle='#ffb020';ctx.beginPath();ctx.moveTo(-12,-4);ctx.lineTo(-22-Math.random()*8,0);ctx.lineTo(-12,4);ctx.fill();ctx.restore()}
