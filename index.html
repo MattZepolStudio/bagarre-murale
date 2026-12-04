@@ -241,8 +241,74 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 #toast{z-index:60;background:rgba(11,13,20,.96);border:1px solid var(--edge2);border-radius:999px;padding:10px 18px;font-weight:600;box-shadow:0 8px 30px #000}
 #phtop{z-index:40;background:rgba(11,13,20,.95);border:1px solid var(--edge2);border-radius:999px;padding:8px 16px}
 #phtop b,#wiz .wt b,.step{color:var(--gold)}
+/* ---------- Accueil ---------- */
+#menu{background:radial-gradient(ellipse 60% 70% at 22% 45%,rgba(0,240,255,.10),transparent 70%),radial-gradient(ellipse 50% 60% at 85% 80%,rgba(157,78,221,.10),transparent 70%),rgba(0,0,0,.6)!important;
+  grid-template-columns:1.05fr .95fr!important;gap:clamp(14px,4vw,44px)!important;padding:max(14px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) 10px max(22px,env(safe-area-inset-left))!important;align-items:center!important}
+#menu .brand{gap:14px}
+#menu .logo{gap:16px}
+#menu .logo .hero{width:clamp(78px,24vh,124px);height:auto;filter:drop-shadow(0 0 14px rgba(0,240,255,.55));flex:none}
+#menu .logo .kick{transform-origin:60px 60px;animation:kick 2.6s var(--ease) infinite}
+@keyframes kick{0%,70%,100%{transform:rotate(0)}78%{transform:rotate(-6deg) translateX(-2px)}86%{transform:rotate(3deg) translateX(3px)}}
+#menu h1{font-family:var(--f-disp);font-weight:800;line-height:.86;letter-spacing:.02em;text-shadow:none;font-size:clamp(34px,11vh,72px)}
+#menu h1 em{font-style:normal;display:block;color:#fff;text-shadow:3px 3px 0 #ff2e63,0 0 26px rgba(0,240,255,.35)}
+#menu h1 span{display:inline-block;margin-top:8px;font-size:.36em;letter-spacing:.55em;padding:5px 6px 5px 14px;color:#001218;background:linear-gradient(90deg,#00f0ff,#5ff9ff);border-radius:6px;transform:skewX(-10deg);font-weight:800}
+#menu .tag{font-size:13.5px;color:var(--mut);max-width:400px}
+#mapChip{padding:8px 14px;font-size:13px}
+#mapChip b{color:var(--acc)}
+#menu .acts{padding:14px;gap:10px;border-radius:24px}
+#menu .acts .big{font-size:clamp(20px,6vh,28px);padding:clamp(12px,4vh,20px);border-radius:16px;letter-spacing:.14em}
+#menu .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#menu .duo button{padding:12px 10px;font-size:15px;justify-content:center}
+#menu .mini{grid-template-columns:repeat(4,1fr);gap:10px}
+#menu .mini button{padding:10px 4px 9px;font-size:11.5px;color:var(--mut);gap:5px;font-weight:600;letter-spacing:.03em}
+#menu .mini button b{font-size:21px;color:var(--txt);display:flex}
+#menu .foot{font-size:11.5px;color:var(--dim)}
+#menu .foot .fr{display:flex;gap:10px;align-items:center}
+.keys{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.keys .sep{width:1px;height:14px;background:var(--edge2);margin:0 8px}
+/* ---------- cartes de jeu (affiches) ---------- */
+.gmg{grid-template-columns:repeat(3,1fr)!important}
+.gmc.poster{--gc:#00f0ff;position:relative;padding:0 0 12px;gap:3px;overflow:hidden;border-radius:18px;border:1px solid color-mix(in srgb,var(--gc) 35%,transparent);
+  background:radial-gradient(ellipse 90% 70% at 50% 0%,color-mix(in srgb,var(--gc) 22%,transparent),transparent 70%),linear-gradient(180deg,#121624,#0b0d14)}
+.gmc.poster .art{width:100%;height:auto;aspect-ratio:190/110;display:block;background:linear-gradient(180deg,rgba(0,0,0,.2),rgba(0,0,0,.6));border-bottom:1px solid color-mix(in srgb,var(--gc) 30%,transparent)}
+.gmc.poster b{font-size:20px;color:#fff;letter-spacing:.06em;text-transform:uppercase;margin-top:6px}
+.gmc.poster small{padding:0 12px;color:var(--mut);font-size:12px}
+.gmc.poster .tg{position:absolute;top:8px;right:8px;font-family:var(--f-disp);font-weight:800;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.7);color:var(--gc);border:1px solid color-mix(in srgb,var(--gc) 60%,transparent)}
+.gmc.poster.on{border-color:var(--gc);box-shadow:0 0 0 1px var(--gc),0 0 26px color-mix(in srgb,var(--gc) 40%,transparent)}
+.gmc.poster:disabled{opacity:1;filter:none}.gmc.poster:disabled .art{opacity:.4;filter:grayscale(.5)}.gmc.poster:disabled b{color:var(--mut)}
+.gmc.poster:disabled .tg{background:var(--gc);color:#fff;border-color:var(--gc)}
+.gmc:not(.poster) i{font-size:28px;display:flex;color:var(--acc)}
+.gmc.on{border-color:var(--acc)}
+/* ---------- Lobby ---------- */
+#lobby{--gc:#ff2e63;background:radial-gradient(ellipse 70% 50% at 50% 0%,color-mix(in srgb,var(--gc) 13%,transparent),transparent 70%),rgba(0,0,0,.94)!important}
+.lbar h2{font-family:var(--f-disp);font-size:22px;letter-spacing:.06em;text-transform:uppercase;display:flex;flex-direction:column}
+.lbar h2>span{display:flex;align-items:center;gap:8px;color:#fff}.lbar h2>span .ic{color:var(--gc)}
+.lbar h2 small{font-family:var(--f-txt);text-transform:none;letter-spacing:0;font-size:11.5px;color:var(--mut)}
+.slots{display:grid!important;grid-template-columns:repeat(4,1fr);max-width:960px;gap:12px}
+.slot{--pc:#00f0ff;max-width:none;height:clamp(150px,46vh,210px);border:1.5px dashed color-mix(in srgb,var(--pc) 35%,transparent)!important;border-radius:18px;background:linear-gradient(180deg,color-mix(in srgb,var(--pc) 5%,transparent),rgba(11,13,20,.7));transition:box-shadow var(--t),border-color var(--t),background var(--t)}
+.slot .empty{gap:8px;color:var(--mut)}
+.slot .empty b{font-family:var(--f-disp);font-size:44px;line-height:1;color:transparent;-webkit-text-stroke:1.5px color-mix(in srgb,var(--pc) 70%,transparent)}
+.slot .empty .join{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;animation:breathe 1.8s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.45}}
+.slot .addbot{font-size:11.5px}
+.slot.full{border:1.5px solid var(--pc)!important;background:radial-gradient(ellipse 90% 60% at 50% 30%,color-mix(in srgb,var(--pc) 22%,transparent),transparent 70%),linear-gradient(180deg,#121624,#0b0d14);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--pc) 40%,transparent),0 0 28px color-mix(in srgb,var(--pc) 30%,transparent),inset 0 0 30px color-mix(in srgb,var(--pc) 10%,transparent)}
+.slot .sh{font-family:var(--f-disp);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--pc)}
+.slot .sh span{display:flex;align-items:center;gap:5px}
+.slot input{font-family:var(--f-disp);font-size:17px;letter-spacing:.04em;background:rgba(0,0,0,.5);border:1px solid color-mix(in srgb,var(--pc) 40%,transparent);border-radius:10px}
+.sw i{width:16px;height:16px;border:2px solid rgba(0,0,0,.6);transition:transform var(--t)}
+.sw i.on{border-color:#fff;transform:scale(1.25);box-shadow:0 0 8px #fff}
+.opts2{gap:10px;max-width:960px}
+.ob{flex-direction:row!important;gap:10px!important;justify-content:flex-start!important;padding:9px 14px!important;text-align:left}
+.ob>i{font-style:normal;display:flex;width:34px;height:34px;border-radius:10px;align-items:center;justify-content:center;background:rgba(0,240,255,.1);color:var(--acc);flex:none;font-size:17px}
+.ob>span{display:flex;flex-direction:column;min-width:0}
+.ob small{font-family:var(--f-txt);font-size:9.5px;letter-spacing:.12em}
+.ob b{font-size:15px}
+.ob.sq{min-width:130px}
+.hint{color:var(--dim)}
+.hint.keys{justify-content:center;font-size:11.5px}
 </style>
-<script src="ui.js?v=1"></script>
+<script src="ui.js?v=2"></script>
 </head>
 <body>
 <div class="ask" id="ask" hidden><div><b id="askT"></b><div class="r"><input id="askI" autocomplete="off" enterkeyhint="done"><button id="askOk" class="on">OK</button><button id="askNo">✕</button></div></div></div>
@@ -251,26 +317,27 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 
 <div id="menu" class="scr">
   <div class="brand">
-    <div class="logo"><svg width="64" height="78" viewBox="0 0 44 54"><g stroke="#2ef2ff" stroke-width="3.6" stroke-linecap="round" fill="none"><line x1="22" y1="16" x2="22" y2="34"/><line x1="22" y1="34" x2="13" y2="50"/><line x1="22" y1="34" x2="32" y2="48"/><line x1="22" y1="20" x2="9" y2="14"/><line x1="22" y1="20" x2="37" y2="26"/></g><circle cx="22" cy="9" r="6.5" fill="#2ef2ff"/></svg>
-      <h1>BAGARRE<span>MURALE</span></h1></div>
-    <p class="tag">Projette le jeu sur ton mur, trace tes meubles et bagarrez-vous dessus jusqu'à 4. Le dernier debout gagne la manche.</p>
+    <div class="logo">
+      <svg class="hero" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00f0ff"/><stop offset="1" stop-color="#9d4edd"/></linearGradient></defs>
+        <circle cx="60" cy="60" r="54" fill="none" stroke="url(#lgA)" stroke-width="3" opacity=".55"/>
+        <g class="kick" fill="none" stroke="#00f0ff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><circle cx="52" cy="26" r="10" fill="#00f0ff" stroke="none"/><path d="M50 40l-4 30"/><path d="M46 70l-16 24"/><path d="M46 70l34-10 18 4"/><path d="M49 48l-20-8M49 48l24 4 10-10"/></g>
+        <g stroke="#ff2e63" stroke-width="4" stroke-linecap="round"><path d="M102 52l10-4M103 62h11M100 72l9 5"/></g></svg>
+      <h1><em>BAGARRE</em><span>MURALE</span></h1></div>
+    <p class="tag">Projette le jeu sur ton mur, trace tes meubles et affrontez-vous jusqu'à 4.</p>
     <button id="mapChip" class="chip">🗺️ Mur : <b id="mName"></b> ▾</button>
   </div>
   <div class="acts glass">
-    <button id="bPlay" class="pri big">▶&nbsp; Jouer</button>
-    <button id="bSetup" class="wide">🏠&nbsp; Installer mon mur</button>
+    <button id="bPlay" class="pri big">▶ Jouer</button>
+    <div class="duo"><button id="bSetup">🏠 Installer mon mur</button><button id="bEd">✏️ Éditeur</button></div>
     <div class="mini">
+      <button id="bMaps"><b>🗂️</b>Mes murs</button>
       <button id="bCtl0"><b>🎮</b>Commandes</button>
       <button id="bHelp"><b>❔</b>Aide</button>
       <button id="bFull"><b>⛶</b>Plein écran</button>
-      <button id="bInstall" hidden><b>📲</b>Installer</button>
-      <button id="bMaps"><b>🗂️</b>Mes murs</button>
-      <button id="bEd"><b>✏️</b>Éditeur</button>
     </div>
   </div>
-  <div class="foot"><span>🎮 Flèches pour choisir · <b>A</b> pour valider</span><span id="verLabel"></span><button id="bUpdate" class="pri chip" hidden></button></div>
+  <div class="foot"><span class="keys"><span class="key dp"><svg class="ic" viewBox="0 0 24 24"><use href="#i-dpad"/></svg></span> choisir <span class="key a">A</span> valider <span class="key b">B</span> retour</span><span class="fr"><button id="bInstall" class="chip" hidden>📲 Installer l'appli</button><span id="verLabel"></span><button id="bUpdate" class="pri chip" hidden></button></span></div>
 </div>
-
 <div id="edbar" hidden>
   <button id="bEdBack">←</button>
   <button id="bTool" class="on">▬ Plateforme ▾</button>
@@ -343,12 +410,12 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
   </div>
   <div class="slots" id="slots"></div>
   <div class="opts2">
-    <button id="bMode" class="ob wide2"><small>Mode de jeu</small><b id="modeVal"></b></button>
-    <button id="bTeams" class="ob"><small>Équipes</small><b></b></button>
-    <button id="bWin" class="ob"><small>Victoire</small><b></b></button>
-    <button id="bSet" class="ob sq"><small>Réglages</small><b>⚙️</b></button>
+    <button id="bMode" class="ob wide2"><i>⚔</i><span><small>Mode de jeu</small><b id="modeVal"></b></span></button>
+    <button id="bTeams" class="ob"><i>👥</i><span><small>Équipes</small><b></b></span></button>
+    <button id="bWin" class="ob"><i>🏆</i><span><small>Victoire</small><b></b></span></button>
+    <button id="bSet" class="ob sq"><i>⚙</i><span><small>Réglages</small><b>Ouvrir</b></span></button>
   </div>
-  <p class="hint">🎮 <b>A</b> rejoindre · <b>◀ ▶</b> couleur · <b>▼</b> options · <b>START</b> lancer &nbsp;·&nbsp; ⌨️ <b>F</b> / <b>K</b></p>
+  <p class="hint keys"><span class="key a">A</span> rejoindre <span class="key dp">◀ ▶</span> couleur <span class="key dp">▼</span> options <span class="key">START</span> lancer <span class="sep"></span> clavier <span class="key kb">F</span><span class="key kb">K</span></p>
 </div>
 <div id="games" class="sheet" hidden><div class="mwrap" style="max-width:760px"><div class="mhead"><h2>À quoi on joue ?</h2><span>sur le mur « <b id="gMap"></b> »</span><button data-close class="mx">✕</button></div><div id="gameList" class="mgrid gmg"></div></div></div>
 <div id="modes" class="sheet" hidden><div class="mwrap"><div class="mhead"><h2>Mode de jeu</h2><span></span><button data-close class="mx">✕</button></div><div id="gmSeg" class="mgrid gmg"></div></div></div>
@@ -575,9 +642,14 @@ function wizRender(){const P=$('wiz');if(!wiz||mode!=='editor'){P.hidden=true;re
     B=[['◀',()=>wizGo('sol')],['✏️ Ajouter des pièges',()=>{wizEnd();toast('Éditeur complet : choisis un outil en haut (pics, lave, caisses, vent…) et trace-le sur le mur')}],['▶ Jouer',()=>{wiz=null;openLobby()},1]]}
   const box=$('wizB');box.innerHTML='';$('wizT').textContent=t;$('wizH').textContent=h;
   for(const[l,f,pri]of B){const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.onclick=f;box.appendChild(b)}}
-const GAMELIST=[{id:'fight',i:'🥊',n:'Bagarre',d:'Combat jusqu\'à 4, armes et pièges'},{id:'trial',i:'🏍️',n:'Trial',d:'Course de moto sur tes meubles, de gauche à droite'},{id:'soon',i:'🍄',n:'Plateformes',d:'Bientôt : ennemis et pièces, en coopération',off:1}];
-function openGames(){const L=$('gameList');L.innerHTML='';$('gMap').textContent=store.cur;GAMELIST.forEach(g=>{const b=document.createElement('button');b.className='gmc'+((prefs.game||'fight')===g.id?' on':'');b.disabled=!!g.off;if(g.off)b.style.opacity=.45;
-  b.innerHTML=`<i>${g.i}</i><b>${g.n}</b><small>${g.d}</small>`;b.onclick=()=>{prefs.game=g.id;savePrefs();$('games').hidden=true;openLobby()};L.appendChild(b)});$('games').hidden=false;uiSet(L.querySelector('.on')||L.firstChild)}
+const GAMELIST=[{id:'fight',c:'#ff2e63',n:'Bagarre',d:'Combat jusqu\'à 4, armes et pièges',tag:'1–4 joueurs',
+  art:'<g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><g stroke="#00f0ff"><circle cx="58" cy="30" r="9" fill="#00f0ff" stroke="none"/><path d="M58 42l-3 26M55 68l-12 22M55 68l10 22M57 50l-16 6M57 50l26-6"/></g><g stroke="#ff2e63"><circle cx="128" cy="34" r="9" fill="#ff2e63" stroke="none"/><path d="M126 46l6 24M132 70l-6 20M132 70l14 18M127 54l-22-8M127 54l14 10"/></g></g><g stroke="#ffd60a" stroke-width="4" stroke-linecap="round"><path d="M92 30l4-12M100 36l10-6M88 40l-9-6"/></g><path d="M10 100h170" stroke="#ffffff33" stroke-width="3"/>'},
+ {id:'trial',c:'#ffd60a',n:'Trial',d:'Course de moto sur tes meubles, de gauche à droite',tag:'1–4 pilotes',
+  art:'<path d="M10 100h60l50-34h60" fill="none" stroke="#ffffff40" stroke-width="4" stroke-linejoin="round"/><g transform="rotate(-22 95 70)" fill="none" stroke="#ffd60a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="72" cy="80" r="13"/><circle cx="120" cy="80" r="13"/><path d="M72 80l16-24h18l14 24M88 56l10 24M104 48h10l6 8"/><circle cx="96" cy="30" r="7" fill="#ffd60a" stroke="none"/><path d="M96 38l-4 16M95 44l12 6"/></g><g stroke="#00f0ff" stroke-width="3"><path d="M160 30v36M160 30h16l-4 6 4 6h-16"/></g>'},
+ {id:'soon',c:'#9d4edd',n:'Plateformes',d:'Ennemis et pièces, en coopération',tag:'Bientôt',off:1,
+  art:'<g fill="none" stroke="#9d4edd" stroke-width="5" stroke-linecap="round"><path d="M20 96h50M90 72h40M140 48h34"/></g><g fill="#ffd60a"><circle cx="110" cy="56" r="6"/><circle cx="157" cy="32" r="6"/><circle cx="45" cy="80" r="6"/></g><g fill="none" stroke="#00f0ff" stroke-width="6" stroke-linecap="round"><circle cx="72" cy="40" r="7" fill="#00f0ff" stroke="none"/><path d="M72 50v18M72 68l-8 12M72 68l10 10M72 56l-10-6M72 56l12-8"/></g>'}];
+function openGames(){const L=$('gameList');L.innerHTML='';$('gMap').textContent=store.cur;GAMELIST.forEach(g=>{const b=document.createElement('button');b.className='gmc'+((prefs.game||'fight')===g.id?' on':'');b.disabled=!!g.off;
+  b.className+=' poster';b.style.setProperty('--gc',g.c);b.innerHTML=`<svg class="art" viewBox="0 0 190 110" aria-hidden="true">${g.art}</svg><span class="tg">${g.tag}</span><b>${g.n}</b><small>${g.d}</small>`;b.onclick=()=>{prefs.game=g.id;savePrefs();$('games').hidden=true;openLobby()};L.appendChild(b)});$('games').hidden=false;uiSet(L.querySelector('.on')||L.firstChild)}
 $('bPlay').onclick=()=>{ac();goFs();openGames()};
 function startMatch(){if((prefs.game||'fight')==='trial')trialStart();else startFight()}
 $('bHelp').onclick=()=>{$('help').hidden=false};
@@ -1366,13 +1438,13 @@ function renderLobby(){
       else{const sw=el.querySelector('.sw'),taken=slots.filter((s,j)=>j!==k).map(s=>s.col);
         PAL.forEach((p,j)=>{const i=document.createElement('i');i.style.background=p;if(j===c.col)i.className='on';else if(taken.includes(j))i.className='taken';
           i.onclick=()=>{if(taken.includes(j))return;c.col=j;prefs.cols[k]=j;savePrefs();renderLobby()};sw.appendChild(i)})}
-    }else{el.innerHTML=`<div class="empty"><b>J${k+1}</b>Appuie sur A<button class="chip addbot">🤖 + Mannequin</button></div>`;
+    }else{el.style.setProperty('--pc',PAL[k]);el.innerHTML=`<div class="empty"><b>J${k+1}</b><span class="join">Appuie sur <span class="key a">A</span></span><button class="chip addbot">🤖 Mannequin</button></div>`;
       el.querySelector('.addbot').onclick=()=>{join({type:'bot',i:0});const b=$('slots').querySelectorAll('.addbot')[0];if(uiF&&!document.body.contains(uiF))uiSet(b||$('bGo'))}}
     box.appendChild(el)}
   const tri=(prefs.game||'fight')==='trial';
-  if(tri){$('lobbyT').textContent='🏍️ Trial';box.querySelectorAll('.addbot').forEach(b=>b.hidden=true);const hum=slots.filter(c=>c.type!=='bot').length;
+  if(tri){$('lobbyT').textContent='🏍️ Trial';$('lobby').style.setProperty('--gc','#ffd60a');box.querySelectorAll('.addbot').forEach(b=>b.hidden=true);const hum=slots.filter(c=>c.type!=='bot').length;
     $('bGo').disabled=hum<1;$('lobbySub').textContent=hum<1?'Appuie sur A (ou F / K au clavier) pour rejoindre · pas de mannequins en trial':hum+' pilote'+(hum>1?'s':'')+' prêt'+(hum>1?'s':'')+' · START ou « Lancer »'}
-  else{$('lobbyT').textContent='🥊 Bagarre';$('bGo').disabled=slots.length<1;$('lobbySub').textContent=slots.length<1?'Appuie sur A (ou F / K au clavier) pour rejoindre':slots.length===1?'Entraînement en solo : tu réapparais à chaque chute · ajoute un mannequin pour un vrai combat':slots.length+' joueurs prêts · START ou « Lancer » pour commencer'}
+  else{$('lobbyT').textContent='🥊 Bagarre';$('lobby').style.setProperty('--gc','#ff2e63');$('bGo').disabled=slots.length<1;$('lobbySub').textContent=slots.length<1?'Appuie sur A (ou F / K au clavier) pour rejoindre':slots.length===1?'Entraînement en solo : tu réapparais à chaque chute · ajoute un mannequin pour un vrai combat':slots.length+' joueurs prêts · START ou « Lancer » pour commencer'}
   $('bMode').hidden=tri;$('bTeams').hidden=tri;
   refreshGm();refreshSize();refreshDyn();refreshFps();refreshCast();refreshWin();refreshTeams();refreshMus();
 }

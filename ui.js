@@ -53,7 +53,7 @@ const ICO={
  warn:P('M12 3l10 18H2zM12 10v5M12 18h.01'),
  file:P('M6 2.5h8l5 5v14H6zM14 2.5v5h5'),
  target:'<circle cx="12" cy="12" r="7.5"/>'+P('M12 2v5M12 17v5M2 12h5M17 12h5'),
- swords:P('M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5L13 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3'),
+ swords:P('M4 4l11 11M20 4L9 15M13 17l4-4M7 13l4 4M15.5 15.5l4.5 4.5M8.5 15.5L4 20'),
  bow:P('M5 3a18 18 0 0 1 0 18M5 3l14 9L5 21M5 12h15M17 9l3 3-3 3'),
  crown:P('M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'),
  user:'<circle cx="12" cy="8" r="4"/>'+P('M4 21a8 8 0 0 1 16 0'),
@@ -61,11 +61,12 @@ const ICO={
  cast:P('M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 12a9 9 0 0 1 9 9M2 16a5 5 0 0 1 5 5M2 20h.01'),
  phone:'<rect x="6" y="2" width="12" height="20" rx="2.2"/>'+P('M11 18h2'),
  grid:P('M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18'),
+ dpad:P('M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
  dot:'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>'
 };
 // symbole → icône (les plus longs d'abord : ❚❚ avant ❚)
 const EMO=[['❚❚','pause'],['▶','play'],['◀','tri-l'],['▲','tri-u'],['▼','tri-d'],['▾','chev-d'],['▴','chev-u'],['←','arrow-l'],['→','arrow-r'],['↑','arrow-u'],['↓','arrow-d'],['⬆','arrow-u'],
- ['✓','check'],['✔','check'],['✗','x'],['✕','x'],['✖','x'],['📷','camera'],['📸','camera'],['🔦','scan'],['🎮','pad'],['👻','eye-off'],['👁','eye'],['👆','pointer'],['🥊','glove'],['✏','pencil'],
+ ['✓','check'],['✔','check'],['✗','x'],['✕','x'],['✖','x'],['📷','camera'],['📸','camera'],['🔦','scan'],['🎮','pad'],['👻','eye-off'],['👁','eye'],['👆','pointer'],['🥊','swords'],['✏','pencil'],
  ['▬','platform'],['🏁','flag'],['📐','crop'],['🗑','trash'],['🏍','bike'],['🗺','map'],['🏠','home'],['■','block'],['▦','crate'],['💡','bulb'],['🪵','plank'],['💨','wind'],['◢','ramp'],['⚖','scale'],
  ['↔','move'],['⇄','swap'],['⇆','swap'],['💾','save'],['⚙','gear'],['⌨','keyboard'],['❚','pause'],['👥','users'],['➕','plus'],['＋','plus'],['－','minus'],['🤖','bot'],['❔','help'],['⛶','max'],['📲','install'],
  ['🗂','layers'],['🧱','wall'],['🔄','refresh'],['✋','hand'],['🖐','hand'],['↩','undo'],['🎉','spark'],['✨','spark'],['🍄','mush'],['▭','frame'],['⚠','warn'],['📄','file'],['🔫','target'],['⚔','swords'],
