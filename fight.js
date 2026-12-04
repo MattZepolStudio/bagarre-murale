@@ -923,7 +923,7 @@ function drawBg(){
    un tir, un coup ou une explosion pousse les coins ; tirer dans une corde la coupe. */
 const PH={it:6,g:2600,rope:34};
 function prPt(x,y,pin){return{x,y,px:x,py:y,pin:!!pin}}
-function mkProp(kind,x,y,w,h,ex){const o={kind,bw:w,bh:h,P:[prPt(x,y),prPt(x+w,y),prPt(x+w,y+h),prPt(x,y+h)],C:[],dead:false,hit:0,hp:60,ropes:[],...ex};
+function mkProp(kind,x,y,w,h,ex){const o={kind,sleep:true,still:0,bw:w,bh:h,P:[prPt(x,y),prPt(x+w,y),prPt(x+w,y+h),prPt(x,y+h)],C:[],dead:false,hit:0,hp:60,ropes:[],...ex};
   for(const[i,j]of[[0,1],[1,2],[2,3],[3,0],[0,2],[1,3]])o.C.push({i,j,l:Math.hypot(o.P[i].x-o.P[j].x,o.P[i].y-o.P[j].y)});propBox(o);o.lcx=o.cx;o.lcy=o.cy;return o}
 function addRope(o,ax,ay,tx,ty,att){const L=Math.hypot(tx-ax,ty-ay),n=clamp(Math.round(L/PH.rope),2,9),s=o.P.length;
   for(let k=0;k<=n;k++){const f=k/n;o.P.push(prPt(ax+(tx-ax)*f,ay+(ty-ay)*f,k===0))}
@@ -941,6 +941,8 @@ function buildProps(R){G.props=[];
     else{const w=clamp(r.w,30,90),h=clamp(r.h,24,70),o=mkProp('lamp',r.x+(r.w-w)/2,r.y,w,h,{hp:25,glow:Math.random()*7});
       const cx=r.x+r.w/2;addRope(o,cx,hangAnchor(cx,r.y),cx,r.y-12,[0,1]);G.props.push(o)}}
   G.prH=STEP/2;propsLists()}
+// au démarrage : on cale les objets sans leur donner de vitesse (sinon un léger chevauchement les fait sauter)
+function propsSettle(){if(!G.props||!G.props.length)return;const h=STEP/2;for(let n=0;n<40;n++){propsStep(h);for(const o of G.props)for(const q of o.P){q.px=q.x;q.py=q.y}}for(const o of G.props){propBox(o);o.lcx=o.cx;o.lcy=o.cy;o.lsp=0}propsLists()}
 function propBox(o){const P=o.P;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<4;i++){const q=P[i];if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y}
   o.x=x0;o.y=y0;o.w=x1-x0;o.h=y1-y0;o.cx=(P[0].x+P[2].x)/2;o.cy=(P[0].y+P[2].y)/2;o.ang=Math.atan2(P[1].y-P[0].y,P[1].x-P[0].x);
   const m=((o.ang%(PI/2))+PI/2)%(PI/2),off=Math.min(m,PI/2-m);o.up=off<.2;
@@ -963,37 +965,41 @@ function prEdgeV(o,e,t,dx,dy,dpx,dpy){const A=o.P[e],B=o.P[(e+1)%4],wa=1-t,wb=t,
 const PRT=[0,.5];
 function prWorldQ(o){for(let e=0;e<4;e++)for(const t of PRT){const A=o.P[e],B=o.P[(e+1)%4],v={x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t,px:A.px+(B.px-A.px)*t,py:A.py+(B.py-A.py)*t},x0=v.x,y0=v.y,p0=v.px,q0=v.py;
   prWorld(v);if(v.x!==x0||v.y!==y0||v.px!==p0)prEdgeV(o,e,t,v.x-x0,v.y-y0,v.px-p0,v.py-q0)}}
-function prCollide(a,b){if(a.x>b.x+b.w||b.x>a.x+a.w||a.y>b.y+b.h||b.y>a.y+a.h)return;
-  for(const[u,v]of[[a,b],[b,a]])for(let e=0;e<4;e++)for(const t of PRT){const A=u.P[e],B=u.P[(e+1)%4],x=A.x+(B.x-A.x)*t,y=A.y+(B.y-A.y)*t,r=inQuad(v,x,y);if(!r)continue;const d=r.d*.5;prEdge(u,e,t,r.nx*d,r.ny*d);prEdge(v,r.e,r.t,-r.nx*d,-r.ny*d);
+function prCollide(a,b){if(a.sleep&&b.sleep)return;if(a.x>b.x+b.w||b.x>a.x+a.w||a.y>b.y+b.h||b.y>a.y+a.h)return;
+  if(a.sleep&&(b.lsp||0)>60)wakeP(a);if(b.sleep&&(a.lsp||0)>60)wakeP(b);
+  for(const[u,v]of[[a,b],[b,a]])for(let e=0;e<4;e++)for(const t of PRT){const A=u.P[e],B=u.P[(e+1)%4],x=A.x+(B.x-A.x)*t,y=A.y+(B.y-A.y)*t,r=inQuad(v,x,y);if(!r)continue;const ku=u.sleep?0:v.sleep?1:.5,kv=v.sleep?0:u.sleep?1:.5;if(ku)prEdge(u,e,t,r.nx*r.d*ku,r.ny*r.d*ku);if(kv)prEdge(v,r.e,r.t,-r.nx*r.d*kv,-r.ny*r.d*kv);
     const rvx=((A.x-A.px)+(B.x-B.px))/2-((v.P[r.e].x-v.P[r.e].px)+(v.P[(r.e+1)%4].x-v.P[(r.e+1)%4].px))/2;if(Math.abs(r.ny)>.7){A.px+=rvx*.15;B.px+=rvx*.15}}}
 function propsStep(h){
   const g=PH.g*((G.mod&&G.mod.g)||1)*h*h,rt=h/(G.prH||h),L=G.props;G.prH=h;
-  for(const o of L){if(o.dead)continue;for(let i=0;i<o.P.length;i++){const q=o.P[i];if(q.pin||(o.gone&&i<4))continue;const vx=(q.x-q.px)*rt*.997,vy=(q.y-q.py)*rt*.997;q.px=q.x;q.py=q.y;q.x+=vx;q.y+=vy+g}}
+  for(const o of L){if(o.dead||o.sleep)continue;for(let i=0;i<o.P.length;i++){const q=o.P[i];if(q.pin||(o.gone&&i<4))continue;const vx=(q.x-q.px)*rt*.997,vy=(q.y-q.py)*rt*.997;q.px=q.x;q.py=q.y;q.x+=vx;q.y+=vy+g}}
   for(let it=0;it<PH.it;it++){
-    for(const o of L){if(o.dead)continue;for(const c of o.C){if(c.cut||(o.gone&&!c.rope))continue;const A=o.P[c.i],B=o.P[c.j],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1e-3;
+    for(const o of L){if(o.dead||o.sleep)continue;for(const c of o.C){if(c.cut||(o.gone&&!c.rope))continue;const A=o.P[c.i],B=o.P[c.j],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1e-3;
       if(c.rope&&d<c.l)continue;const wa=A.pin?0:c.att?.35:1,wb=B.pin?0:1,ws=wa+wb;if(!ws)continue;const df=(d-c.l)/d/ws;A.x+=dx*df*wa;A.y+=dy*df*wa;B.x-=dx*df*wb;B.y-=dy*df*wb}}
-    for(const o of L)if(!o.dead){if(!o.gone){prWorldQ(o);propBox(o)}if(it===PH.it-1)for(let i=4;i<o.P.length;i++)if(!o.P[i].pin)prWorld(o.P[i])}
+    for(const o of L)if(!o.dead&&!o.sleep){if(!o.gone){prWorldQ(o);propBox(o)}if(it===PH.it-1)for(let i=4;i<o.P.length;i++)if(!o.P[i].pin)prWorld(o.P[i])}
     for(let i=0;i<L.length;i++){const a=L[i];if(a.dead||a.gone)continue;for(let j=i+1;j<L.length;j++){const b=L[j];if(!b.dead&&!b.gone)prCollide(a,b)}
-      for(const s of G.sBlocks){if(a.x>s.x+s.w||s.x>a.x+a.w||a.y>s.y+s.h||s.y>a.y+a.h)continue;for(const[x,y]of[[s.x,s.y],[s.x+s.w,s.y],[s.x+s.w,s.y+s.h],[s.x,s.y+s.h]]){const r=inQuad(a,x,y);if(r)prEdge(a,r.e,r.t,-r.nx*r.d,-r.ny*r.d)}}}
+      if(!a.sleep)for(const s of G.sBlocks){if(a.x>s.x+s.w||s.x>a.x+a.w||a.y>s.y+s.h||s.y>a.y+a.h)continue;for(const[x,y]of[[s.x,s.y],[s.x+s.w,s.y],[s.x+s.w,s.y+s.h],[s.x,s.y+s.h]]){const r=inQuad(a,x,y);if(r)prEdge(a,r.e,r.t,-r.nx*r.d,-r.ny*r.d)}}}
   }
   // les cordes ne s'étirent pas : on remet chaque maillon à sa longueur depuis le point d'accroche
-  for(const o of L){if(o.dead)continue;for(const c of o.C){if(!c.rope||c.cut||c.att)continue;const A=o.P[c.i],B=o.P[c.j],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy);if(d>c.l*1.03){const s=c.l*1.03/d;B.x=A.x+dx*s;B.y=A.y+dy*s}}}
+  for(const o of L){if(o.dead||o.sleep)continue;for(const c of o.C){if(!c.rope||c.cut||c.att)continue;const A=o.P[c.i],B=o.P[c.j],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy);if(d>c.l*1.03){const s=c.l*1.03/d;B.x=A.x+dx*s;B.y=A.y+dy*s}}}
   for(const o of L)if(!o.dead&&!o.gone)propBox(o)}
-function propKick(o,x,y,vx,vy){if(!o||o.dead||o.gone)return;const h=G.prH||STEP/2;for(let i=0;i<4;i++){const q=o.P[i],d=Math.hypot(q.x-x,q.y-y),f=1.6/(1+d/(o.bw*.6));q.px-=vx*h*f;q.py-=vy*h*f}}
-function cutRope(o,c){if(c.cut)return;c.cut=true;o.hung=o.ropes.some(r=>!o.C.some(k=>k.cut&&k.rope&&(k.i>=r.s&&k.i<=r.s+r.n)));SFX.thunk();const A=o.P[c.i],B=o.P[c.j];for(let k=0;k<4;k++)G.parts.push({x:(A.x+B.x)/2,y:(A.y+B.y)/2,vx:rnd(-140,140),vy:rnd(-200,40),t:rnd(.3,.6),col:'#d9c08a',r:rnd(2,4)})}
+// objets endormis : ils restent exactement où on les a posés jusqu'à ce qu'on les touche
+function wakeP(o){if(!o||!o.sleep)return;o.sleep=false;o.still=0;for(const q of o.P){q.px=q.x;q.py=q.y}}
+function wakeAbove(o){for(const s of G.props)if(s!==o&&s.sleep&&!s.dead&&!s.gone&&s.x<o.x+o.w-2&&s.x+s.w>o.x+2&&Math.abs(s.y+s.h-o.y)<8)wakeP(s)}
+function propKick(o,x,y,vx,vy,soft){if(!o||o.dead||o.gone)return;if(o.sleep){if(soft)return;wakeP(o)}const h=G.prH||STEP/2;for(let i=0;i<4;i++){const q=o.P[i],d=Math.hypot(q.x-x,q.y-y),f=1.6/(1+d/(o.bw*.6));q.px-=vx*h*f;q.py-=vy*h*f}}
+function cutRope(o,c){if(c.cut)return;c.cut=true;wakeP(o);o.hung=o.ropes.some(r=>!o.C.some(k=>k.cut&&k.rope&&(k.i>=r.s&&k.i<=r.s+r.n)));SFX.thunk();const A=o.P[c.i],B=o.P[c.j];for(let k=0;k<4;k++)G.parts.push({x:(A.x+B.x)/2,y:(A.y+B.y)/2,vx:rnd(-140,140),vy:rnd(-200,40),t:rnd(.3,.6),col:'#d9c08a',r:rnd(2,4)})}
 const segX=(ax,ay,bx,by,cx,cy,dx,dy)=>{const r1=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax),r2=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax),r3=(dx-cx)*(ay-cy)-(dy-cy)*(ax-cx),r4=(dx-cx)*(by-cy)-(dy-cy)*(bx-cx);return r1*r2<=0&&r3*r4<=0};
 // une balle (de (x0,y0) à (x1,y1)) coupe-t-elle une corde ? (les cordes sont fines : on élargit un peu)
 function shotRopes(x0,y0,x1,y1){let hit=false;for(const o of G.props){if(o.dead)continue;for(const c of o.C){if(!c.rope||c.cut)continue;const A=o.P[c.i],B=o.P[c.j];
   if(segX(x0,y0,x1,y1,A.x-4,A.y,B.x-4,B.y)||segX(x0,y0,x1,y1,A.x+4,A.y,B.x+4,B.y)){cutRope(o,c);hit=true}}}return hit}
 function boxRopes(b){for(const o of G.props){if(o.dead)continue;for(const c of o.C){if(!c.rope||c.cut)continue;const A=o.P[c.i],B=o.P[c.j];if(ov(b,{x:Math.min(A.x,B.x)-3,y:Math.min(A.y,B.y)-3,w:Math.abs(A.x-B.x)+6,h:Math.abs(A.y-B.y)+6}))cutRope(o,c)}}}
-function propBreak(o){if(o.kind==='crate'){o.dead=true;for(let i=0;i<5;i++)woodChips(rnd(o.x,o.x+o.w),rnd(o.y,o.y+o.h),6,true);SFX.crack();G.shake=Math.max(G.shake,6);return}
+function propBreak(o){wakeAbove(o);if(o.kind==='crate'){o.dead=true;for(let i=0;i<5;i++)woodChips(rnd(o.x,o.x+o.w),rnd(o.y,o.y+o.h),6,true);SFX.crack();G.shake=Math.max(G.shake,6);return}
   o.gone=true;for(const c of o.C)if(c.att)c.cut=true;
   if(o.kind==='lamp'){for(let i=0;i<16;i++)G.parts.push({x:o.cx,y:o.cy,vx:rnd(-320,320),vy:rnd(-420,-40),t:rnd(.3,.7),col:i%3?'#fff3b0':'#9fd8ff',r:rnd(2,5)});SFX.crack()}
   else{for(let i=0;i<5;i++)woodChips(rnd(o.x,o.x+o.w),rnd(o.y,o.y+o.h),6,true);SFX.crack()}}
 function propsTick(dt){if(!G.props||!G.props.length)return;
   for(const o of G.props){o.lcx=o.cx;o.lcy=o.cy;o.hit=Math.max(0,o.hit-dt)}
   // poids des joueurs sur les planches suspendues et les caisses
-  for(const p of G.players){const r=p.platRef&&p.platRef.prop||p.blkRef&&p.blkRef.prop;if(!r||p.out||!p.onG)continue;propKick(r,p.x+p.w/2,r.y,0,25)}
+  for(const p of G.players){const r=p.platRef&&p.platRef.prop||p.blkRef&&p.blkRef.prop;if(!r||p.out||!p.onG)continue;propKick(r,p.x+p.w/2,r.y,0,25,true)}
   propsStep(dt/2);propsStep(dt/2);
   for(const o of G.props){if(o.dead)continue;const vx=(o.cx-o.lcx)/dt,vy=(o.cy-o.lcy)/dt,sp=Math.hypot(vx,vy);
     // les joueurs posés dessus suivent le mouvement
@@ -1003,6 +1009,7 @@ function propsTick(dt){if(!G.props||!G.props.length)return;
     else if(sp<60)o.hitP=null;
     if(!o.gone&&o.lsp>520&&sp<o.lsp*.45){if(o.kind==='lamp'&&!o.C.some(c=>c.att&&!c.cut))propBreak(o);else{puff(o.cx,o.y+o.h,'#c98a4b',5);SFX.thud();G.shake=Math.max(G.shake,o.kind==='plank'?7:3)}}
     o.lsp=sp;
+    if(!o.sleep&&!o.gone){if(sp>25)wakeAbove(o);if(sp<9){o.still+=dt;if(o.still>1.2){o.sleep=true;for(const q of o.P){q.px=q.x;q.py=q.y}}}else o.still=0}
     // un joueur qui fonce dans un objet penché le pousse
     if(!o.gone&&!o.up)for(const p of G.players)if(!p.out&&ov(p,o)&&Math.abs(p.vx)>60)propKick(o,p.x+p.w/2,p.y+p.h/2,p.vx*.06,-20);
     if(o.y>H+200)o.dead=true}
