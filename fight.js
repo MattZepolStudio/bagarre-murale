@@ -893,10 +893,9 @@ function drawGame0(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   ctx.save();if(G.shake>0&&!castMode())ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
   drawFans(G.fans,G.time);drawLevel();drawThemeBack();drawMoving();drawProps();drawDyn();
-  for(const it of G.items){if(it.k==='weapon'){const cx=it.x+20,cy=it.y+11,pl=.5+.5*Math.sin(G.time*6+it.x);ctx.strokeStyle=`rgba(255,255,255,${.25+.35*pl})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,26+pl*4,0,7);ctx.stroke();
-      const bob=it.vy===0?Math.sin(G.time*3+it.x)*3:0;ctx.save();ctx.translate(cx-12,cy-4+bob);ctx.scale(1.15,1.15);drawWeapon(it.wk,{col:'#fff',flash:0,ph:0});ctx.restore();
-      if(it.vy===0){ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText(WEAP[it.wk].n,cx,cy-30+bob)}}
-    else{ctx.fillStyle=Math.floor(it.t*4)%2?'#ff3322':'#cc1a10';rr(it.x+2,it.y,it.w-4,it.h,6);ctx.fill();ctx.fillStyle='#ffd23a';ctx.fillRect(it.x+2,it.y+10,it.w-4,5);ctx.fillRect(it.x+2,it.y+22,it.w-4,5)}}
+  {const cast=castMode();for(const it of G.items){if(it.k==='weapon'){const cx=it.x+20,cy=it.y+11,bob=it.vy===0?Math.sin(G.time*3+it.x)*2.5:0;ctx.save();if(!cast){ctx.shadowColor='rgba(255,255,255,.7)';ctx.shadowBlur=8}
+      ctx.translate(cx-10,cy-3+bob);ctx.scale(.85,.85);drawWeapon(it.wk,{col:'#fff',flash:0,ph:0});ctx.restore()}
+    else drawBarrel(it,cast)}}
   for(const m of G.mines){drawMineShape(m.x+m.w/2,m.y+m.h-4,1.05,m.arm>0||Math.floor(m.t*4)%2===0);if(m.arm<=0){ctx.globalAlpha=.25+.2*Math.sin(m.t*8);ctx.strokeStyle='#ff3b3b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(m.x+m.w/2,m.y,28,PI,0);ctx.stroke();ctx.globalAlpha=1}}
   for(const g of G.gren)drawGrenade(g.x,g.y,g.a,Math.floor(g.t*(g.t<.5?16:6))%2===1);
   ctx.lineCap='round';
@@ -1243,3 +1242,13 @@ function drawThemeFront2(){const th=G.theme;ctx.save();
   else if(th==='castle'){for(const b of G.balls){if(b.st!=='roll')continue;ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot);ctx.fillStyle='#3a3f4a';ctx.beginPath();ctx.arc(0,0,b.r*.8,0,7);ctx.fill();ctx.fillStyle='#c9d1dc';
       for(let i=0;i<10;i++){const a=i/10*PI*2;ctx.beginPath();ctx.moveTo(Math.cos(a-.18)*b.r*.75,Math.sin(a-.18)*b.r*.75);ctx.lineTo(Math.cos(a)*b.r*1.12,Math.sin(a)*b.r*1.12);ctx.lineTo(Math.cos(a+.18)*b.r*.75,Math.sin(a+.18)*b.r*.75);ctx.fill()}ctx.restore()}}
   ctx.restore()}
+
+// baril explosif, style néon : corps sombre, liseré corail, bandes, symbole danger, voyant qui clignote
+function drawBarrel(it,cast){const x=it.x+5,y=it.y+1,w=it.w-10,h=it.h-2,cx=x+w/2,blink=Math.floor(it.t*3)%2;ctx.save();
+  const g=ctx.createLinearGradient(x,0,x+w,0);g.addColorStop(0,'#3a1520');g.addColorStop(.45,'#5a1d2c');g.addColorStop(1,'#1a080d');ctx.fillStyle=g;rr(x,y+3,w,h-6,5);ctx.fill();
+  if(!cast){ctx.shadowColor='#ff2e63';ctx.shadowBlur=10}ctx.strokeStyle='#ff2e63';ctx.lineWidth=2.2;rr(x,y+3,w,h-6,5);ctx.stroke();ctx.shadowBlur=0;
+  ctx.strokeStyle='rgba(255,46,99,.6)';ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(cx,y+4,w/2-1,2.5,0,0,7);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x,y+h*.3);ctx.lineTo(x+w,y+h*.3);ctx.moveTo(x,y+h*.78);ctx.lineTo(x+w,y+h*.78);ctx.stroke();
+  const ty=y+h*.54;ctx.fillStyle='#ffd60a';ctx.beginPath();ctx.moveTo(cx,ty-7);ctx.lineTo(cx+7,ty+5);ctx.lineTo(cx-7,ty+5);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#1a080d';ctx.fillRect(cx-1,ty-3,2,5);ctx.fillRect(cx-1,ty+3,2,1.6);
+  ctx.fillStyle=blink?'#ff2e63':'#5a1d2c';if(!cast&&blink){ctx.shadowColor='#ff2e63';ctx.shadowBlur=8}ctx.beginPath();ctx.arc(cx,y+1.5,2.5,0,7);ctx.fill();ctx.restore()}
