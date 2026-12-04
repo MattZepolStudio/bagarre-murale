@@ -363,7 +363,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 09:10';
+const VERSION='2026-12-04 09:20';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -1482,7 +1482,7 @@ async function checkUpdate(){
     if(m&&m[1]>VERSION){newVer=m[1];$('bUpdate').textContent='⬆ Nouvelle version du '+fmtVer(newVer)+' : toucher pour mettre à jour';$('bUpdate').hidden=false;$('verLabel').textContent='Version du '+fmtVer(VERSION)+' (pas la dernière)'}
     else if(m){$('verLabel').textContent='Version du '+fmtVer(VERSION)+' ✓ à jour'}}catch(e){}
 }
-$('bUpdate').onclick=async()=>{$('bUpdate').textContent='Mise à jour…';try{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update();const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.reload()};
+$('bUpdate').onclick=async()=>{$('bUpdate').textContent='Mise à jour…';try{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update();const k=await caches.keys();await Promise.all(k.map(n=>caches.delete(n)))}catch(e){}location.replace(location.pathname+'?maj='+Date.now())};
 checkUpdate();setInterval(()=>{if(mode==='menu')checkUpdate()},120000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode==='menu')checkUpdate()});
 window.__bm={get G(){return G},startMatch,slots:()=>slots,join,setMode,map,usePhoto,WEAP};
