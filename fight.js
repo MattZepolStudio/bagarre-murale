@@ -543,6 +543,9 @@ function ragStep(p,dt){
     if(!alive)for(const q of R)ragCollide(q,p.nearP,p.nearB);else for(let i=1;i<R.length;i++)ragCollide(R[i],p.nearP,p.nearB);
   }
   if(alive){const t=ragTargets(p);if(p.down>0){const fy=p.y+p.h-9*(p.K||1);R[0].x+=(t[0][0]-R[0].x)*.5;R[0].y+=(fy-R[0].y)*.25}else{R[0].x=t[0][0];R[0].y+=(t[0][1]-R[0].y)*(p.getup>0?.35:1)}}
+  // les os ne s'étirent jamais : on remet chaque membre à sa longueur, du bassin vers les mains et les pieds
+  {const K=p.K||1;for(let i=0;i<10;i++){const[a,b,l0]=RC[i],l=l0*K*1.04,A=R[a],B=R[b],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy);
+    if(d>l){const s=l/d,nx=A.x+dx*s,ny=A.y+dy*s;B.px+=nx-B.x;B.py+=ny-B.y;B.x=nx;B.y=ny}}}
 }
 function ragCollide(q,PL,BL){PL=PL||G.plats;BL=BL||G.blocks;
   const fr=()=>{q.px=q.x-(q.x-q.px)*.6};
