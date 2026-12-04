@@ -41,7 +41,7 @@ function spawnPts(){
   const solid=[...G.blocks,...G.lava,...G.spikes];
   const KS=csNow(),free=(x,y)=>{const r={x:x-20*KS,y:y-8-66*KS,w:40*KS,h:66*KS};if(r.x<(G.wl??0)+40||r.x+r.w>(G.wr??W)-40||r.y<10)return false;return!solid.some(o=>ov(r,{x:o.x-6,y:o.y-4,w:o.w+12,h:o.h+8}))};
   const c=[];
-  for(const r of [...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40)){for(const f of[.5,.3,.7,.15,.85]){const pt={x:r.x+r.w*f,y:r.y};if(free(pt.x,pt.y)){c.push(pt);break}}}
+  for(const r of [...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40)){for(const f of[.5,.3,.7,.15,.85]){const pt={x:r.x+r.w*f,y:PY(r,r.x+r.w*f)};if(free(pt.x,pt.y)){c.push(pt);break}}}
   if(G.floor)for(const f of[.15,.38,.62,.85,.05,.27,.5,.73,.95,.1,.2,.32,.44,.56,.68,.8,.9]){const pt={x:W*f,y:GY(W*f)};if(free(pt.x,pt.y))c.push(pt);if(c.length>=8)break}
   if(!c.length){for(let y=H*.3;y<H-60&&!c.length;y+=40)for(let x=120;x<W-120;x+=80)if(free(x,y)){c.push({x,y:y});if(c.length>=2)break}}
   if(!c.length)c.push({x:W*.3,y:H*.6},{x:W*.7,y:H*.6});
@@ -188,13 +188,14 @@ function physics(p,dt,frozen){
   {const feet=p.y+p.h,step=30*K;for(const o of propRamps()){if(p.x+p.w<o.x||p.x>o.x+o.w||feet<o.y||p.y>o.y+o.h)continue;
     const lead=p.vx>0?p.x+p.w-2:p.x+2,s=quadSpan(o,lead);if(!s||s.b<p.y+4||s.t>feet-step)continue;const s0=quadSpan(o,p.x+p.w/2);if(s0&&s0.t>=feet-step&&s0.t<=feet+2)continue;
     p.x=ox;if(Math.abs(p.vx)>500)propKick(o,p.x+p.w/2,p.y+p.h/2,p.vx*.25,-80);p.vx=p.st>0?-p.vx*.4:0;p.dash=0}}
-  const prevB=p.y+p.h;p.y+=p.vy*dt;if(G.wt!=null&&p.y<G.wt){p.y=G.wt;if(p.vy<0)p.vy=0}const was=p.onG;p.onG=false;p.onPlat=false;p.platRef=null;p.blkRef=null;
+  const prevB=p.y+p.h;p.y+=p.vy*dt;if(G.wt!=null&&p.y<G.wt){p.y=G.wt;if(p.vy<0)p.vy=0}const was=p.onG,lastPlat=p.platRef;p.onG=false;p.onPlat=false;p.platRef=null;p.blkRef=null;
   const land=y=>{p.y=y-p.h;p.wc=0;if(p.st>0&&p.vy>650*K){p.vy=-p.vy*.35;puff(p.x+p.w/2,y,'#fff',5)}else{if(!was&&p.vy>500){puff(p.x+p.w/2,y,'#fff',4);p.land=.1}p.vy=0;p.onG=true;p.air=0;p.airDash=false}};
   for(const b of G.blocks)if(ov(p,b)){if(p.vy>0&&prevB<=b.y+12){land(b.y);if(b.P)p.blkRef={prop:b}}else if(p.vy<0){p.y=b.y+b.h;p.vy=0}}
   for(const o of propRamps()){const xc=p.x+p.w/2,s=quadSpan(o,xc);if(!s)continue;const feet=p.y+p.h;
     if(p.vy>=0&&feet>=s.t&&(prevB<=s.t+14||(was&&p.st<=0&&feet<=s.t+24*K))&&p.y<s.b){land(s.t);if(p.onG)p.blkRef={prop:o}}
     else if(p.vy<0&&p.y<s.b&&p.y>s.t&&feet>s.b){p.y=s.b;p.vy=0}}
-  if(p.vy>=0&&p.drop<=0)for(const r of G.plats){if(p.x+p.w>r.x+2&&p.x<r.x+r.w-2&&prevB<=r.y+1&&p.y+p.h>=r.y){land(r.y);if(p.onG){p.onPlat=true;p.platRef=r}}}
+  if(p.vy>=0&&p.drop<=0)for(const r of G.plats){if(p.x+p.w>r.x+2&&p.x<r.x+r.w-2){const feet=p.y+p.h,yy=PY(r,p.x+p.w/2),sl=r.ty?Math.abs(r.ty/r.w)*(Math.abs(p.vx)*dt+p.w):0;
+    if((feet>=yy&&prevB<=yy+1+sl)||(r.ty&&was&&lastPlat===r&&p.st<=0&&Math.abs(feet-yy)<=24*K)){land(yy);if(p.onG){p.onPlat=true;p.platRef=r}}}}
   if(G.floor){const g=GY(p.x+p.w/2);if(p.vy>=0&&(p.y+p.h>=g||(was&&!p.onG&&p.st<=0&&p.y+p.h>=g-22*p.K)))land(g)}
   p.wallSide=0;
   if(!p.onG){if(G.wl!=null&&p.x<=G.wl+2)p.wallSide=-1;if(G.wr!=null&&p.x+p.w>=G.wr-2)p.wallSide=1}
@@ -307,7 +308,7 @@ function updArrows(dt){
     {const s=stalAt(tx,ty);if(s){a.done=true;stalDrop(s,a.vx*.1);continue}}
     {const pr=propAt(tx,ty)||((s=>s&&s.P?s:null)(solidAt({x:tx-2,y:ty-2,w:4,h:4})));if(pr){a.done=true;puff(tx,ty,'#c98a4b',4);const l=Math.hypot(a.vx,a.vy)||1;propKick(pr,tx,ty,a.vx/l*260,a.vy/l*260);damageBrk(pr,a.dmg*.6,tx,ty);SFX.thunk();continue}}
     const so=solidAt({x:tx-2,y:ty-2,w:4,h:4});if(so){a.stuck=4;damageBrk(so,a.dmg*.6,tx,ty);SFX.thunk();continue}
-    if(a.vy>0)for(const r of G.plats)if(tx>r.x&&tx<r.x+r.w&&py<=r.y&&ty>=r.y){a.stuck=4;a.y-=ty-r.y;SFX.thunk();break}
+    if(a.vy>0)for(const r of G.plats){const yy=PY(r,tx);if(tx>r.x&&tx<r.x+r.w&&py<=yy&&ty>=yy){a.stuck=4;a.y-=ty-yy;SFX.thunk();break}}
     if(a.stuck)continue;
     if(G.floor&&ty>=GY(tx)){a.stuck=4;a.y-=ty-GY(tx);SFX.thunk();continue}
     if((G.wl!=null&&a.x<G.wl)||(G.wr!=null&&a.x>G.wr)){a.stuck=4;a.x=clamp(a.x,G.wl??a.x,G.wr??a.x);SFX.thunk();continue}
@@ -323,7 +324,7 @@ function solidAt(o){for(const b of G.blocks)if(ov(o,b))return b;return null}
 function platAt(o){for(const r of G.plats)if(ov(o,{x:r.x,y:r.y-2,w:r.w,h:Math.max(6,r.h)}))return r;return null}
 function bounceY(o,prevB){
   for(const b of G.blocks)if(ov(o,b)){if(o.vy>0&&prevB<=b.y+10){o.y=b.y-o.h;return true}else if(o.vy<0){o.y=b.y+b.h;o.vy=-o.vy*.3;return false}}
-  if(o.vy>0)for(const r of G.plats)if(o.x+o.w>r.x&&o.x<r.x+r.w&&prevB<=r.y+1&&o.y+o.h>=r.y){o.y=r.y-o.h;return true}
+  if(o.vy>0)for(const r of G.plats){const yy=PY(r,o.x+o.w/2),sl=r.ty?Math.abs(r.ty/r.w)*o.w:0;if(o.x+o.w>r.x&&o.x<r.x+r.w&&prevB<=yy+1+sl&&o.y+o.h>=yy){o.y=yy-o.h;return true}}
   if(G.floor){const g=GYmin(o.x,o.x+o.w);if(o.y+o.h>=g){o.y=g-o.h;return true}}
   return false;
 }
@@ -348,7 +349,7 @@ function updGren(dt){
 function updBul(dt){
   for(const b of G.bul){
     const oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.t-=dt;const o={x:b.x-6,y:b.y-3,w:12,h:6};
-    if(G.plats.some(r=>(oy-r.y)*(b.y-r.y)<0&&b.x>r.x&&b.x<r.x+r.w)){b.done=true;puff(b.x,b.y,'#ffd23a',4);continue}
+    if(G.plats.some(r=>{const yy=PY(r,b.x);return(oy-yy)*(b.y-yy)<0&&b.x>r.x&&b.x<r.x+r.w})){b.done=true;puff(b.x,b.y,'#ffd23a',4);continue}
     shotRopes(b.x-b.vx*dt,oy,b.x,b.y);
     {const s=stalAt(b.x,b.y);if(s){b.done=true;stalDrop(s,b.vx*.15);continue}}
     {const so=solidAt(o)||propAt(b.x,b.y);if(so){b.done=true;puff(b.x,b.y,'#ffd23a',5);if(so.P){const l=Math.hypot(b.vx,b.vy)||1;propKick(so,b.x,b.y,b.vx/l*(b.kb*.5+120),b.vy/l*(b.kb*.5+120)-60);so.hit=.12}damageBrk(so,b.dmg,b.x,b.y);continue}}
@@ -567,7 +568,7 @@ function ragCollide(q,PL,BL){PL=PL||G.plats;BL=BL||G.blocks;
   const fr=()=>{q.px=q.x-(q.x-q.px)*.6};
   if(G.floor){const g=GY(q.x)-3;if(q.y>g){const gp=GY(q.px)-3;if(q.py<=gp+6||q.y-g<14){q.y=g;fr()}else{q.x=q.px;q.y=Math.min(q.y,gp)}}}
   if(G.wl!=null&&q.x<G.wl)q.x=G.wl;if(G.wr!=null&&q.x>G.wr)q.x=G.wr;
-  for(const r of PL)if(q.x>r.x&&q.x<r.x+r.w&&q.py<=r.y-2&&q.y>r.y-3){q.y=r.y-3;fr()}
+  for(const r of PL){const yy=PY(r,q.x);if(q.x>r.x&&q.x<r.x+r.w&&q.py<=yy-2&&q.y>yy-3){q.y=yy-3;fr()}}
   for(const b of BL)if(q.x>b.x&&q.x<b.x+b.w&&q.y>b.y&&q.y<b.y+b.h){const dt=q.y-b.y,db=b.y+b.h-q.y,dl=q.x-b.x,dr=b.x+b.w-q.x,m=Math.min(dt,db,dl,dr);
     if(m===dt){q.y=b.y;fr()}else if(m===db)q.y=b.y+b.h;else if(m===dl)q.x=b.x;else q.x=b.x+b.w}
 }
@@ -845,7 +846,7 @@ function drawDyn(){
 let lvlCache=null,lvlKey='';
 function drawStaticLevel(c){
   c.shadowColor='#7df';c.shadowBlur=14;
-  for(const r of G.sPlats){if(r.inv)continue;c.fillStyle='rgba(120,220,255,.07)';c.fillRect(r.x,r.y,r.w,r.h);c.strokeStyle='rgba(190,245,255,.95)';c.lineWidth=5;c.beginPath();c.moveTo(r.x,r.y);c.lineTo(r.x+r.w,r.y);c.stroke()}
+  for(const r of G.sPlats){if(r.inv)continue;const e=r.ty||0;c.fillStyle='rgba(120,220,255,.07)';c.beginPath();c.moveTo(r.x,r.y);c.lineTo(r.x+r.w,r.y+e);c.lineTo(r.x+r.w,r.y+e+r.h);c.lineTo(r.x,r.y+r.h);c.closePath();c.fill();c.strokeStyle='rgba(190,245,255,.95)';c.lineWidth=5;c.beginPath();c.moveTo(r.x,r.y);c.lineTo(r.x+r.w,r.y+e);c.stroke()}
   c.shadowColor='#fa6';
   for(const b of G.sBlocks){if(b.inv)continue;c.fillStyle='rgba(255,170,90,.06)';c.fillRect(b.x,b.y,b.w,b.h);c.strokeStyle='rgba(255,200,140,.9)';c.lineWidth=4;c.strokeRect(b.x,b.y,b.w,b.h)}
   c.shadowColor='#fff';c.fillStyle='#f4f8ff';for(const sp of G.spikes){if(sp.inv)continue;const o=ctx;ctx=c;spikesPath(sp.x,sp.y,sp.w,sp.h);ctx=o;c.fill()}
@@ -958,7 +959,7 @@ function prFr(q,k){q.px=q.x-(q.x-q.px)*k}
 function prWorld(q){
   if(G.floor){const gy=GY(q.x);if(q.y>gy){q.y=gy;prFr(q,.55)}}
   if(G.wl!=null&&q.x<G.wl){q.x=G.wl;prFr(q,.6)}if(G.wr!=null&&q.x>G.wr){q.x=G.wr;prFr(q,.6)}if(G.wt!=null&&q.y<G.wt)q.y=G.wt;
-  for(const r of G.sPlats)if(q.x>r.x&&q.x<r.x+r.w&&q.py<=r.y+1.5&&q.y>r.y){q.y=r.y;prFr(q,.55)}
+  for(const r of G.sPlats){const yy=PY(r,q.x);if(q.x>r.x&&q.x<r.x+r.w&&q.py<=yy+1.5&&q.y>yy){q.y=yy;prFr(q,.55)}}
   for(const b of G.sBlocks)if(q.x>b.x&&q.x<b.x+b.w&&q.y>b.y&&q.y<b.y+b.h){const dt=q.y-b.y,db=b.y+b.h-q.y,dl=q.x-b.x,dr=b.x+b.w-q.x,m=Math.min(dt,db,dl,dr);
     if(m===dt){q.y=b.y;prFr(q,.55)}else if(m===db)q.y=b.y+b.h;else if(m===dl)q.x=b.x;else q.x=b.x+b.w}}
 // pousse le bord e du quadrilatère o (au point t) de (dx,dy)
@@ -1048,7 +1049,7 @@ function lampArt(w,h,t){const fl=.85+Math.sin(t*13)*.05+(Math.sin(t*37)>.97?-.4:
    au mur, cette lumière projetée éclaire vraiment le meuble réel sous la lampe. */
 function raySegs(skip){const S=[];const add=(ax,ay,bx,by)=>S.push([ax,ay,bx,by]);
   if(G.floor){const F=fpWorld();for(let i=0;i<F.length-1;i++)add(F[i][0],F[i][1],F[i+1][0],F[i+1][1])}
-  for(const r of G.plats)add(r.x,r.y,r.x+r.w,r.y);
+  for(const r of G.plats)add(r.x,r.y,r.x+r.w,r.y+(r.ty||0));
   for(const b of G.sBlocks){add(b.x,b.y,b.x+b.w,b.y);add(b.x,b.y,b.x,b.y+b.h);add(b.x+b.w,b.y,b.x+b.w,b.y+b.h)}
   for(const o of G.props||[]){if(o===skip||o.dead||o.gone)continue;for(let e=0;e<4;e++){const A=o.P[e],B=o.P[(e+1)%4];add(A.x,A.y,B.x,B.y)}}
   if(G.wl!=null)add(G.wl,0,G.wl,H);if(G.wr!=null)add(G.wr,0,G.wr,H);return S}
@@ -1079,7 +1080,7 @@ function stalTick(dt){if(!G.stal)return;const g=2200*((G.mod&&G.mod.g)||1);
     const tip={x:s.x+s.w*.3,y:s.y+s.h*.5,w:s.w*.4,h:s.h*.5};
     for(const p of G.players)if(!p.out&&p.dead<=0&&!s.hitP.has(p)&&ov(tip,p)){s.hitP.add(p);hurt(p,30,Math.sign(p.x+p.w/2-(s.x+s.w/2))*.3||.1,.4,420,'#dfe7f5');stalShatter(s);break}
     if(s.st!=='fall')continue;const tx=s.x+s.w/2,ty=s.y+s.h;
-    if((G.floor&&ty>=GY(tx))||ty>H+40||G.plats.some(r=>tx>r.x&&tx<r.x+r.w&&ty>=r.y&&ty-s.vy*dt<=r.y+2)||G.blocks.some(b=>tx>b.x&&tx<b.x+b.w&&ty>=b.y&&ty<b.y+b.h)){if(ty>H+40)s.st='gone';else stalShatter(s)}}}
+    if((G.floor&&ty>=GY(tx))||ty>H+40||G.plats.some(r=>{const yy=PY(r,tx);return tx>r.x&&tx<r.x+r.w&&ty>=yy&&ty-s.vy*dt<=yy+2})||G.blocks.some(b=>tx>b.x&&tx<b.x+b.w&&ty>=b.y&&ty<b.y+b.h)){if(ty>H+40)s.st='gone';else stalShatter(s)}}}
 function drawStal(){if(!G.stal||!G.stal.length)return;ctx.save();ctx.shadowColor='#fff';ctx.shadowBlur=castMode&&castMode()?0:8;ctx.fillStyle='#f4f8ff';
   for(const s of G.stal){if(s.st==='gone'||(s.inv&&s.st==='hang'))continue;ctx.save();ctx.translate(s.x+s.w/2,s.y+s.h/2);if(s.rot)ctx.rotate(s.rot);ctx.beginPath();ctx.moveTo(-s.w/2,-s.h/2);ctx.lineTo(s.w/2,-s.h/2);ctx.lineTo(0,s.h/2);ctx.closePath();ctx.fill();ctx.restore()}
   ctx.restore()}

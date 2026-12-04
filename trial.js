@@ -9,7 +9,7 @@ function trialTerrain(){
   const S=[],m=map(),R=m.rects.map(wr);const add=(ax,ay,bx,by,one)=>S.push({ax,ay,bx,by,one});
   if(m.floor){const P=fpWorld();for(let i=0;i<P.length-1;i++)add(P[i][0],P[i][1],P[i+1][0],P[i+1][1],false)}
   for(const r of R){
-    if(r.t==='p')add(r.x,r.y,r.x+r.w,r.y,true);
+    if(r.t==='p')add(r.x,r.y,r.x+r.w,r.y+(r.ty||0),true);
     else if(r.t==='b'||r.t==='d'){add(r.x,r.y,r.x+r.w,r.y);add(r.x+r.w,r.y,r.x+r.w,r.y+r.h);add(r.x+r.w,r.y+r.h,r.x,r.y+r.h);add(r.x,r.y+r.h,r.x,r.y)}
     else if(r.t==='r'){const d=r.dir===-1?-1:1;if(d>0){add(r.x,r.y+r.h,r.x+r.w,r.y);add(r.x+r.w,r.y,r.x+r.w,r.y+r.h)}else{add(r.x,r.y,r.x+r.w,r.y+r.h);add(r.x,r.y+r.h,r.x,r.y)}add(r.x,r.y+r.h,r.x+r.w,r.y+r.h)}}
   // éléments qui bougent : bascules et plateformes mobiles

@@ -61,6 +61,7 @@ const ICO={
  cast:P('M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 12a9 9 0 0 1 9 9M2 16a5 5 0 0 1 5 5M2 20h.01'),
  phone:'<rect x="6" y="2" width="12" height="20" rx="2.2"/>'+P('M11 18h2'),
  grid:P('M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18'),
+ 'rot-l':P('M4 4.5v5.5h5.5M4.6 10A8 8 0 1 1 6.3 17.6'),'rot-r':P('M20 4.5v5.5h-5.5M19.4 10A8 8 0 1 0 17.7 17.6'),
  dpad:P('M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
  dot:'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>'
 };
@@ -70,7 +71,7 @@ const EMO=[['❚❚','pause'],['▶','play'],['◀','tri-l'],['▲','tri-u'],['�
  ['▬','platform'],['🏁','flag'],['📐','crop'],['🗑','trash'],['🏍','bike'],['🗺','map'],['🏠','home'],['■','block'],['▦','crate'],['💡','bulb'],['🪵','plank'],['💨','wind'],['◢','ramp'],['⚖','scale'],
  ['↔','move'],['⇄','swap'],['⇆','swap'],['💾','save'],['⚙','gear'],['⌨','keyboard'],['❚','pause'],['👥','users'],['➕','plus'],['＋','plus'],['－','minus'],['🤖','bot'],['❔','help'],['⛶','max'],['📲','install'],
  ['🗂','layers'],['🧱','wall'],['🔄','refresh'],['✋','hand'],['🖐','hand'],['↩','undo'],['🎉','spark'],['✨','spark'],['🍄','mush'],['▭','frame'],['⚠','warn'],['📄','file'],['🔫','target'],['⚔','swords'],
- ['🏹','bow'],['👑','crown'],['👤','user'],['🏆','trophy'],['📡','cast'],['📱','phone'],['🔧','gear'],['🪝','plank'],['⚡','spark'],['🔥','warn'],['💥','spark'],['🎯','target'],['⏱','refresh'],['🌋','warn'],['🧲','target'],['🙂','user']];
+ ['🏹','bow'],['👑','crown'],['👤','user'],['🏆','trophy'],['📡','cast'],['📱','phone'],['🔧','gear'],['🪝','plank'],['⚡','spark'],['🔥','warn'],['💥','spark'],['🎯','target'],['⏱','refresh'],['🌋','warn'],['🧲','target'],['🙂','user'],['↶','rot-l'],['↷','rot-r']];
 const MAP=new Map(EMO),RE=new RegExp('('+EMO.map(e=>e[0].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')\\uFE0F?','gu'),STRAY=/️|‍/g;
 window.icon=n=>`<svg class="ic ic-${n}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function sprite(){if(document.getElementById('icoSprite'))return;const d=document.createElement('div');d.id='icoSprite';d.style.display='none';

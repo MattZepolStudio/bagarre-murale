@@ -390,8 +390,13 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 .gmc.poster.pfocus b{color:#fff}
 .gmc.poster.on:not(.pfocus){box-shadow:0 0 0 1px color-mix(in srgb,var(--gc) 60%,transparent)}
 .gmc:not(.poster).pfocus{transform:translateY(-3px);animation:none}
+
+#selpanel .padw{display:flex;flex-direction:column;gap:4px}
+#selpanel .tilt{display:grid;grid-template-columns:42px 42px 42px;gap:4px;align-items:center}
+#selpanel .tilt button{height:34px;padding:0;justify-content:center;font-size:18px;border-radius:9px;border-color:rgba(0,240,255,.45)}
+#selpanel .tilt b{text-align:center;font-family:var(--f-disp);font-size:13px;color:var(--acc)}
 </style>
-<script src="ui.js?v=5"></script>
+<script src="ui.js?v=6"></script>
 </head>
 <body>
 <div class="ask" id="ask" hidden><div><b id="askT"></b><div class="r"><input id="askI" autocomplete="off" enterkeyhint="done"><button id="askOk" class="on">OK</button><button id="askNo">✕</button></div></div></div>
@@ -444,10 +449,11 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 </div>
 <div id="gatebar" hidden><b>🏁 Trial</b><span>glisse la moto et les lignes</span><button id="gAdd">＋ Passage</button><button id="gDel">－ Passage</button><button id="gAuto">Auto</button><button id="gOk" class="pri">OK</button></div>
 <div id="selpanel" class="r" hidden>
+  <div class="padw"><div class="tilt" id="tiltRow"><button data-n="tl" aria-label="Pencher à gauche">↶</button><b id="tiltVal">0°</b><button data-n="tr" aria-label="Pencher à droite">↷</button></div>
   <div class="pad">
     <span></span><button data-n="u">▲</button><span></span>
     <button data-n="l">◀</button><button data-n="d">▼</button><button data-n="r">▶</button>
-  </div>
+  </div></div>
   <div class="col">
     <button id="nMode">Mode : Bouger</button>
     <button id="sType">Type</button>
@@ -563,7 +569,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 18:05';
+const VERSION='2026-12-04 18:20';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -600,7 +606,9 @@ function fpWorld(){const p=floorPts();if(p!==fpRef||fpSeen!==fpVer||fpH!==H){fpR
 function GY(x){const P=fpWorld();if(x<=P[0][0])return P[0][1];for(let i=1;i<P.length;i++){const[a,b]=P[i-1],[c,d]=P[i];if(x<=c){if(c-a<.001)return Math.min(b,d);return b+(d-b)*(x-a)/(c-a)}}return P[P.length-1][1]}
 function GYmin(x0,x1){let m=Math.min(GY(x0),GY(x1),GY((x0+x1)/2));for(const[x,y]of fpWorld())if(x>x0&&x<x1)m=Math.min(m,y);return m}
 const FY=()=>GY(W/2);
-const wr=r=>({x:r.x*W,y:r.y*H,w:r.w*W,h:r.h*H,t:r.t,inv:!!r.inv,dir:r.dir,hk:r.hk});
+const wr=r=>({x:r.x*W,y:r.y*H,w:r.w*W,h:r.h*H,t:r.t,inv:!!r.inv,dir:r.dir,hk:r.hk,ty:r.ty?r.ty*H:0});
+// hauteur du dessus d'une plateforme (penchée ou non) à l'abscisse x
+const PY=(r,x)=>r.ty?r.y+Math.min(1,Math.max(0,(x-r.x)/r.w))*r.ty:r.y;
 
 /* ---------- joueurs (préférences) ---------- */
 const PAL=['#00f0ff','#ff2e63','#ffd60a','#9d4edd','#4dff6a','#ff9a2e','#ff5cf0','#ffffff'];
@@ -972,10 +980,10 @@ function updSel(){
   const p=$('selpanel'),R=map().rects;if(wiz){p.hidden=true;wizRender();return}
   if(mode!=='editor'||sel<0||!R[sel]||(edView==='photo'&&phStep==='corners')){p.hidden=true;return}
   p.hidden=false;const r=wr(R[sel]);p.className=r.x+r.w/2<W*.55?'r':'l';
-  $('sType').textContent='Type : '+(R[sel].hk==='lamp'?'Lampe':TYPES[R[sel].t].n);$('sFlip').hidden=R[sel].t!=='r'&&R[sel].t!=='s';$('sVis').textContent=R[sel].inv?'👻 Invisible':'👁 Visible';$('sVis').classList.toggle('on',!!R[sel].inv);
+  $('sType').textContent='Type : '+(R[sel].hk==='lamp'?'Lampe':TYPES[R[sel].t].n);$('sFlip').hidden=R[sel].t!=='r'&&R[sel].t!=='s';{const isP=R[sel].t==='p';$('tiltRow').hidden=!isP;if(isP){const r=wr(R[sel]);$('tiltVal').textContent=Math.round(Math.atan2(r.ty,r.w)*180/Math.PI)+'°'}}$('sVis').textContent=R[sel].inv?'👻 Invisible':'👁 Visible';$('sVis').classList.toggle('on',!!R[sel].inv);
   $('nMode').textContent=nmode==='move'?'Mode : Bouger':nmode==='grow'?'Mode : Agrandir':'Mode : Rétrécir';
 }
-function hitRect(p){const R=map().rects;for(let i=R.length-1;i>=0;i--){const r=wr(R[i]);const pad=Math.max(8,34-r.h/2);if(p.x>r.x-10&&p.x<r.x+r.w+10&&p.y>r.y-pad&&p.y<r.y+r.h+pad)return i}return -1}
+function hitRect(p){const R=map().rects;for(let i=R.length-1;i>=0;i--){const r=wr(R[i]);const pad=Math.max(8,34-r.h/2),y=r.ty?PY(r,p.x):r.y;if(p.x>r.x-10&&p.x<r.x+r.w+10&&p.y>y-pad&&p.y<y+r.h+pad)return i}return -1}
 // caisses : toujours la même taille (carrées, à l'échelle des personnages) ; la zone tracée est remplie de caisses empilées
 const crateSz=()=>Math.round(46*csNow());
 // surface la plus proche sous [x0,x1] à partir de y (plateforme, bloc, caisse, sol), pour empiler automatiquement
@@ -1065,6 +1073,7 @@ cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',end
 let phFade=0;cv.addEventListener('pointerup',()=>{clearTimeout(phFade);phFade=setTimeout(()=>{$('phtop').style.opacity=1},2500)});
 function nudge(d){
   if(sel<0||!map().rects[sel])return;if(nmode!=='move'&&map().rects[sel].t==='d'){toast('Les caisses gardent toujours la même taille');return}const r=wr(map().rects[sel]),s=2;let{x,y,w,h}=r;
+  if(d==='tl'||d==='tr'){const R0=map().rects[sel];if(R0.t!=='p')return;const ty=(R0.ty||0)*H+(d==='tr'?4:-4),mx=w*.9;R0.ty=Math.abs(ty)<2?0:clamp(ty,-mx,mx)/H;save();updSel();return}
   if(nmode==='move'){if(d==='l')x-=s;if(d==='r')x+=s;if(d==='u')y-=s;if(d==='d')y+=s}
   // taille : la flèche choisit la face qui bouge (▲ le dessus, ▼ le dessous, ◀ la gauche, ▶ la droite)
   else{const g=nmode==='grow'?1:-1;
@@ -1096,6 +1105,8 @@ function drawShape(r,on,alpha){
     if(on){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(r.x,r.y,r.w,r.h)}return}
   if(r.t==='d'){ctx.globalAlpha=alpha!==undefined?.6:1;crateArt(r,1,false,false);ctx.globalAlpha=1;if(on){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.strokeRect(r.x,r.y,r.w,r.h)}return}
   if(r.t==='s'){spikesPath(r.x,r.y,r.w,r.h,r.dir);ctx.fillStyle=`rgba(${c},${on?.9:.7})`;ctx.fill();ctx.strokeStyle=on?'#2ef2ff':`rgba(${c},.4)`;ctx.lineWidth=on?3:1;ctx.strokeRect(r.x,r.y,r.w,r.h);return}
+  if(r.t==='p'&&r.ty){const q=[[r.x,r.y],[r.x+r.w,r.y+r.ty],[r.x+r.w,r.y+r.ty+r.h],[r.x,r.y+r.h]];ctx.beginPath();q.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
+    ctx.fillStyle=`rgba(${c},${on?.45:alpha||.25})`;ctx.fill();ctx.strokeStyle=`rgb(${c})`;ctx.lineWidth=on?5:3;ctx.stroke();ctx.lineWidth=on?8:6;ctx.beginPath();ctx.moveTo(r.x,r.y);ctx.lineTo(r.x+r.w,r.y+r.ty);ctx.stroke();return}
   ctx.fillStyle=`rgba(${c},${on?.45:alpha||.25})`;ctx.fillRect(r.x,r.y,r.w,r.h);
   ctx.strokeStyle=`rgb(${c})`;ctx.lineWidth=on?5:3;ctx.strokeRect(r.x,r.y,r.w,r.h);
   if(r.t==='p'){ctx.lineWidth=on?8:6;ctx.beginPath();ctx.moveTo(r.x,r.y);ctx.lineTo(r.x+r.w,r.y);ctx.stroke()}
