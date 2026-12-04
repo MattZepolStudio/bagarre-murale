@@ -553,7 +553,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 17:15';
+const VERSION='2026-12-04 17:20';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -710,7 +710,7 @@ function wizRender(){const P=$('wiz');if(!wiz||mode!=='editor'){P.hidden=true;re
     B=[['◀',()=>wizGo('meubles')],[m.floor?'Pas de sol':'Mettre un sol',()=>{m.floor=!m.floor;if(m.floor){m.floorInv=true;floorPts()}fpVer++;save();wizRender()}]];
     if(m.floor&&floorPts().length>2)B.push(['Remettre droit',()=>{const y=Math.max(...floorPts().map(q=>q[1]));m.floorPts=[[0,y],[1,y]];fpVer++;save();wizRender()}]);
     B.push(['Terminer ✓',()=>wizGo('fin'),1])}
-  else if(wiz==='cadre'){t=(wizMan?'Étape 1 sur 3':'Étape 2 sur 4')+' · Le cadre de jeu';h='Regarde le mur et fais glisser les 4 poignées : les côtés et le plafond (orange), la base (verte). Pas besoin de toucher le bord de l'écran. Les joueurs ne peuvent pas sortir de ce cadre.';
+  else if(wiz==='cadre'){t=(wizMan?'Étape 1 sur 3':'Étape 2 sur 4')+' · Le cadre de jeu';h='Regarde le mur et fais glisser les 4 poignées : les côtés et le plafond (orange), la base (verte). Pas besoin de toucher le bord de l\'écran. Les joueurs ne peuvent pas sortir de ce cadre.';
     B=[['◀',()=>wizMan?wizGo('mode'):wizPhoto()],['Suivant ▶',()=>wizGo('meubles'),1]]}
   else if(wiz==='fin'){t='C\'est prêt ! 🎉';h='Regarde le mur : chaque plateforme doit tomber sur son meuble. Les plateformes sont invisibles en jeu, ce sont tes vrais meubles qui servent de décor.';
     B=[['◀',()=>wizGo('sol')],['✏️ Ajouter des pièges',()=>{wizEnd();toast('Éditeur complet : choisis un outil en haut (pics, lave, caisses, vent…) et trace-le sur le mur')}],['▶ Jouer',()=>{wiz=null;openLobby()},1]]}
