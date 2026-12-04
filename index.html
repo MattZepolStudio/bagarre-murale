@@ -457,7 +457,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 </div>
 
 <div id="edhint" hidden></div>
-<div id="focusMsg" hidden><div><b>🎮 La manette ne répond plus ?</b><span>La fenêtre du jeu n'est plus active (mode ordinateur, notification…). Touche ou clique ici pour la reprendre.</span></div></div>
+<div id="focusMsg" hidden><div><b>🎮 La manette ne répond plus ?</b><span>La fenêtre du jeu n'est plus active (mode ordinateur, notification, téléphone en veille…). Touche ou clique ici pour la reprendre.</span></div></div>
 <div id="toolpal" class="pop" hidden>
   <div class="pg"><small>Meubles</small><button data-tool="p">▬ Plateforme</button><button data-tool="b">■ Bloc</button></div>
   <div class="pg"><small>Pièges</small><button data-tool="s">▲ Pics</button><button data-tool="sd">▼ Pics au plafond</button><button data-tool="l">≈ Lave</button></div>
@@ -594,7 +594,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 23:00';
+const VERSION='2026-12-04 23:10';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false});
 const W=1600;let H=900,S=1,DPR=1;
@@ -683,7 +683,9 @@ const sfxLast={};const SFX={};for(const k in SFX0)SFX[k]=()=>{const t=performanc
 /* ---------- veille, plein écran, retour ---------- */
 let wl=null;
 async function wake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode!=='menu')wake()});
+// écran toujours allumé, menus compris (en mode ordinateur, la mise en veille du téléphone coupait la manette)
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wake()});
+for(const ev of['pointerdown','keydown'])addEventListener(ev,()=>{if(!wl)wake()},{passive:true});addEventListener('gamepadconnected',()=>wake());setInterval(()=>{if(!wl&&document.visibilityState==='visible')wake()},8000);wake();
 async function goFs(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(e){}try{await screen.orientation.lock('landscape')}catch(e){}}
 let guarded=false;
 function guardBack(){if(!guarded){guarded=true;history.pushState({g:1},'')}}
