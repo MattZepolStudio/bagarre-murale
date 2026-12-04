@@ -397,12 +397,19 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 #selpanel .tilt b{text-align:center;font-family:var(--f-disp);font-size:13px;color:var(--acc)}
 
 /* palette d'outils : 4 colonnes côte à côte, compacte, jamais coupée en bas */
-#toolpal{display:grid!important;grid-template-columns:repeat(4,auto);gap:8px 10px!important;align-items:start;max-width:98vw;max-height:calc(100vh - 70px);overflow:auto;padding:10px 12px!important}
+#toolpal:not([hidden]){display:grid!important;}
+#toolpal{grid-template-columns:repeat(4,auto);gap:8px 10px!important;align-items:start;max-width:98vw;max-height:calc(100vh - 70px);overflow:auto;padding:10px 12px!important}
 #toolpal .pg{gap:5px}
 #toolpal .pg button{padding:7px 11px;font-size:13px;border-radius:11px;white-space:nowrap}
 #toolpal .pg small{margin-bottom:1px}
+
+.gmc.th{padding:18px 10px 16px}
+.gmc.th .thi{font-style:normal;width:58px;height:58px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--gc);background:color-mix(in srgb,var(--gc) 14%,transparent);box-shadow:0 0 22px color-mix(in srgb,var(--gc) 25%,transparent);margin-bottom:6px}
+#thList{grid-template-columns:repeat(4,1fr)!important}
+#themes .srow{margin:0 10px}
+.opts2 .ob{padding:8px 10px!important;gap:8px!important}.opts2 .ob b{font-size:14px}.opts2 .ob.wide2{flex:1.1}.opts2 .ob>i{width:30px;height:30px}
 </style>
-<script src="ui.js?v=6"></script>
+<script src="ui.js?v=7"></script>
 </head>
 <body>
 <div class="ask" id="ask" hidden><div><b id="askT"></b><div class="r"><input id="askI" autocomplete="off" enterkeyhint="done"><button id="askOk" class="on">OK</button><button id="askNo">✕</button></div></div></div>
@@ -507,6 +514,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
   <div class="slots" id="slots"></div>
   <div class="opts2">
     <button id="bMode" class="ob wide2"><i>⚔</i><span><small>Mode de jeu</small><b id="modeVal"></b></span></button>
+    <button id="bTheme" class="ob"><i>🎨</i><span><small>Thème</small><b></b></span></button>
     <button id="bTeams" class="ob"><i>👥</i><span><small>Équipes</small><b></b></span></button>
     <button id="bWin" class="ob"><i>🏆</i><span><small>Victoire</small><b></b></span></button>
     <button id="bSet" class="ob sq"><i>⚙</i><span><small>Réglages</small><b>Ouvrir</b></span></button>
@@ -514,6 +522,9 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
   <p class="hint keys"><span class="key a">A</span> rejoindre <span class="key dp">◀ ▶</span> couleur <span class="key dp">▼</span> options <span class="key">START</span> lancer <span class="sep"></span> clavier <span class="key kb">F</span><span class="key kb">K</span></p>
 </div>
 <div id="games" class="sheet" hidden><div class="mwrap" style="max-width:760px"><div class="mhead"><h2>À quoi on joue ?</h2><span>sur le mur « <b id="gMap"></b> »</span><button data-close class="mx">✕</button></div><div id="gameList" class="mgrid gmg"></div></div></div>
+<div id="themes" class="sheet" hidden><div class="mwrap" style="max-width:820px"><div class="mhead"><h2>🎨 Thème du mur</h2><span>le jeu habille tes meubles tout seul</span><button data-close class="mx">✕</button></div>
+  <div id="thList" class="mgrid gmg"></div>
+  <div class="srow"><span>Densité<small>combien de pièges et d'effets</small></span><div class="row" id="thDens"></div></div></div></div>
 <div id="modes" class="sheet" hidden><div class="mwrap"><div class="mhead"><h2>Mode de jeu</h2><span></span><button data-close class="mx">✕</button></div><div id="gmSeg" class="mgrid gmg"></div></div></div>
 <div id="lset" class="sheet" hidden><div class="mwrap" style="max-width:560px"><div class="mhead"><h2>⚙ Réglages</h2><span></span><button data-close class="mx">✕</button></div>
   <div class="srow"><span>Taille des personnages</span><div class="row stepper"><button id="sizeMinus" aria-label="Plus petit">－</button><b id="sizeVal">100 %</b><button id="sizePlus" aria-label="Plus grand">＋</button></div></div>
@@ -575,7 +586,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 19:10';
+const VERSION='2026-12-04 19:35';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -1593,7 +1604,7 @@ function renderLobby(){
   if(tri){$('lobbyT').textContent='🏍️ Trial';$('lobby').style.setProperty('--gc','#ffd60a');box.querySelectorAll('.addbot').forEach(b=>b.hidden=true);const hum=slots.filter(c=>c.type!=='bot').length;
     $('bGo').disabled=hum<1;$('lobbySub').textContent=hum<1?'Appuie sur A (ou F / K au clavier) pour rejoindre · pas de mannequins en trial':hum+' pilote'+(hum>1?'s':'')+' prêt'+(hum>1?'s':'')+' · START ou « Lancer »'}
   else{$('lobbyT').textContent='🥊 Bagarre';$('lobby').style.setProperty('--gc','#ff2e63');$('bGo').disabled=slots.length<1;$('lobbySub').textContent=slots.length<1?'Appuie sur A (ou F / K au clavier) pour rejoindre':slots.length===1?'Entraînement en solo : tu réapparais à chaque chute · ajoute un mannequin pour un vrai combat':slots.length+' joueurs prêts · START ou « Lancer » pour commencer'}
-  $('bMode').hidden=tri;$('bTeams').hidden=tri;
+  $('bMode').hidden=tri;$('bTeams').hidden=tri;$('bTheme').hidden=tri;refreshTheme();
   refreshGm();refreshSize();refreshDyn();refreshFps();refreshCast();refreshWin();refreshTeams();refreshMus();
 }
 function join(c){if(slots.length>=4||(c.type!=='bot'&&slots.some(s=>s.type===c.type&&s.i===c.i)))return;const k=slots.length;
@@ -1689,11 +1700,23 @@ const fpsCap=()=>prefs.fps===60?60:30;
 // mode cast : moins de mouvements d'ensemble de l'image (tremblements, grands flashs), plus faciles à compresser pour le Chromecast
 const castMode=()=>prefs.cast!==false;
 const TEAMS=[{n:'Bleus',c:'#3aa0ff'},{n:'Rouges',c:'#ff4a4a'}],teamsOn=()=>!!prefs.teams&&slots.length>=3;
-function refreshTeams(){$('bTeams').querySelector('b').textContent=prefs.teams?'👥 2 équipes':'👤 Chacun pour soi';$('bTeams').classList.toggle('on',!!prefs.teams)}
+function refreshTeams(){$('bTeams').querySelector('b').textContent=prefs.teams?'2 équipes':'Chacun pour soi';$('bTeams').classList.toggle('on',!!prefs.teams)}
 $('bTeams').onclick=()=>{prefs.teams=!prefs.teams;savePrefs();refreshTeams();renderLobby();toast(prefs.teams?'2 équipes (à partir de 3 joueurs) : touche l\'étiquette d\'équipe sur chaque joueur pour le changer de camp. Pas de dégâts entre coéquipiers.':'Chacun pour soi')};
 function refreshMus(){$('bMus').textContent=prefs.music===false?'Non':'Oui';$('bMus').classList.toggle('on',prefs.music!==false)}
 $('bMus').onclick=()=>{prefs.music=prefs.music===false;savePrefs();refreshMus();ac();musSync()};
-function refreshWin(){$('bWin').querySelector('b').textContent='🏆 '+winTo()+' manches'}
+// ----- thèmes (habillage procédural) -----
+const THEMES=[{id:'none',n:'Aucun',d:'Tes meubles, sans décor ajouté',c:'#8a93ab',i:'✕'},
+ {id:'ice',n:'Glace',d:'Sol glissant, stalactites, blocs de glace à casser',c:'#7fe3ff',i:'❄'},
+ {id:'volcano',n:'Volcan',d:'La lave monte et descend, des pierres tombent',c:'#ff5a1e',i:'🔥'},
+ {id:'random',n:'Aléatoire',d:'Un thème différent à chaque manche',c:'#ffd60a',i:'🎲'}];
+const DENS=['Calme','Normal','Chaos'];
+function refreshTheme(){const t=THEMES.find(t=>t.id===(prefs.theme||'none'))||THEMES[0];$('bTheme').querySelector('b').textContent=t.n;$('bTheme').classList.toggle('on',t.id!=='none')}
+function openThemes(){const L=$('thList');L.innerHTML='';THEMES.forEach(t=>{const b=document.createElement('button');b.className='gmc poster th'+((prefs.theme||'none')===t.id?' on':'');b.style.setProperty('--gc',t.c);
+    b.innerHTML=`<i class="thi">${t.i}</i><b>${t.n}</b><small>${t.d}</small>`;b.onclick=()=>{prefs.theme=t.id;savePrefs();refreshTheme();openThemes()};L.appendChild(b)});
+  const D=$('thDens');D.innerHTML='';DENS.forEach((n,j)=>{const b=document.createElement('button');b.className='chip'+((prefs.density??1)===j?' on':'');b.textContent=n;b.onclick=()=>{prefs.density=j;savePrefs();refreshTheme();openThemes()};D.appendChild(b)});
+  const was=$('themes').hidden;$('themes').hidden=false;if(was)uiSet(L.querySelector('.on')||L.firstChild)}
+$('bTheme').onclick=openThemes;
+function refreshWin(){$('bWin').querySelector('b').textContent=winTo()+' manches'}
 $('bWin').onclick=()=>{prefs.win=WINS[(WINS.indexOf(winTo())+1)%WINS.length];savePrefs();refreshWin();toast('Le premier à '+winTo()+' manches gagnées remporte la partie')};
 function refreshCast(){$('bCast').textContent=castMode()?'📡 Cast':'📱 Écran direct';$('bCast').classList.toggle('on',castMode())}
 $('bCast').onclick=()=>{prefs.cast=!castMode();savePrefs();refreshCast();toast(castMode()?'Optimisé pour le cast : pas de tremblement d\'écran, flashs et particules réduits':'Écran direct (câble HDMI, télé) : tous les effets')};
