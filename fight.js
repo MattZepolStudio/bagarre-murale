@@ -861,8 +861,7 @@ function drawLevel(){
   const key=G.round+':'+cv.width+'x'+cv.height+':'+fpVer;
   if(lvlKey!==key||!lvlCache){lvlKey=key;lvlCache=document.createElement('canvas');lvlCache.width=cv.width;lvlCache.height=cv.height;const c=lvlCache.getContext('2d');c.setTransform(DPR*S,0,0,DPR*S,0,0);drawStaticLevel(c)}
   ctx.drawImage(lvlCache,0,0,W,H);drawStal();drawZone();
-  for(const l of G.lava){if(l.inv)continue;const t=G.time;ctx.fillStyle='rgba(255,60,10,.55)';ctx.beginPath();ctx.moveTo(l.x,l.y+l.h);for(let x=0;x<=l.w;x+=12)ctx.lineTo(l.x+x,l.y+6+Math.sin(x*.05+t*4)*5);ctx.lineTo(l.x+l.w,l.y+l.h);ctx.fill();
-    ctx.strokeStyle='#ffb020';ctx.lineWidth=3;ctx.beginPath();for(let x=0;x<=l.w;x+=12)ctx.lineTo(l.x+x,l.y+6+Math.sin(x*.05+t*4)*5);ctx.stroke()}
+  for(const l of G.lava)if(!l.inv)drawLavaPool(l);
 }
 function drawCrate(it){const s=1+it.pop*1.2,x=it.x+18,y=it.y+18;ctx.save();ctx.translate(x,y);ctx.scale(s,s);
   ctx.fillStyle='#7a4f27';ctx.fillRect(-18,-18,36,36);ctx.fillStyle='#2ef2ff';ctx.fillRect(-13,-13,26,26);ctx.strokeStyle='#7a4f27';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-13,-13);ctx.lineTo(13,13);ctx.moveTo(13,-13);ctx.lineTo(-13,13);ctx.stroke();
@@ -1259,3 +1258,25 @@ function drawBarrel(it,cast){const x=it.x+5,y=it.y+1,w=it.w-10,h=it.h-2,cx=x+w/2
   const ty=y+h*.54;ctx.fillStyle='#ffd60a';ctx.beginPath();ctx.moveTo(cx,ty-7);ctx.lineTo(cx+7,ty+5);ctx.lineTo(cx-7,ty+5);ctx.closePath();ctx.fill();
   ctx.fillStyle='#1a080d';ctx.fillRect(cx-1,ty-3,2,5);ctx.fillRect(cx-1,ty+3,2,1.6);
   ctx.fillStyle=blink?'#ff2e63':'#5a1d2c';if(!cast&&blink){ctx.shadowColor='#ff2e63';ctx.shadowBlur=8}ctx.beginPath();ctx.arc(cx,y+1.5,2.5,0,7);ctx.fill();ctx.restore()}
+
+/* lave : magma jaune-orangé, surface en bulles rondes qui ondulent, lueur au-dessus, bulles qui éclatent et braises */
+function drawLavaPool(l){const t=G.time,cast=castMode(),x0=Math.max(l.x,-20),x1=Math.min(l.x+l.w,W+20),top=l.y+6,bot=Math.min(l.y+l.h,H+40);if(x1<=x0||top>H+30)return;
+  const dt=Math.min(.05,Math.max(0,t-(l.lt??t)));l.lt=t;l.bub=l.bub||[];ctx.save();
+  // lueur au-dessus de la surface
+  const gl=ctx.createLinearGradient(0,top-70,0,top+4);gl.addColorStop(0,'rgba(255,140,30,0)');gl.addColorStop(1,'rgba(255,140,30,.30)');ctx.fillStyle=gl;ctx.fillRect(x0,top-70,x1-x0,74);
+  // corps : dégradé du jaune (surface) vers l'orange profond
+  const gb=ctx.createLinearGradient(0,top,0,top+Math.min(140,bot-top));gb.addColorStop(0,'#ffd23a');gb.addColorStop(.25,'#ffab2e');gb.addColorStop(1,'#e8571a');ctx.fillStyle=gb;ctx.fillRect(x0,top+6,x1-x0,bot-top-6);
+  // remous sombres qui dérivent dans le magma
+  if(bot-top>30){ctx.fillStyle='rgba(200,70,20,.35)';for(let i=0;i<Math.ceil((x1-x0)/140);i++){const cx=x0+((i*140+t*18*(i%2?1:-1))%(x1-x0+140)+(x1-x0+140))%(x1-x0+140)-70,cy=top+22+((i*37)%Math.max(8,Math.min(60,bot-top-30)));ctx.beginPath();ctx.ellipse(cx,cy,34,7,0,0,7);ctx.fill()}}
+  // crête faite de bulles rondes
+  ctx.fillStyle='#ffe066';ctx.beginPath();for(let x=x0-10;x<=x1+10;x+=26){const k=x*.31,r=14+Math.sin(t*2.2+k)*5+Math.sin(k*2.3)*3,y=top+7+Math.sin(t*1.6+k*1.7)*2.5;ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,7)}ctx.fill();
+  ctx.fillStyle='#fff3b0';ctx.beginPath();for(let x=x0-10;x<=x1+10;x+=26){const k=x*.31,r=(14+Math.sin(t*2.2+k)*5+Math.sin(k*2.3)*3)*.4,y=top+3+Math.sin(t*1.6+k*1.7)*2.5;ctx.moveTo(x-3+r,y);ctx.arc(x-3,y,r,0,7)}ctx.fill();
+  // bulles qui gonflent puis éclatent en braises
+  if(G.phase&&Math.random()<dt*(x1-x0)/(cast?260:140))l.bub.push({x:x0+Math.random()*(x1-x0),r:0,m:6+Math.random()*9,t:0});
+  ctx.fillStyle='#ffcf3a';ctx.strokeStyle='#fff3b0';ctx.lineWidth=2;
+  for(const b of l.bub){b.t+=dt;b.r=Math.min(b.m,b.t*30);const y=top+2-b.r*.6;ctx.beginPath();ctx.arc(b.x,y,b.r,0,7);ctx.fill();ctx.stroke();
+    if(b.r>=b.m){b.pop=1;for(let i=0;i<(cast?2:4);i++)G.parts.push({x:b.x,y,vx:rnd(-70,70),vy:rnd(-260,-120),t:rnd(.4,.8),col:i%2?'#ffd23a':'#ff7a1a',r:rnd(1.5,3)})}}
+  l.bub=l.bub.filter(b=>!b.pop);
+  // braises qui montent en continu
+  if(!cast&&Math.random()<dt*(x1-x0)/90)G.parts.push({x:x0+Math.random()*(x1-x0),y:top,vx:rnd(-20,20),vy:rnd(-140,-60),t:rnd(.6,1.2),col:'#ffb020',r:rnd(1.2,2.4)});
+  ctx.restore()}
