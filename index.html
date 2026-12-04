@@ -563,7 +563,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 17:40';
+const VERSION='2026-12-04 17:50';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -973,7 +973,7 @@ function updSel(){
   if(mode!=='editor'||sel<0||!R[sel]||(edView==='photo'&&phStep==='corners')){p.hidden=true;return}
   p.hidden=false;const r=wr(R[sel]);p.className=r.x+r.w/2<W*.55?'r':'l';
   $('sType').textContent='Type : '+(R[sel].hk==='lamp'?'Lampe':TYPES[R[sel].t].n);$('sFlip').hidden=R[sel].t!=='r';$('sVis').textContent=R[sel].inv?'👻 Invisible':'👁 Visible';$('sVis').classList.toggle('on',!!R[sel].inv);
-  $('nMode').textContent=nmode==='move'?'Mode : Bouger':'Mode : Taille';
+  $('nMode').textContent=nmode==='move'?'Mode : Bouger':nmode==='grow'?'Mode : Agrandir':'Mode : Rétrécir';
 }
 function hitRect(p){const R=map().rects;for(let i=R.length-1;i>=0;i--){const r=wr(R[i]);const pad=Math.max(8,34-r.h/2);if(p.x>r.x-10&&p.x<r.x+r.w+10&&p.y>r.y-pad&&p.y<r.y+r.h+pad)return i}return -1}
 // caisses : toujours la même taille (carrées, à l'échelle des personnages) ; la zone tracée est remplie de caisses empilées
@@ -1065,7 +1065,10 @@ let phFade=0;cv.addEventListener('pointerup',()=>{clearTimeout(phFade);phFade=se
 function nudge(d){
   if(sel<0||!map().rects[sel])return;if(nmode!=='move'&&map().rects[sel].t==='d'){toast('Les caisses gardent toujours la même taille');return}const r=wr(map().rects[sel]),s=2;let{x,y,w,h}=r;
   if(nmode==='move'){if(d==='l')x-=s;if(d==='r')x+=s;if(d==='u')y-=s;if(d==='d')y+=s}
-  else{if(d==='l')w=Math.max(24,w-s);if(d==='r')w+=s;if(d==='u')h=Math.max(8,h-s);if(d==='d')h+=s}
+  // taille : la flèche choisit la face qui bouge (▲ le dessus, ▼ le dessous, ◀ la gauche, ▶ la droite)
+  else{const g=nmode==='grow'?1:-1;
+    if(d==='l'&&(g>0||w-s>=24)){x-=s*g;w+=s*g}if(d==='r'&&(g>0||w-s>=24))w+=s*g;
+    if(d==='u'&&(g>0||h-s>=8)){y-=s*g;h+=s*g}if(d==='d'&&(g>0||h-s>=8))h+=s*g}
   setRect(sel,x,y,w,h);save();
 }
 let rep=null;
@@ -1073,7 +1076,7 @@ document.querySelectorAll('[data-n]').forEach(b=>{
   b.addEventListener('pointerdown',e=>{e.preventDefault();nudge(b.dataset.n);clearInterval(rep);let t=0;rep=setInterval(()=>{if(++t>5)nudge(b.dataset.n)},55)});
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearInterval(rep)));
 });
-$('nMode').onclick=()=>{nmode=nmode==='move'?'size':'move';updSel()};
+$('nMode').onclick=()=>{nmode=nmode==='move'?'grow':nmode==='grow'?'shrink':'move';updSel();if(nmode!=='move')toast(nmode==='grow'?'Agrandir : chaque flèche pousse la face de ce côté vers l\'extérieur':'Rétrécir : chaque flèche rentre la face de ce côté')};
 $('sType').onclick=()=>{const r=map().rects[sel];if(!r)return;r.t=TORDER[(TORDER.indexOf(r.t)+1)%TORDER.length];if(r.t==='d'){const c=crateSz();r.y=r.y+r.h-c/H;r.w=c/W;r.h=c/H}if(r.t!=='p'&&r.h*H<20)r.h=22/H;save();updSel()};
 $('sDup').onclick=()=>{const r=map().rects[sel];if(!r)return;const c={...r,y:clamp(r.t==='d'?r.y-r.h:r.y-.08,0,1)};map().rects.push(c);sel=map().rects.length-1;save();updSel()};
 $('sDel').onclick=()=>{if(sel<0)return;map().rects.splice(sel,1);sel=-1;save();updSel()};
