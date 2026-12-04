@@ -587,7 +587,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 22:05';
+const VERSION='2026-12-04 22:20';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false});
 const W=1600;let H=900,S=1,DPR=1;
@@ -691,7 +691,7 @@ let padCache=null;const pads=()=>{if(padCache)return padCache;try{return navigat
 const NONE={mx:0,up:false,down:false,jump:false,atk:false,gren:false,dash:false,start:false};
 function readCtrl(c){
   if(c.type==='kb'){const k=KB[c.i];const u=keys.has(k.u);return{mx:(keys.has(k.r)?1:0)-(keys.has(k.l)?1:0),up:u,down:keys.has(k.d),jump:u||keys.has(k.j),atk:keys.has(k.a),gren:keys.has(k.g),dash:keys.has(k.s),start:keys.has('Escape')||keys.has('Enter')}}
-  if(c.type==='pad'){const gp=pads()[c.i];if(!gp)return NONE;const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);let mx=gp.axes[0]||0;if(Math.abs(mx)<.3)mx=0;if(b(14))mx=-1;if(b(15))mx=1;const my=gp.axes[1]||0;
+  if(c.type==='pad'){const gp=pads()[c.i];if(!gp)return NONE;const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed),hp=padHat(gp);let mx=gp.axes[0]||0;if(Math.abs(mx)<.3)mx=0;if(b(14)||hp.l)mx=-1;if(b(15)||hp.r)mx=1;const my=(gp.axes[1]||0)+(hp.u?-1:0)+(hp.d?1:0);
     let ax=gp.axes[2]||0,ay=gp.axes[3]||0;if(Math.hypot(ax,ay)<.35){ax=0;ay=0}
     return{mx,ax,ay,up:my<-.6||b(12),down:my>.6||b(13),jump:b(0),atk:b(2)||b(7),gren:b(1)||b(4)||b(6),dash:b(3)||b(5),start:b(9)}}
   return NONE;
@@ -1613,8 +1613,11 @@ function join(c){if(slots.length>=4||(c.type!=='bot'&&slots.some(s=>s.type===c.t
 function cycleCol(k,d){const c=slots[k];if(!c)return;const taken=slots.filter((s,j)=>j!==k).map(s=>s.col);let n=c.col;for(let t=0;t<PAL.length;t++){n=(n+d+PAL.length)%PAL.length;if(!taken.includes(n))break}c.col=n;if(c.type!=='bot'){prefs.cols[k]=n;savePrefs()}renderLobby()}
 /* ---------- menus à la manette : flèches pour choisir, A pour valider, B pour revenir ---------- */
 let uiF=null;
-function padState(gp){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const x=gp.axes[0]||0,y=gp.axes[1]||0;
-  return{a:b(0),b:b(1),st:b(9),l:b(14)||x<-.55,r:b(15)||x>.55,u:b(12)||y<-.55,d:b(13)||y>.55}}
+function padHat(gp){const o={l:0,r:0,u:0,d:0};if(gp.mapping==='standard')return o;const h=gp.axes[9];
+  if(h!=null&&Math.abs(h)<=1.05){if(h<-.85||h>.85)o.u=1;if(h>-.8&&h<-.05)o.r=1;if(h>-.3&&h<.55)o.d=1;if(h>.4&&h<1.05&&!(h<-.85))o.l=h>.4;}
+  else if(gp.axes.length>=8){const x=gp.axes[6]||0,y=gp.axes[7]||0;if(x<-.5)o.l=1;if(x>.5)o.r=1;if(y<-.5)o.u=1;if(y>.5)o.d=1}return o}
+function padState(gp){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const x=gp.axes[0]||0,y=gp.axes[1]||0,hp=padHat(gp);
+  return{a:b(0),b:b(1),st:b(9),sel:b(8),lb:b(4),rb:b(5),l:b(14)||x<-.55||!!hp.l,r:b(15)||x>.55||!!hp.r,u:b(12)||y<-.55||!!hp.u,d:b(13)||y>.55||!!hp.d}}
 function uiButtons(box){return[...box.querySelectorAll('button')].filter(e=>!e.disabled&&!e.hidden&&e.offsetParent!==null)}
 function uiSet(e){if(uiF)uiF.classList.remove('pfocus');uiF=e||null;if(uiF){uiF.classList.add('pfocus');try{uiF.scrollIntoView({block:'nearest'})}catch(_){}}}
 function uiMove(box,dir){const L=uiButtons(box);if(!L.length)return;if(!uiF||!L.includes(uiF)){uiSet(L.find(e=>e.classList.contains('pri'))||L[0]);return}
@@ -1622,7 +1625,7 @@ function uiMove(box,dir){const L=uiButtons(box);if(!L.length)return;if(!uiF||!L.
   for(const e of L){if(e===uiF)continue;const r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay;
     const hz=dir==='l'||dir==='r',main=dir==='l'?-dx:dir==='r'?dx:dir==='u'?-dy:dy,overlap=hz?(r.top<a.bottom&&r.bottom>a.top):(r.left<a.right&&r.right>a.left),side=overlap?0:(hz?Math.abs(dy):Math.abs(dx))*3+80;if(main<=4)continue;const sc=main+side;if(sc<bd){bd=sc;best=e}}
   if(best)uiSet(best)}
-function uiBox(){if(!$('ask').hidden)return null;if(mode==='editor'&&(wiz==='start'||wiz==='fin'))return $('wiz');for(const id of['conf','ctl','help','maps','modes','lset','games'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
+function uiBox(){if(!$('ask').hidden)return null;if(mode==='editor'&&(wiz==='start'||wiz==='fin'||wiz==='mode'))return $('wiz');if(mode==='cam'&&!$('cam').hidden)return $('cam');for(const id of['conf','ctl','help','maps','modes','lset','games','themes'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
 const uiPrev={};
 /* ---------- éditeur à la manette : une petite main comme une souris ---------- */
 const hand={x:0,y:0,on:false,down:false,prev:{},rep:0,nudge:null,pid:77};
@@ -1631,14 +1634,14 @@ function handEv(type){cv.dispatchEvent(new PointerEvent(type,{clientX:hand.x,cli
 function handShow(){const h=$('hand');h.hidden=!hand.on||mode!=='editor';h.style.left=hand.x+'px';h.style.top=hand.y+'px';h.classList.toggle('down',hand.down||!!hand.nudge)}
 cv.addEventListener('pointerdown',e=>{if(e.pointerId!==hand.pid&&e.pointerType==='touch'){hand.on=false;handShow()}},true);
 function edPad(dt){
-  if(mode!=='editor'){if(hand.on){$('hand').hidden=true}return}
+  if(mode!=='editor'||uiBox()){if(hand.on){$('hand').hidden=true}if(mode==='editor')hand.prev={a:true,b:true,st:true,sel:true};return}
   const P=pads().filter(Boolean);if(!P.length)return;
   let mx=0,my=0,fx=0,fy=0;const cur={};for(const k in HB)cur[k]=false;
   for(const gp of P){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const ax=gp.axes[0]||0,ay=gp.axes[1]||0,rx=gp.axes[2]||0,ry=gp.axes[3]||0;
     if(Math.hypot(ax,ay)>.16){mx+=ax;my+=ay}if(Math.hypot(rx,ry)>.16){fx+=rx;fy+=ry}for(const k in HB)if(b(HB[k]))cur[k]=true}
   const pv=hand.prev,E=k=>cur[k]&&!pv[k];hand.prev=cur;
   const any=mx||my||fx||fy||Object.values(cur).some(Boolean);if(!any&&!hand.on)return;
-  if(!hand.on){hand.on=true;hand.x=innerWidth/2;hand.y=innerHeight/2;toast('🎮 Main à la manette : stick = déplacer · A = cliquer/glisser · X = supprimer · Y = outil · LB = dupliquer · RB = visible');handShow();return}
+  if(!hand.on){hand.on=true;hand.x=innerWidth/2;hand.y=innerHeight/2;toast('🎮 Main à la manette : stick = déplacer · A = cliquer/glisser · B = retour · START = '+(wiz?'étape suivante':'jouer')+' · X = supprimer · Y = outil');handShow();return}
   // déplacement : stick gauche rapide (accélération progressive), stick droit lent, croix au pixel près (avec répétition)
   const m=Math.hypot(mx,my),sp=innerWidth*1.15*Math.pow(Math.min(1,m),2.2);let dx=0,dy=0;
   if(m>0){dx+=mx/m*sp*dt;dy+=my/m*sp*dt}
@@ -1653,11 +1656,13 @@ function edPad(dt){
     else if(el===cv){hand.down=true;handEv('pointerdown')}}
   if(cur.a&&hand.nudge){hand.nt+=dt;if(hand.nt>.3)nudge(hand.nudge)}
   if(!cur.a&&pv.a){if(hand.down){handEv('pointerup');hand.down=false}hand.nudge=null}
-  if(E('b')){if(hand.down){handEv('pointerup');hand.down=false}sel=-1;updSel();for(const id of['maps','ctl','help'])$(id).hidden=true}
+  if(E('b')){if(hand.down){handEv('pointerup');hand.down=false}
+    if(sel>=0){sel=-1;updSel()}else if(!$('toolpal').hidden||!$('wallpal').hidden){closePops()}else if(wiz){const bk=[...$('wizB').querySelectorAll('button')].find(b=>!b.classList.contains('pri'));if(bk)bk.click()}else $('bEdBack').click()}
   if(E('x')&&sel>=0)$('sDel').click();
   if(E('y')){tool=TORDER[(TORDER.indexOf(tool)+1)%TORDER.length];refreshEd();toast('Outil : '+TYPES[tool].n)}
   if(E('lb')&&sel>=0)$('sDup').click();
   if(E('rb')){if(sel>=0)$('sVis').click();else $('bVis').click()}
+  if(E('st')&&wiz){if(hand.down){handEv('pointerup');hand.down=false}const nx=$('wizB').querySelector('button.pri');if(nx)nx.click();handShow();return}
   if(E('st')){if(hand.down){handEv('pointerup');hand.down=false}$('bEdPlay').click();P.forEach(gp=>{if(gp&&gp.buttons[9]&&gp.buttons[9].pressed)join({type:'pad',i:gp.index})});hand.on=false;$('hand').hidden=true}
   if(E('sel')){if(hand.down){handEv('pointerup');hand.down=false}$('bEdBack').click()}
   handShow();
@@ -1669,9 +1674,10 @@ function uiPoll(){
   P.forEach(gp=>{if(!gp)return;const cur=padState(gp),pv=uiPrev[gp.index]||{};uiPrev[gp.index]=cur;
     const E=k=>cur[k]&&!pv[k];
     if(box.id==='lobby'){lobbyPad(gp.index,cur,pv,E);return}
-    for(const d of['l','r','u','d'])if(E(d))uiMove(box,d);
+    for(const d of['l','r','u','d'])if(E(d))uiMove(box,d);if(E('lb'))uiMove(box,'l');if(E('rb'))uiMove(box,'r');
+    if(E('sel')&&box.id==='ov'){$('ovB').click();return}
     if(E('a')){if(!uiF)uiMove(box,'d');if(uiF){const f=uiF;f.click();if(f.id==='bPlay'||f.id==='bEdPlay')join({type:'pad',i:gp.index})}}
-    if(E('b')){if(box.classList.contains('sheet'))box.hidden=true;else if(box.id==='ov'&&G&&G.phase!=='over')setPause(false);uiSet(null)}
+    if(E('b')){if(box.id==='wiz'&&wiz==='mode'){const x=box.querySelector('.wx');if(x)x.click();return}if(box.id==='cam'){$('camCancel').click();return}if(box.classList.contains('sheet'))box.hidden=true;else if(box.id==='ov'&&G&&G.phase!=='over')setPause(false);uiSet(null)}
     if(E('st')&&box.id==='ov'){if(G&&G.phase==='over')startMatch();else if(G)setPause(false)}});
 }
 // salon : A rejoindre ; ◀ ▶ couleur ; ▼ pour aller sur les boutons (Lancer, + Mannequin, Mode…), ▲ pour revenir aux couleurs ; START lance
