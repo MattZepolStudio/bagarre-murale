@@ -79,7 +79,7 @@ function nextRound(){
   G.rise=G.mod.rise?{y:H+30,l:{x:-200,y:H+30,w:W+400,h:400,rise:true}}:null;if(G.rise)G.lava.push(G.rise.l);
 }
 function readInputs(){for(const p of G.players){const c=p.bot?botInput(p):readCtrl(p.c);p.pr={jump:c.jump&&!p.prev.jump,atk:c.atk&&!p.prev.atk,gren:c.gren&&!p.prev.gren,dash:c.dash&&!p.prev.dash,start:c.start&&!p.prev.start};p.in=c;p.prev=c}}
-function setPause(v){G.paused=v;setTimeout(musSync,0);if(!v)G.players.forEach(p=>{p.prev={...p.prev,start:true,jump:true,atk:true}});if(v)showOv('⏸ Pause · manche '+G.round,'','▶ Reprendre','A pour valider · ◀ ▶ pour choisir · START pour reprendre · '+Math.round(1/fpsAvg)+' images/s · calcul '+(perf.calc*4).toFixed(1)+' ms · dessin '+perf.draw.toFixed(1)+' ms · résolution '+QMAX);else $('ov').hidden=true}
+function setPause(v){G.paused=v;if(v&&typeof uiPrev!=='undefined')try{pads().forEach(gp=>{if(gp)uiPrev[gp.index]=padState(gp)})}catch(e){}setTimeout(musSync,0);if(!v)G.players.forEach(p=>{p.prev={...p.prev,start:true,jump:true,atk:true}});if(v)showOv('⏸ Pause · manche '+G.round,'','▶ Reprendre','A pour valider · ◀ ▶ pour choisir · START pour reprendre · '+Math.round(1/fpsAvg)+' images/s · calcul '+(perf.calc*4).toFixed(1)+' ms · dessin '+perf.draw.toFixed(1)+' ms · résolution '+QMAX);else $('ov').hidden=true}
 function scoreChips(){return G.players.map((p,k)=>`<span class="sc"><i style="background:${p.col}"></i>${p.name.replace(/</g,'')} <em>${'★'.repeat(G.score[k])||'·'}</em></span>`).join('')}
 function showOver(){const g=G,ord=g.players.map((p,k)=>k).sort((a,b)=>g.score[b]-g.score[a]||g.st[b].k-g.st[a].k),W0=g.players[ord[0]],e=s=>(''+s).replace(/</g,'&lt;');
   showOv(W0.team!=null?`🏆 Les ${TEAMS[W0.team].n} gagnent la partie !`:`🏆 ${W0.name} gagne la partie !`,'','↻ Revanche','A pour la revanche');$('ovC').hidden=false;
@@ -185,11 +185,17 @@ function physics(p,dt,frozen){
     if(p.st<=0&&p.hold&&Math.sign(p.hold)===sd&&p.y+p.h-b.y>0&&p.y+p.h-b.y<.5*p.h&&p.vy>-500*K&&canStand(p,b.y,b)){mantle(p,b.y,sd);continue}
     if(b.P){if(p.onG&&p.hold&&Math.sign(p.hold)===sd)propPush({prop:b},sd);else if(Math.abs(p.vx)>500)propKick(b,p.x+p.w/2,p.y+p.h/2,p.vx*.35,-120)}
     if(sd>0)p.x=b.x-p.w;else p.x=b.x+b.w;p.vx=p.st>0?-p.vx*.5:0;p.dash=0}
+  {const feet=p.y+p.h,step=30*K;for(const o of propRamps()){if(p.x+p.w<o.x||p.x>o.x+o.w||feet<o.y||p.y>o.y+o.h)continue;
+    const lead=p.vx>0?p.x+p.w-2:p.x+2,s=quadSpan(o,lead);if(!s||s.b<p.y+4||s.t>feet-step)continue;const s0=quadSpan(o,p.x+p.w/2);if(s0&&s0.t>=feet-step&&s0.t<=feet+2)continue;
+    p.x=ox;if(Math.abs(p.vx)>500)propKick(o,p.x+p.w/2,p.y+p.h/2,p.vx*.25,-80);p.vx=p.st>0?-p.vx*.4:0;p.dash=0}}
   const prevB=p.y+p.h;p.y+=p.vy*dt;if(G.wt!=null&&p.y<G.wt){p.y=G.wt;if(p.vy<0)p.vy=0}const was=p.onG;p.onG=false;p.onPlat=false;p.platRef=null;p.blkRef=null;
   const land=y=>{p.y=y-p.h;p.wc=0;if(p.st>0&&p.vy>650*K){p.vy=-p.vy*.35;puff(p.x+p.w/2,y,'#fff',5)}else{if(!was&&p.vy>500){puff(p.x+p.w/2,y,'#fff',4);p.land=.1}p.vy=0;p.onG=true;p.air=0;p.airDash=false}};
   for(const b of G.blocks)if(ov(p,b)){if(p.vy>0&&prevB<=b.y+12){land(b.y);if(b.P)p.blkRef={prop:b}}else if(p.vy<0){p.y=b.y+b.h;p.vy=0}}
+  for(const o of propRamps()){const xc=p.x+p.w/2,s=quadSpan(o,xc);if(!s)continue;const feet=p.y+p.h;
+    if(p.vy>=0&&feet>=s.t&&(prevB<=s.t+14||(was&&p.st<=0&&feet<=s.t+24*K))&&p.y<s.b){land(s.t);if(p.onG)p.blkRef={prop:o}}
+    else if(p.vy<0&&p.y<s.b&&p.y>s.t&&feet>s.b){p.y=s.b;p.vy=0}}
   if(p.vy>=0&&p.drop<=0)for(const r of G.plats){if(p.x+p.w>r.x+2&&p.x<r.x+r.w-2&&prevB<=r.y+1&&p.y+p.h>=r.y){land(r.y);if(p.onG){p.onPlat=true;p.platRef=r}}}
-  if(G.floor){const g=GY(p.x+p.w/2);if(p.vy>=0&&(p.y+p.h>=g||(was&&p.st<=0&&p.y+p.h>=g-22*p.K)))land(g)}
+  if(G.floor){const g=GY(p.x+p.w/2);if(p.vy>=0&&(p.y+p.h>=g||(was&&!p.onG&&p.st<=0&&p.y+p.h>=g-22*p.K)))land(g)}
   p.wallSide=0;
   if(!p.onG){if(G.wl!=null&&p.x<=G.wl+2)p.wallSide=-1;if(G.wr!=null&&p.x+p.w>=G.wr-2)p.wallSide=1}
   if(!p.onG)for(const b of G.blocks)if(p.y+p.h>b.y+10&&p.y<b.y+b.h-10){if(Math.abs(p.x+p.w-b.x)<3)p.wallSide=1;else if(Math.abs(p.x-(b.x+b.w))<3)p.wallSide=-1}
@@ -938,7 +944,7 @@ function buildProps(R){G.props=[];
 function propBox(o){const P=o.P;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<4;i++){const q=P[i];if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y}
   o.x=x0;o.y=y0;o.w=x1-x0;o.h=y1-y0;o.cx=(P[0].x+P[2].x)/2;o.cy=(P[0].y+P[2].y)/2;o.ang=Math.atan2(P[1].y-P[0].y,P[1].x-P[0].x);
   const m=((o.ang%(PI/2))+PI/2)%(PI/2),off=Math.min(m,PI/2-m);o.up=off<.2;
-  o.plat=o.kind==='plank'&&!o.gone&&Math.abs(o.ang)<.35?{x:x0,y:(P[0].y+P[1].y)/2,w:x1-x0,h:6,prop:o}:null}
+  o.plat=o.kind==='plank'&&!o.gone&&o.hung!==false&&Math.abs(o.ang)<.35?{x:x0,y:(P[0].y+P[1].y)/2,w:x1-x0,h:6,prop:o}:null}
 function propsLists(){G.pBlocks=G.brk.filter(o=>!o.dead&&o.up);G.pPlats=G.props.filter(o=>o.plat&&!o.dead).map(o=>o.plat)}
 // le coin q est-il dans le quadrilatère o ? renvoie la sortie la plus courte
 function inQuad(o,x,y){let best=null;for(let e=0;e<4;e++){const A=o.P[e],B=o.P[(e+1)%4],ex=B.x-A.x,ey=B.y-A.y,l=Math.hypot(ex,ey)||1,nx=ey/l,ny=-ex/l,s=(x-A.x)*nx+(y-A.y)*ny;if(s>0)return null;if(!best||-s<best.d)best={d:-s,nx,ny,e,t:clamp(((x-A.x)*ex+(y-A.y)*ey)/(l*l),0,1)}}return best}
@@ -974,7 +980,7 @@ function propsStep(h){
   for(const o of L){if(o.dead)continue;for(const c of o.C){if(!c.rope||c.cut||c.att)continue;const A=o.P[c.i],B=o.P[c.j],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy);if(d>c.l*1.03){const s=c.l*1.03/d;B.x=A.x+dx*s;B.y=A.y+dy*s}}}
   for(const o of L)if(!o.dead&&!o.gone)propBox(o)}
 function propKick(o,x,y,vx,vy){if(!o||o.dead||o.gone)return;const h=G.prH||STEP/2;for(let i=0;i<4;i++){const q=o.P[i],d=Math.hypot(q.x-x,q.y-y),f=1.6/(1+d/(o.bw*.6));q.px-=vx*h*f;q.py-=vy*h*f}}
-function cutRope(o,c){if(c.cut)return;c.cut=true;SFX.thunk();const A=o.P[c.i],B=o.P[c.j];for(let k=0;k<4;k++)G.parts.push({x:(A.x+B.x)/2,y:(A.y+B.y)/2,vx:rnd(-140,140),vy:rnd(-200,40),t:rnd(.3,.6),col:'#d9c08a',r:rnd(2,4)})}
+function cutRope(o,c){if(c.cut)return;c.cut=true;o.hung=o.ropes.some(r=>!o.C.some(k=>k.cut&&k.rope&&(k.i>=r.s&&k.i<=r.s+r.n)));SFX.thunk();const A=o.P[c.i],B=o.P[c.j];for(let k=0;k<4;k++)G.parts.push({x:(A.x+B.x)/2,y:(A.y+B.y)/2,vx:rnd(-140,140),vy:rnd(-200,40),t:rnd(.3,.6),col:'#d9c08a',r:rnd(2,4)})}
 const segX=(ax,ay,bx,by,cx,cy,dx,dy)=>{const r1=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax),r2=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax),r3=(dx-cx)*(ay-cy)-(dy-cy)*(ax-cx),r4=(dx-cx)*(by-cy)-(dy-cy)*(bx-cx);return r1*r2<=0&&r3*r4<=0};
 // une balle (de (x0,y0) à (x1,y1)) coupe-t-elle une corde ? (les cordes sont fines : on élargit un peu)
 function shotRopes(x0,y0,x1,y1){let hit=false;for(const o of G.props){if(o.dead)continue;for(const c of o.C){if(!c.rope||c.cut)continue;const A=o.P[c.i],B=o.P[c.j];
@@ -991,7 +997,7 @@ function propsTick(dt){if(!G.props||!G.props.length)return;
   propsStep(dt/2);propsStep(dt/2);
   for(const o of G.props){if(o.dead)continue;const vx=(o.cx-o.lcx)/dt,vy=(o.cy-o.lcy)/dt,sp=Math.hypot(vx,vy);
     // les joueurs posés dessus suivent le mouvement
-    for(const p of G.players){if(p.out)continue;const r=p.platRef&&p.platRef.prop===o||p.blkRef&&p.blkRef.prop===o;if(r&&p.onG&&!o.gone){p.x+=o.cx-o.lcx;const top=o.plat?o.plat.y:o.y;p.y=top-p.h}}
+    for(const p of G.players){if(p.out)continue;const r=p.platRef&&p.platRef.prop===o||p.blkRef&&p.blkRef.prop===o;if(r&&p.onG&&!o.gone){p.x+=o.cx-o.lcx;const sp=!o.plat&&!(o.kind==='crate'&&o.up)?quadSpan(o,p.x+p.w/2):null,top=o.plat?o.plat.y:sp?sp.t:o.y;p.y=top-p.h}}
     // chute sur quelqu'un
     if(!o.gone&&vy>330&&sp>380){o.hitP=o.hitP||new Set();for(const p of G.players)if(!p.out&&p.dead<=0&&!o.hitP.has(p)&&ov(o,p)&&o.cy<p.y+p.h*.5){o.hitP.add(p);hurt(p,o.kind==='lamp'?25:o.kind==='plank'?30:20,Math.sign(p.x+p.w/2-o.cx)||1,.25,480,o.kind==='lamp'?'#fff3b0':'#c98a4b')}}
     else if(sp<60)o.hitP=null;
@@ -1001,6 +1007,9 @@ function propsTick(dt){if(!G.props||!G.props.length)return;
     if(!o.gone&&!o.up)for(const p of G.players)if(!p.out&&ov(p,o)&&Math.abs(p.vx)>60)propKick(o,p.x+p.w/2,p.y+p.h/2,p.vx*.06,-20);
     if(o.y>H+200)o.dead=true}
   propsLists()}
+// haut / bas du quadrilatère à l'abscisse x (null si x est en dehors)
+function quadSpan(o,x){let t=null,b=null;for(let e=0;e<4;e++){const A=o.P[e],B=o.P[(e+1)%4];if((A.x-x)*(B.x-x)>0||A.x===B.x)continue;const y=A.y+(B.y-A.y)*(x-A.x)/(B.x-A.x);if(t===null||y<t)t=y;if(b===null||y>b)b=y}return t===null?null:{t,b}}
+function propRamps(){return(G.props||[]).filter(o=>!o.dead&&!o.gone&&o.kind!=='lamp'&&!(o.kind==='crate'&&o.up)&&!o.plat)}
 function propPush(b,sd){const o=b.prop;if(!o||o.dead)return;const h=G.prH||STEP/2,vx=(o.P[0].x-o.P[0].px)/h;if(vx*sd<150)for(let i=0;i<4;i++)o.P[i].px-=sd*Math.min(14,150-vx*sd)*h}
 function propRect(o){return o}
 function drawProps(){if(!G.props)return;
