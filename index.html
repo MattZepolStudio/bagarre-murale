@@ -376,7 +376,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 06:45';
+const VERSION='2026-12-04 07:00';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -499,15 +499,19 @@ $('bEd').onclick=()=>{ac();goFs();wiz=null;edView='wall';setMode('editor')};
 /* ---------- assistant « Installer mon mur » : 3 étapes, une seule chose à faire à chaque fois ---------- */
 let wiz=null;
 $('bSetup').onclick=()=>{ac();goFs();const m=map();
-  if(m.photo){wiz='start';edView='wall';setMode('editor');return}
-  m.rects=[];wizPhoto()};
+  if(m.photo||m.rects.length&&m.manual){wiz='start';edView='wall';setMode('editor');return}
+  m.rects=[];wizMan=false;wizGo('mode')};
+let wizMan=false;
 let wizNew=null;
-function wizFresh(newMap){wizNew=null;if(newMap){const n=newName('Mon mur');store.maps[n]={floor:true,rects:[]};wizNew={n,prev:store.cur};store.cur=n}else{const m=map();m.rects=[];m.floorPts=null;delete m.walls}save();wizPhoto()}
-function wizPhoto(){wiz='photo';map().ksWant=true;openCam();$('camStep').textContent='Étape 1 sur 4 · Photo du mur'}
-function wizGo(st){wiz=st;const m=map();sel=-1;phTap=false;
-  if(st==='meubles'){edView='photo';phStep='draw';phTap=true;newInv=true}
-  else if(st==='sol'){edView='photo';phStep='draw';if(!m.floorPts){m.floor=true;m.floorInv=true;m.floorPts=[[0,.97],[1,.97]]}fpVer++;save()}
-  else if(st==='bords'){edView='photo';phStep='draw'}
+function wizFresh(newMap){wizNew=null;if(newMap){const n=newName('Mon mur');store.maps[n]={floor:true,rects:[]};wizNew={n,prev:store.cur};store.cur=n}else{const m=map();m.rects=[];m.floorPts=null;delete m.walls}save();wizMan=false;wizGo('mode')}
+function wizPhoto(){wizMan=false;delete map().manual;wiz='photo';map().ksWant=true;openCam();$('camStep').textContent='Étape 1 sur 4 · Photo du mur'}
+// mode « à la main » : pas de photo, on trace directement en regardant le mur projeté
+function wizManual(){wizMan=true;const m=map();m.manual=true;if(m.ks)ksOff(m);delete m.photo;save();wizGo('meubles')}
+function wizGo(st){wiz=st;const m=map();sel=-1;phTap=false;const ev=wizMan?'wall':'photo';
+  if(st==='mode'){edView='wall'}
+  else if(st==='meubles'){edView=ev;phStep='draw';phTap=!wizMan;newInv=true;tool='p'}
+  else if(st==='sol'){edView=ev;phStep='draw';if(!m.floorPts){m.floor=true;m.floorInv=true;m.floorPts=[[0,.97],[1,.97]]}fpVer++;save()}
+  else if(st==='bords'){edView=ev;phStep='draw'}
   else if(st==='fin'){edView='wall'}
   else if(st==='corners'){edView='photo';phStep='corners'}
   setMode('editor')}
@@ -518,15 +522,18 @@ function wizRender(){const P=$('wiz');if(!wiz||mode!=='editor'){P.hidden=true;re
   const m=map(),R=m.rects,np=R.filter(r=>r.t==='p').length;let t='',h='',B=[];
   if(wiz==='start'){t='Installer mon mur';h=`Ta carte « ${store.cur} » a déjà une photo. On la refait, ou on crée un nouveau mur à côté ?`;
     B=[['✕',()=>{wiz=null;setMode('menu')}],['➕ Nouveau mur',()=>wizFresh(true)],['🔄 Refaire « '+store.cur+' »',()=>wizFresh(false),1]]}
+  else if(wiz==='mode'){t='Installer mon mur';h='Comment veux-tu placer tes meubles ? Avec une photo, le jeu repère le mur et tes meubles pour toi. À la main, tu traces toi-même chaque plateforme en regardant le mur.';
+    B=[['✕',()=>{if(wizNew&&store.cur===wizNew.n&&!map().rects.length&&!map().photo){delete store.maps[wizNew.n];store.cur=store.maps[wizNew.prev]?wizNew.prev:Object.keys(store.maps)[0];save()}wizNew=null;wiz=null;setMode('menu')}],['✋ À la main',wizManual],['📷 Avec une photo',wizPhoto,1]]}
   else if(wiz==='corners'){t='Étape 1 sur 4 · Le cadre';h=phFound?'Vérifie que chaque rond est au centre du marqueur de son numéro.':'Fais glisser chaque rond au centre du marqueur noir et blanc de son numéro (1 à 4, dans les coins).';
     B=[['📷 Reprendre',wizPhoto],['✓ C\'est bon',()=>{phStep='draw';ksOn(m);save();wizGo('meubles')},1]]}
-  else if(wiz==='meubles'){t='Étape 2 sur 4 · Tes meubles';h=np?`${np} plateforme${np>1?'s':''}. Touche le dessus d'un autre meuble, ou fais glisser une plateforme pour l'ajuster.`:'Touche le dessus de chaque meuble sur lequel on pourra monter (une étagère, le haut d\'un meuble…).';
-    B=[sel>=0&&R[sel]?['🗑 Retirer',()=>{R.splice(sel,1);sel=-1;save();updSel()}]:['↩ Annuler',()=>{if(R.length){R.pop();save();updSel()}}],['◀',wizPhoto],['Suivant ▶',()=>wizGo('sol'),1]];if(!R.length)B.splice(0,1)}
-  else if(wiz==='sol'){t='Étape 3 sur 4 · Le sol';h=m.floor?'Glisse la ligne verte pour la monter ou la descendre. Touche la ligne pour ajouter un point et fais-le glisser (pente, marche) ; touche deux fois un point pour l\'enlever.':'Pas de sol : un joueur qui tombe tout en bas perd la manche.';
+  else if(wiz==='meubles'){t=wizMan?'Étape 1 sur 3 · Tes meubles':'Étape 2 sur 4 · Tes meubles';h=wizMan?(np?`${np} plateforme${np>1?'s':''}. Regarde le mur : trace ou touche pour en ajouter, fais-en glisser une pour l'ajuster, le rond blanc l'agrandit.`:'Regarde le mur : glisse le doigt pour tracer une plateforme sur le dessus de chaque meuble, ou touche pour en poser une. Elle apparaît en direct sur le mur.')
+      :np?`${np} plateforme${np>1?'s':''}. Touche le dessus d'un autre meuble, ou fais glisser une plateforme pour l'ajuster.`:'Touche le dessus de chaque meuble sur lequel on pourra monter (une étagère, le haut d\'un meuble…).';
+    B=[sel>=0&&R[sel]?['🗑 Retirer',()=>{R.splice(sel,1);sel=-1;save();updSel()}]:['↩ Annuler',()=>{if(R.length){R.pop();save();updSel()}}],['◀',()=>wizMan?wizGo('mode'):wizPhoto()],['Suivant ▶',()=>wizGo('sol'),1]];if(!R.length)B.splice(0,1)}
+  else if(wiz==='sol'){t=wizMan?'Étape 2 sur 3 · Le sol':'Étape 3 sur 4 · Le sol';h=m.floor?'Glisse la ligne verte pour la monter ou la descendre. Touche la ligne pour ajouter un point et fais-le glisser (pente, marche) ; touche deux fois un point pour l\'enlever.':'Pas de sol : un joueur qui tombe tout en bas perd la manche.';
     B=[['◀',()=>wizGo('meubles')],[m.floor?'Pas de sol':'Mettre un sol',()=>{m.floor=!m.floor;if(m.floor){m.floorInv=true;floorPts()}fpVer++;save();wizRender()}]];
     if(m.floor&&floorPts().length>2)B.push(['Remettre droit',()=>{const y=Math.max(...floorPts().map(q=>q[1]));m.floorPts=[[0,y],[1,y]];fpVer++;save();wizRender()}]);
     B.push(['Suivant ▶',()=>wizGo('bords'),1])}
-  else if(wiz==='bords'){const wl=wallsOf(m);t='Étape 4 sur 4 · Les côtés';h=wl?'Glisse les lignes orange pour limiter la zone de jeu à gauche et à droite (un joueur ne peut pas les dépasser).':'Sans bords, on peut sortir par les côtés de l\'image. Tu peux limiter la zone de jeu à gauche et à droite.';
+  else if(wiz==='bords'){const wl=wallsOf(m);t=wizMan?'Étape 3 sur 3 · Les côtés':'Étape 4 sur 4 · Les côtés';h=wl?'Glisse les lignes orange pour limiter la zone de jeu à gauche et à droite (un joueur ne peut pas les dépasser).':'Sans bords, on peut sortir par les côtés de l\'image. Tu peux limiter la zone de jeu à gauche et à droite.';
     B=[['◀',()=>wizGo('sol')],[wl?'Pas de bords':'Limiter les côtés',()=>{m.walls=m.walls||{l:.03,r:.97};m.walls.on=!m.walls.on;save();wizRender()}],['Terminer ✓',()=>wizGo('fin'),1]]}
   else if(wiz==='fin'){t='C\'est prêt ! 🎉';h='Regarde le mur : chaque plateforme doit tomber sur son meuble. Les plateformes sont invisibles en jeu, ce sont tes vrais meubles qui servent de décor.';
     B=[['◀',()=>wizGo('bords')],['✏️ Ajouter des pièges',()=>{wizEnd();toast('Éditeur complet : choisis un outil en haut (pics, lave, caisses, vent…) et trace-le sur le mur')}],['▶ Jouer',()=>{wiz=null;openLobby()},1]]}
@@ -756,7 +763,7 @@ cv.addEventListener('pointerdown',e=>{
     if(bi>=0){const now=performance.now();if(lastFp.i===bi&&now-lastFp.t<350&&bi>0&&bi<P.length-1){floorPts().splice(bi,1);fpVer++;save();lastFp={i:-1,t:0};wizRender();return}lastFp={i:bi,t:now};drag={k:'fpt',i:bi};return}
     if(Math.abs(p.y-GY(p.x))<34){const F=floorPts(),nx=clamp(p.x/W,.002,.998);let k=F.findIndex(q=>q[0]>nx);if(k<0)k=F.length-1;F.splice(k,0,[nx,GY(p.x)/H]);fpVer++;drag={k:'fpt',i:k};wizRender();return}
     drag={k:'wfloor',y0:p.y,F0:floorPts().map(q=>q.slice())};return}
-  if(wiz==='fin'||wiz==='start')return;
+  if(wiz==='fin'||wiz==='start'||wiz==='mode')return;
   if(edView==='photo'&&phTap&&hitRect(p)<0){tapDetect(p);return}
   const R=map().rects;
   if(sel>=0&&R[sel]&&R[sel].t!=='d'){const r=wr(R[sel]);if(Math.hypot(p.x-(r.x+r.w),p.y-(r.y+r.h))<70){drag={k:'size',ox:r.x+r.w-p.x,oy:r.y+r.h-p.y};return}}
@@ -788,6 +795,7 @@ function endDrag(){
   if(!drag)return;if(drag.k==='wfloor'){drag=null;save();return}
   if(edView==='photo'&&phStep==='corners'){phUp();return}
   if(drag.k==='move'&&map().rects[sel]&&map().rects[sel].t==='d'){const r0=map().rects[sel],r=wr(r0),sb=surfaceBelow(r.x,r.x+r.w,r.y+r.h-r.h*.5,new Set([r0]));if(sb!==null)r0.y=(sb-r.h)/H}
+  if(drag.k==='new'&&tmp&&wiz==='meubles'&&wizMan&&tmp.w<26&&tmp.h<26){const R=map().rects;R.push({x:clamp(tmp.x-110,0,W-220)/W,y:tmp.y/H,w:220/W,h:14/H,t:'p',inv:true});sel=R.length-1;tmp=null}
   if(drag.k==='new'&&tmp){if(tool==='d'&&tmp.w<20&&tmp.h<20){const c=crateSz();fillCrates(tmp.x-c/2,tmp.y-c/2,c,c)}else newRectFromWorld(tmp.x,tmp.y,tmp.w,tmp.h)}
   tmp=null;drag=null;save();updSel();
 }
@@ -938,7 +946,7 @@ async function openCam(f){camFor=f==='scan'?'scan':'photo';camPat=0;
   catch(e){$('camMsg').textContent="Impossible d'ouvrir la caméra ici. Tu peux importer une photo du mur prise avec le cadre blanc projeté."}
 }
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
-$('camCancel').onclick=()=>{if(wiz==='photo'){wiz=map().photo?'meubles':null;if(wiz)wizGo('meubles');else{if(wizNew&&store.cur===wizNew.n&&!map().rects.length){delete store.maps[wizNew.n];store.cur=store.maps[wizNew.prev]?wizNew.prev:Object.keys(store.maps)[0];save()}wizNew=null;setMode('menu')}return}setMode('editor')};
+$('camCancel').onclick=()=>{if(wiz==='photo'){if(map().photo)wizGo('meubles');else wizGo('mode');return}setMode('editor')};
 $('camShot').onclick=()=>{const v=$('vid');if(!stream||!v.videoWidth){toast('La caméra n\'est pas prête');return}if(camFor==='scan'){runScan(v);return}shootPhoto(v)};
 // photo du mur : une image avec les marqueurs, puis une image toute noire ; la différence ne garde que la lumière du projecteur,
 // donc les marqueurs se trouvent même sur un mur chargé
