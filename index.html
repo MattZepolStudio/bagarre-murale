@@ -586,7 +586,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 20:50';
+const VERSION='2026-12-04 21:05';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -795,7 +795,7 @@ const CTLS={
   L:[['LT','Grenade','LB ou LT · bouclier en épée/arc'],['LS','Bouger','↓ + A : descendre'],['DP','Bouger aussi','croix directionnelle'],['RS','Viser','armes à feu, grenades'],['START','Pause','']],
   R:[['RT','Frapper / tirer','RT ou X'],['A','Sauter','double saut · rebond au mur'],['B','Grenade','↑ lancer haut · ↓ poser'],['Y','Dash','une fois en l\'air · ou RB']],
   kb:[['Bouger','<b>Q D</b> (ou A D)','<b>← →</b>'],['Sauter','<b>Espace</b> ou <b>Z</b>','<b>↑</b>'],['Frapper / tirer','<b>F</b>','<b>K</b>'],['Grenade · bouclier','<b>G</b>','<b>L</b>'],['Dash','<b>H</b>','<b>J</b>'],['Rejoindre','<b>F</b>','<b>K</b>']],
-  tips:"<p><b>\u2191 + frapper</b> : uppercut \u00b7 <b>\u2193 + frapper</b> : balayage au sol, piqu\u00e9 en l'air.</p>\n      <p><b>Contre un mur</b> : pousse vers lui et saute pour grimper, pousse \u00e0 l'oppos\u00e9 pour un grand rebond.</p>\n      <p><b>Armes</b> : elles tombent du ciel, attention au recul. Le <b>souffleur</b> et le <b>laser</b> sont rares !</p>\n      <p><b>Caisses et objets suspendus</b> : tire ou frappe dedans pour les pousser. Tire dans une <b>corde</b> pour faire tomber la lampe ou la planche sur ceux qui sont dessous !</p><p><b>Barils rouges</b> : ils explosent au moindre coup. <b>Pics</b> et <b>lave</b> font mal et projettent.</p>\n      <p><b>\u00c9p\u00e9e / arc & bouclier</b> : maintiens <b>B</b> pour lever le bouclier. \u00c0 l'arc, maintiens <b>X</b> pour bander.</p>\n      <p><b>3 coups d'affil\u00e9e</b> sur toi ? Tu te d\u00e9gages automatiquement.</p>"},
+  tips:"<p><b>\u2191 + frapper</b> : uppercut \u00b7 <b>\u2193 + frapper</b> : balayage au sol, piqu\u00e9 en l'air.</p>\n      <p><b>Contre un mur</b> : pousse vers lui et saute pour grimper, pousse \u00e0 l'oppos\u00e9 pour un grand rebond.</p>\n      <p><b>Armes</b> : elles tombent du ciel, attention au recul. Le <b>souffleur</b> et le <b>laser</b> sont rares !</p>\n      <p><b>S'accrocher</b> : saute près du bord d'un meuble pour t'y agripper, puis <b>A</b> ou <b>↑</b> pour te hisser, <b>↓</b> pour lâcher, <b>A</b> en t'éloignant pour sauter. Attrape aussi les <b>cordes et lianes</b> : <b>◀ ▶</b> pour te balancer, <b>A</b> pour te lancer.</p><p><b>Caisses et objets suspendus</b> : tire ou frappe dedans pour les pousser. Tire dans une <b>corde</b> pour faire tomber la lampe ou la planche sur ceux qui sont dessous !</p><p><b>Barils rouges</b> : ils explosent au moindre coup. <b>Pics</b> et <b>lave</b> font mal et projettent.</p>\n      <p><b>\u00c9p\u00e9e / arc & bouclier</b> : maintiens <b>B</b> pour lever le bouclier. \u00c0 l'arc, maintiens <b>X</b> pour bander.</p>\n      <p><b>3 coups d'affil\u00e9e</b> sur toi ? Tu te d\u00e9gages automatiquement.</p>"},
  trial:{n:'🏍️ Trial',
   L:[['LT','Frein','LT ou B'],['LS','Se pencher','← arrière · → avant'],['DP','Se pencher aussi','croix ← →'],['START','Pause','']],
   R:[['RT','Gaz','RT ou A'],['X','Petit saut',''],['Y','Revenir','dernière porte · 2× : passer (+10 s)'],['B','Frein','']],

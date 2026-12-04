@@ -70,7 +70,7 @@ function nextRound(){
   G.round++;buildLevel();
   const mods=MODS.slice(1).filter(m=>(!m.dyn||prefs.dyn!==false)&&(G.gm==='classic'||!(m.crate||m.pool||m.gcd)));G.mod=G.round===1?MODS[0]:mods[Math.floor(Math.random()*mods.length)];
   const sp=spawnPts(),n=G.players.length;
-  G.players.forEach((p,k)=>{Object.assign(p,{hp:G.mod.hp||100,rag:null,corpse:false,vx:0,vy:0,st:0,inv:0,dead:0,out:false,ph:0,cdA:0,cdG:0,cdD:0,dash:0,weap:null,air:0,spin:0,hz:0});
+  G.players.forEach((p,k)=>{Object.assign(p,{hang:null,hangCd:0,hp:G.mod.hp||100,rag:null,corpse:false,vx:0,vy:0,st:0,inv:0,dead:0,out:false,ph:0,cdA:0,cdG:0,cdD:0,dash:0,weap:null,air:0,spin:0,hz:0});
     const idx=n>1?Math.round(k*(sp.length-1)/(n-1)):0;let s=sp[idx];const dup=G.players.slice(0,k).filter((q,j)=>Math.round(j*(sp.length-1)/(n-1))===idx).length;
     p.x=s.x-p.w/2+dup*50;p.y=s.y-p.h-2;p.face=s.x<W/2?1:-1;
     p.shield=G.gm==='sword'||G.gm==='bow';p.charge=0;p.block=false;if(G.gm==='sword')p.weap={k:'sword',ammo:Infinity};if(G.gm==='bow')p.weap={k:'bow',ammo:Infinity}});
@@ -118,7 +118,8 @@ function gameTick0(dt){
     if(p.out)continue;
     if(p.dead>0){p.dead-=dt;if(p.dead<=0)respawn(p);continue}
     p.hitF-=dt;p.cdA-=dt;p.cdG-=dt;p.cdD-=dt;p.inv-=dt;p.st-=dt;p.land-=dt;p.hz-=dt;p.flash-=dt;p.dash-=dt;p.wallT=(p.wallT||0)-dt;if(p.down>0){p.down-=dt;if(p.down<=0)p.getup=.4}else if(p.getup>0)p.getup-=dt;p.inFan=(p.inFan||0)-dt;p.guard=(p.guard||0)-dt;p.wj=(p.wj||0)-dt;p.sliding=false;
-    const I=p.in;
+    const I=p.in;p.hangCd=(p.hangCd||0)-dt;
+    if(p.hang){if(hangTick(p,I,dt)){hazards(p);animP(p,dt);continue}}
     if(p.st<=0){
       if(p.dash>0){p.vx=p.dashDir*1150*p.K;p.vy=0;if(Math.random()<.6)G.parts.push({x:p.x+p.w/2,y:p.y+rnd(10,50),vx:0,vy:0,t:.18,col:p.col,r:4})}
       else{const ms=(1-((p.weap&&WEAP[p.weap.k].mass)||0)-(p.shield?.04:0))*(p.block?.45:1)*(p.charge>0?.6:1),acc=(p.onG?(m.ice?1100:G.theme==='ice'?1700:6500):(p.wj>0?500:3000))*p.K;p.vx=approach(p.vx,I.mx*580*p.K*ms,acc*dt)}
@@ -154,7 +155,7 @@ function gameTick0(dt){
     }else{p.vx=approach(p.vx,0,(p.down>0&&p.onG?2200:250)*dt*(p.K||1));p.dash=0}
     if(p.ph){p.pt-=dt;if(p.ph===2)checkHit(p);if(p.pt<=0){const A=ATK[p.kind];if(p.ph===1){p.ph=2;p.pt=A.a;if((p.kind==='jab'||p.kind==='knife'||p.kind==='sword')&&p.onG)p.vx+=p.face*170*p.K;if(p.kind==='stomp')p.vy=Math.max(p.vy,700*p.K)}else if(p.ph===2){p.ph=3;p.pt=A.r}else p.ph=0}}
     fanPush(p,p.x+p.w/2,p.y+p.h*.6,dt,p.K||1);
-    physics(p,dt,false);hazards(p);animP(p,dt);
+    physics(p,dt,false);if(!p.onG&&!p.hang)tryGrab(p,I);hazards(p);animP(p,dt);
     if(p.x+p.w<-170||p.x>W+170||p.y>H+240||p.y<-760)ko(p);
   }
   bodyCollisions(g);
@@ -241,7 +242,7 @@ function losBlocked(ax,ay,bx,by){
   for(const r of G.plats)if((ay-r.y)*(by-r.y)<0){const t=(r.y-ay)/(by-ay),x=ax+(bx-ax)*t;if(x>=r.x-2&&x<=r.x+r.w+2)return r}
   for(const b of G.blocks)for(let i=1;i<10;i++){const x=ax+(bx-ax)*i/10,y=ay+(by-ay)*i/10;if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)return b}
   return null}
-function hurt(q,dmg,dx,dy,kb0,col,melee,hx,hy,sx,sy){
+function hurt(q,dmg,dx,dy,kb0,col,melee,hx,hy,sx,sy){if(q.hang){q.hang=null;q.hangCd=.4}
   if(q.out)return;
   if(q.block&&sx!==undefined){const qx=q.x+q.w/2,qy=q.y+q.h*.45,ddx=sx-qx,ddy=(sy??qy)-qy;
     if(ddx*q.face>0&&Math.abs(ddx)>Math.abs(ddy)*.45){q.vx=dx*kb0*.3*(q.K||1);q.vy=Math.min(q.vy,-60);SFX.clang();
@@ -426,7 +427,7 @@ function ko(p){
   G.fx.push({k:'ko',x:clamp(p.x+p.w/2,30,W-30),y:clamp(p.y+p.h/2,30,H-30),t:0,d:.9,col:p.col});
   p.hp=0;p.out=true;p.corpse=false;p.weap=null;p.x=-9999;checkEnd();
 }
-function respawn(p){
+function respawn(p){p.hang=null;
   const sp=spawnPts().sort((a,b)=>Math.abs(a.x-W/2)-Math.abs(b.x-W/2)).slice(0,3);const s=sp[Math.floor(Math.random()*sp.length)];
   p.x=s.x-p.w/2;p.y=Math.max(-20,s.y-p.h-150);p.vx=p.vy=0;p.dmg=G.mod.start?Math.min(p.dmg,G.mod.start):0;p.inv=2;p.st=0;p.ph=0;p.air=0;p.spin=0;
   G.fx.push({k:'beam',x:s.x,t:0,d:.6,col:p.col});
@@ -513,6 +514,7 @@ function animP(p,dt){
 function pose(p){
   const T=G.time,s=Math.sin(p.anim),w=p.weap&&WEAP[p.weap.k];
   let P={lean:.05,th:[.12,-.12],sh:[.12,-.12],ua:[.3,-.25],fa:[.7,.1]};
+  if(p.hang){const sw=Math.sin(T*3)*.08+(p.hang.k==='rope'?p.vx*.0006:0);return{lean:0,th:[.18+sw,-.06+sw],sh:[.05,-.12],ua:[PI-.18,PI+.14],fa:[PI-.06,PI+.06]}}
   if(p.st>0){const a=T*24;return{lean:.2,th:[.6+Math.sin(a)*.5,-.4+Math.cos(a*.9)*.5],sh:[.1+Math.sin(a*1.1)*.6,-.9+Math.cos(a)*.4],ua:[2+Math.sin(a*1.2),-2+Math.cos(a)],fa:[2.6+Math.sin(a),-2.4+Math.cos(a*1.3)]}}
   if(p.sliding)P={lean:.05,th:[.75,.3],sh:[-.1,-.5],ua:[-2.5,-2],fa:[-2.8,-2.3]};
   else if(p.dash>0)P={lean:.8,th:[.9,-.9],sh:[.3,-1.7],ua:[-1.3,-1.5],fa:[-1,-1.3]};
@@ -1287,3 +1289,33 @@ function boxArt(w,h,r){ctx.fillStyle='#161b28';rr(-w/2,-h/2,w,h,5);ctx.fill();ct
   ctx.save();ctx.beginPath();ctx.rect(-w/2+3,-h/2+3,w-6,9);ctx.clip();ctx.fillStyle='#ffd60a';for(let x=-w/2-10;x<w/2+10;x+=14){ctx.beginPath();ctx.moveTo(x,-h/2+12);ctx.lineTo(x+7,-h/2+3);ctx.lineTo(x+13,-h/2+3);ctx.lineTo(x+6,-h/2+12);ctx.fill()}ctx.restore();
   ctx.strokeStyle='rgba(255,214,10,.35)';ctx.lineWidth=1.5;ctx.strokeRect(-w/2+6,-h/2+16,w-12,h-22);ctx.fillStyle='#8a93ab';for(const[x,y]of[[-w/2+6,h/2-6],[w/2-6,h/2-6],[-w/2+6,-h/2+16],[w/2-6,-h/2+16]]){ctx.beginPath();ctx.arc(x,y,1.8,0,7);ctx.fill()}
   if(r<.66){ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-w*.15,-h/2+12);ctx.lineTo(0,0);ctx.lineTo(-w*.08,h/2);if(r<.33){ctx.moveTo(w*.2,-h/2+12);ctx.lineTo(w*.08,h*.1)}ctx.stroke()}}
+
+/* ---------- s'accrocher : rebords des meubles et cordes ---------- */
+function tryGrab(p,I){if(p.hangCd>0||p.st>0||p.dash>0||I.down||p.vy<-380*p.K||p.ph)return;const K=p.K||1,hx=p.x+p.w/2,hy=p.y+6*K;
+  // cordes, lianes, chaînes
+  for(const o of G.props||[]){if(o.dead)continue;for(const c of o.C){if(!c.rope||c.cut||c.att)continue;const A=o.P[c.i],B=o.P[c.j],ex=B.x-A.x,ey=B.y-A.y,l2=ex*ex+ey*ey||1,t=clamp(((hx-A.x)*ex+(hy-A.y)*ey)/l2,0,1),qx=A.x+ex*t,qy=A.y+ey*t;
+    if(Math.hypot(hx-qx,hy-qy)<20*K){const j=t<.5&&!A.pin?c.i:c.j;wakeP(o);const q=o.P[j],h=G.prH||STEP/2;q.px=q.x-p.vx*h*.6;q.py=q.y-p.vy*h*.3;p.hang={k:'rope',o,j,t:0};p.vx=p.vy=0;p.air=0;p.airDash=false;SFX.pick&&SFX.pick();return}}}
+  // rebords : il faut aller vers le bord (ou ne pas s'en éloigner)
+  const cand=[...G.sBlocks.filter(b=>!b.rampSide),...G.sPlats.filter(r=>!r.ty)];
+  for(const r of cand){for(const sd of[-1,1]){const ex=sd<0?r.x:r.x+r.w,ey=r.y;if(I.mx*sd>.3)continue;
+    const near=sd<0?(p.x+p.w>ex-16*K&&p.x+p.w<ex+12*K):(p.x<ex+16*K&&p.x>ex-12*K);if(!near||p.y<ey-4*K||p.y>ey+22*K)continue;
+    const top={x:sd<0?ex+2:ex-p.w-2,y:ey-p.h,w:p.w,h:p.h-2};if(G.blocks.some(b=>ov(top,b)))continue;
+    p.hang={k:'ledge',r,sd,ex,ey,t:0};p.x=sd<0?ex-p.w+5*K:ex-5*K;p.y=ey+12*K;p.vx=p.vy=0;p.face=-sd;p.air=0;p.airDash=false;p.onG=false;SFX.pick&&SFX.pick();return}}}
+function hangTick(p,I,dt){const h=p.hang,K=p.K||1;h.t+=dt;p.onG=false;p.sliding=false;p.hold=0;
+  const rel=(vx,vy,cd)=>{p.hang=null;p.hangCd=cd;p.vx=vx;p.vy=vy;return false};
+  if(h.k==='ledge'){p.x=h.sd<0?h.ex-p.w+5*K:h.ex-5*K;p.y=h.ey+12*K;p.vx=p.vy=0;p.face=-h.sd;
+    const away=I.mx*h.sd>.4,climb=(p.pr.jump&&!away)||I.up||(p.bot&&h.t>.25);
+    if(p.pr.down||(I.down&&h.t>.12)){rel(0,80*K,.4);return false}
+    if(p.pr.jump&&away){p.pr.jump=false;SFX.jump();p.face=h.sd;return rel(h.sd*520*K,-900*K,.3)}
+    if(climb){p.pr.jump=false;p.hang=null;p.hangCd=.25;p.x=h.sd<0?h.ex+2:h.ex-p.w-2;p.y=h.ey-p.h;p.vy=-160*K;p.vx=-h.sd*60*K;SFX.jump();puff(p.x+p.w/2,h.ey,'#fff',4);return false}
+    return true}
+  // corde : le joueur suit la particule et la fait balancer
+  const o=h.o,q=o.P[h.j],gh=G.prH||STEP/2;
+  const r=o.ropes.find(r=>h.j>=r.s&&h.j<=r.s+r.n),held=r&&!o.C.some(c=>c.cut&&c.rope&&!c.att&&c.i>=r.s&&c.i<h.j);
+  const qvx=(q.x-q.px)/gh,qvy=(q.y-q.py)/gh;
+  if(!held||o.dead){return rel(qvx,qvy,.35)}
+  q.py-=1300*dt*gh;q.px-=I.mx*1100*dt*gh;
+  p.x=q.x-p.w/2;p.y=q.y-6*K;p.vx=qvx;p.vy=qvy;if(I.mx)p.face=I.mx>0?1:-1;
+  if(p.pr.jump){p.pr.jump=false;SFX.jump();return rel(qvx*1.25+I.mx*260*K,Math.min(qvy,0)-760*K,.3)}
+  if(p.pr.down||(I.down&&h.t>.15)||(p.bot&&h.t>.6))return rel(qvx,qvy,.4);
+  return true}
