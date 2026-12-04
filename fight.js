@@ -928,7 +928,7 @@ function buildProps(R){G.props=[];
   G.brk=R.filter(r=>r.t==='d').map((r,i)=>mkProp('crate',r.x,r.y,r.w,r.h,{brk:true,inv:r.inv,seed:(i+1)*7919+Math.round(r.x*13+r.y*7)}));
   G.props.push(...G.brk);
   for(const r of R.filter(r=>r.t==='h')){
-    if(r.w>=r.h*2.2&&r.w>=90){const o=mkProp('plank',r.x,r.y,r.w,Math.max(14,Math.min(r.h,26)),{hp:150});
+    if(r.hk?r.hk==='plank':r.w>=r.h*2.2&&r.w>=90){const o=mkProp('plank',r.x,r.y,r.w,Math.max(14,Math.min(r.h,26)),{hp:150});
       for(const c of[0,1]){const x=o.P[c].x+(c?-6:6);addRope(o,x,hangAnchor(x,r.y),x,o.P[c].y-1,[c])}G.props.push(o)}
     else{const w=clamp(r.w,30,90),h=clamp(r.h,24,70),o=mkProp('lamp',r.x+(r.w-w)/2,r.y,w,h,{hp:25,glow:Math.random()*7});
       const cx=r.x+r.w/2;addRope(o,cx,hangAnchor(cx,r.y),cx,r.y-12,[0,1]);G.props.push(o)}}

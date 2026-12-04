@@ -236,7 +236,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <div id="toolpal" class="pop" hidden>
   <div class="pg"><small>Meubles</small><button data-tool="p">▬ Plateforme</button><button data-tool="b">■ Bloc</button></div>
   <div class="pg"><small>Pièges</small><button data-tool="s">▲ Pics</button><button data-tool="l">≈ Lave</button></div>
-  <div class="pg"><small>Objets</small><button data-tool="d">▦ Caisse</button><button data-tool="h">🪝 Suspendu</button><button data-tool="v">💨 Ventilateur</button></div>
+  <div class="pg"><small>Objets</small><button data-tool="d">▦ Caisse</button><button data-tool="hl">💡 Lampe</button><button data-tool="h">🪵 Planche suspendue</button><button data-tool="v">💨 Ventilateur</button></div>
   <div class="pg"><small>Trial</small><button data-tool="r">◢ Rampe</button><button data-tool="k">⚖ Bascule</button><button data-tool="m">↔ Mobile</button></div>
 </div>
 <div id="wallpal" class="pop" hidden>
@@ -363,7 +363,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 08:30';
+const VERSION='2026-12-04 08:45';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -379,7 +379,7 @@ let toastT=0;function toast(m){const t=$('toast');t.textContent=m;t.style.opacit
 
 /* ---------- cartes ---------- */
 const KEY='bagarre-murale-v1';
-const TYPES={p:{n:'Plateforme',c:'46,242,255'},b:{n:'Bloc',c:'255,150,40'},s:{n:'Pics',c:'255,255,255'},l:{n:'Lave',c:'255,70,20'},d:{n:'Cassable',c:'230,160,90'},v:{n:'Ventilateur',c:'150,220,255'},r:{n:'Rampe',c:'180,255,120'},k:{n:'Bascule',c:'255,200,90'},m:{n:'Plateforme mobile',c:'120,200,255'},h:{n:'Suspendu',c:'255,214,120'}};
+const TYPES={p:{n:'Plateforme',c:'46,242,255'},b:{n:'Bloc',c:'255,150,40'},s:{n:'Pics',c:'255,255,255'},l:{n:'Lave',c:'255,70,20'},d:{n:'Cassable',c:'230,160,90'},v:{n:'Ventilateur',c:'150,220,255'},r:{n:'Rampe',c:'180,255,120'},k:{n:'Bascule',c:'255,200,90'},m:{n:'Plateforme mobile',c:'120,200,255'},h:{n:'Planche suspendue',c:'255,214,120'},hl:{n:'Lampe',c:'255,240,170'}};
 const TORDER=['p','b','d','h','v','s','l'];
 function defMap(){return{floor:true,rects:[
   {x:.08,y:.58,w:.22,h:.025,t:'p'},{x:.7,y:.58,w:.22,h:.025,t:'p'},
@@ -400,7 +400,7 @@ function fpWorld(){const p=floorPts();if(p!==fpRef||fpSeen!==fpVer||fpH!==H){fpR
 function GY(x){const P=fpWorld();if(x<=P[0][0])return P[0][1];for(let i=1;i<P.length;i++){const[a,b]=P[i-1],[c,d]=P[i];if(x<=c){if(c-a<.001)return Math.min(b,d);return b+(d-b)*(x-a)/(c-a)}}return P[P.length-1][1]}
 function GYmin(x0,x1){let m=Math.min(GY(x0),GY(x1),GY((x0+x1)/2));for(const[x,y]of fpWorld())if(x>x0&&x<x1)m=Math.min(m,y);return m}
 const FY=()=>GY(W/2);
-const wr=r=>({x:r.x*W,y:r.y*H,w:r.w*W,h:r.h*H,t:r.t,inv:!!r.inv,dir:r.dir});
+const wr=r=>({x:r.x*W,y:r.y*H,w:r.w*W,h:r.h*H,t:r.t,inv:!!r.inv,dir:r.dir,hk:r.hk});
 
 /* ---------- joueurs (préférences) ---------- */
 const PAL=['#2ef2ff','#ff3b3b','#ffe23b','#4dff6a','#ff5cf0','#ff9a2e','#a98bff','#ffffff'];
@@ -624,7 +624,7 @@ function refreshEd(){
     $('phHelp').textContent=c?(phFound?'J\'ai repéré les marqueurs ✓ Vérifie que chaque rond est au centre du marqueur de son numéro.':'Fais glisser chaque rond au centre du marqueur noir et blanc qui porte son numéro (1 à 4, dans les coins).')
       :'Photo redressée en plein écran : trace autour de tes meubles, fais glisser une forme pour la déplacer, tire le rond blanc ⤡ pour l\'agrandir.'}
 }
-const TICON={p:'▬',b:'■',s:'▲',l:'≈',d:'▦',v:'💨',r:'◢',k:'⚖',m:'↔',h:'🪝'};
+const TICON={p:'▬',b:'■',s:'▲',l:'≈',d:'▦',v:'💨',r:'◢',k:'⚖',m:'↔',h:'🪵',hl:'💡'};
 function closePops(){$('toolpal').hidden=true;$('wallpal').hidden=true}
 $('bTool').onclick=()=>{const o=$('toolpal').hidden;closePops();$('toolpal').hidden=!o};
 $('bWallSet').onclick=()=>{const o=$('wallpal').hidden;closePops();$('wallpal').hidden=!o};
@@ -745,7 +745,7 @@ function updSel(){
   const p=$('selpanel'),R=map().rects;if(wiz){p.hidden=true;wizRender();return}
   if(mode!=='editor'||sel<0||!R[sel]||(edView==='photo'&&phStep==='corners')){p.hidden=true;return}
   p.hidden=false;const r=wr(R[sel]);p.className=r.x+r.w/2<W*.55?'r':'l';
-  $('sType').textContent='Type : '+TYPES[R[sel].t].n;$('sFlip').hidden=R[sel].t!=='r';$('sVis').textContent=R[sel].inv?'👻 Invisible':'👁 Visible';$('sVis').classList.toggle('on',!!R[sel].inv);
+  $('sType').textContent='Type : '+(R[sel].hk==='lamp'?'Lampe':TYPES[R[sel].t].n);$('sFlip').hidden=R[sel].t!=='r';$('sVis').textContent=R[sel].inv?'👻 Invisible':'👁 Visible';$('sVis').classList.toggle('on',!!R[sel].inv);
   $('nMode').textContent=nmode==='move'?'Mode : Bouger':'Mode : Taille';
 }
 function hitRect(p){const R=map().rects;for(let i=R.length-1;i>=0;i--){const r=wr(R[i]);const pad=Math.max(8,34-r.h/2);if(p.x>r.x-10&&p.x<r.x+r.w+10&&p.y>r.y-pad&&p.y<r.y+r.h+pad)return i}return -1}
@@ -764,6 +764,8 @@ function newRectFromWorld(x,y,w,h){
   if(tool==='d'){fillCrates(x,y,w,h);return}
   if(tool==='v'){w=Math.max(w,60);if(h<120){y=y+h-160;h=160}const sb=surfaceBelow(x,x+w,y+h-20);if(sb!==null&&sb-(y+h)<80)h=sb-y;
     map().rects.push({x:sn(x)/W,y:sn(y)/H,w:sn(w)/W,h:sn(h)/H,t:'v'});sel=map().rects.length-1;toast('Ventilateur : le souffle monte sur toute la hauteur tracée');return}
+  if(tool==='hl'){const cx=x+w/2;map().rects.push({x:sn(cx-25)/W,y:sn(y)/H,w:50/W,h:46/H,t:'h',hk:'lamp'});sel=map().rects.length-1;toast('Lampe : tire dans la corde pour la faire tomber');return}
+  if(tool==='h'){w=Math.max(w,110);map().rects.push({x:sn(x)/W,y:sn(y)/H,w:sn(w)/W,h:20/H,t:'h',hk:'plank'});sel=map().rects.length-1;toast('Planche suspendue : on peut monter dessus, et la faire tomber en tirant dans les cordes');return}
   if(w<26)return;
   if(tool==='p'){if(h<30){y=y+h/2-7;h=14}}else if(tool==='s'){if(h<40){y=y+h-22;h=22}}else if(tool==='m'){if(h<30&&w>h){y=y+h/2-7;h=14}}else if(tool==='k'){h=Math.max(h,40)}else h=Math.max(h,30);
   x=clamp(x,-20,W);y=clamp(y,0,H);
@@ -845,7 +847,7 @@ function drawShape(r,on,alpha){
   if(r.t==='v'){ctx.save();ctx.setLineDash([8,8]);ctx.strokeStyle=on?'#fff':'rgba(150,220,255,.7)';ctx.lineWidth=on?3:2;ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.restore();fanArt(r,performance.now()/1000,false);return}
   if(r.t==='r'||r.t==='k'||r.t==='m'){drawTrialShape(r,on,performance.now()/1000,true);return}
   if(r.t==='h'){const wl=wallsOf(map());const anc=x=>{let a=wl&&wl.t!=null?wl.t*H:0;for(const q0 of map().rects){if(q0.t!=='p'&&q0.t!=='b')continue;const q=wr(q0);if(x>q.x&&x<q.x+q.w&&q.y+q.h<=r.y-8&&q.y+q.h>a)a=q.y+q.h}return a};
-    const plank=r.w>=r.h*2.2&&r.w>=90,xs=plank?[r.x+6,r.x+r.w-6]:[r.x+r.w/2];ctx.save();ctx.setLineDash([10,7]);ctx.strokeStyle='#d9c08a';ctx.lineWidth=3;ctx.beginPath();for(const x of xs){ctx.moveTo(x,anc(x));ctx.lineTo(x,r.y)}ctx.stroke();ctx.restore();
+    const plank=r.hk?r.hk==='plank':r.w>=r.h*2.2&&r.w>=90,xs=plank?[r.x+6,r.x+r.w-6]:[r.x+r.w/2];ctx.save();ctx.setLineDash([10,7]);ctx.strokeStyle='#d9c08a';ctx.lineWidth=3;ctx.beginPath();for(const x of xs){ctx.moveTo(x,anc(x));ctx.lineTo(x,r.y)}ctx.stroke();ctx.restore();
     ctx.save();if(plank){const h=Math.max(14,Math.min(r.h,26));ctx.translate(r.x+r.w/2,r.y+h/2);plankArt(r.w,h,1)}else{const w=clamp(r.w,30,90),h=clamp(r.h,24,70);ctx.translate(r.x+r.w/2,r.y+h/2);lampArt(w,h,0)}ctx.restore();
     if(on){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(r.x,r.y,r.w,r.h)}return}
   if(r.t==='d'){ctx.globalAlpha=alpha!==undefined?.6:1;crateArt(r,1,false,false);ctx.globalAlpha=1;if(on){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.strokeRect(r.x,r.y,r.w,r.h)}return}
