@@ -66,6 +66,10 @@ const ICO={
  fire:P('M12 22a7 7 0 0 0 7-7c0-4-3-6-4-10-2 2-2.5 4-2.5 5.5C11 9 9.5 7.5 9.5 5 6.5 8 5 11 5 15a7 7 0 0 0 7 7zM12 22a3 3 0 0 1-3-3c0-2 1.5-3 3-5 1.5 2 3 3 3 5a3 3 0 0 1-3 3z'),
  dice:'<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/>'+F('M7.2 8.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0M14.2 8.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0M10.7 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0M7.2 15.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0M14.2 15.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0'),
  palette:P('M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5 1-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8z')+F('M7 12a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0M9.5 7.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0M14.5 7.5a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0'),
+ leaf:P('M5 19C5 10 10 4 20 4c0 10-6 15-15 15zM5 19l9-9'),
+ factory:P('M3 20V10l5 3V10l5 3V10l5 3V4h3v16zM7 16h2M11 16h2M15 16h2'),
+ castle:P('M4 21V8h3v2h2V8h3v2h2V8h3v13zM10 21v-4a2 2 0 0 1 4 0v4M4 8V5M20 8V5'),
+ rocket:P('M12 2c4 3 5 7 5 11l-2 3H9l-2-3c0-4 1-8 5-11zM9 16l-3 4 4-1M15 16l3 4-4-1')+'<circle cx="12" cy="9" r="1.8"/>',
  dpad:P('M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'),
  dot:'<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>'
 };
@@ -75,7 +79,7 @@ const EMO=[['❚❚','pause'],['▶','play'],['◀','tri-l'],['▲','tri-u'],['�
  ['▬','platform'],['🏁','flag'],['📐','crop'],['🗑','trash'],['🏍','bike'],['🗺','map'],['🏠','home'],['■','block'],['▦','crate'],['💡','bulb'],['🪵','plank'],['💨','wind'],['◢','ramp'],['⚖','scale'],
  ['↔','move'],['⇄','swap'],['⇆','swap'],['💾','save'],['⚙','gear'],['⌨','keyboard'],['❚','pause'],['👥','users'],['➕','plus'],['＋','plus'],['－','minus'],['🤖','bot'],['❔','help'],['⛶','max'],['📲','install'],
  ['🗂','layers'],['🧱','wall'],['🔄','refresh'],['✋','hand'],['🖐','hand'],['↩','undo'],['🎉','spark'],['✨','spark'],['🍄','mush'],['▭','frame'],['⚠','warn'],['📄','file'],['🔫','target'],['⚔','swords'],
- ['🏹','bow'],['👑','crown'],['👤','user'],['🏆','trophy'],['📡','cast'],['📱','phone'],['🔧','gear'],['🪝','plank'],['⚡','spark'],['🔥','fire'],['💥','spark'],['🎯','target'],['⏱','refresh'],['🌋','warn'],['🧲','target'],['🙂','user'],['❄','snow'],['🎲','dice'],['🎨','palette'],['↶','rot-l'],['↷','rot-r']];
+ ['🏹','bow'],['👑','crown'],['👤','user'],['🏆','trophy'],['📡','cast'],['📱','phone'],['🔧','gear'],['🪝','plank'],['⚡','spark'],['🔥','fire'],['💥','spark'],['🎯','target'],['⏱','refresh'],['🌋','warn'],['🧲','target'],['🙂','user'],['❄','snow'],['🌿','leaf'],['🏭','factory'],['🏰','castle'],['🚀','rocket'],['🎲','dice'],['🎨','palette'],['↶','rot-l'],['↷','rot-r']];
 const MAP=new Map(EMO),RE=new RegExp('('+EMO.map(e=>e[0].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')\\uFE0F?','gu'),STRAY=/️|‍/g;
 window.icon=n=>`<svg class="ic ic-${n}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function sprite(){if(document.getElementById('icoSprite'))return;const d=document.createElement('div');d.id='icoSprite';d.style.display='none';

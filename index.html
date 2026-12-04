@@ -403,13 +403,13 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 #toolpal .pg button{padding:7px 11px;font-size:13px;border-radius:11px;white-space:nowrap}
 #toolpal .pg small{margin-bottom:1px}
 
-.gmc.th{padding:18px 10px 16px}
-.gmc.th .thi{font-style:normal;width:58px;height:58px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--gc);background:color-mix(in srgb,var(--gc) 14%,transparent);box-shadow:0 0 22px color-mix(in srgb,var(--gc) 25%,transparent);margin-bottom:6px}
+.gmc.th{flex-direction:row;align-items:center;text-align:left;padding:10px 10px;gap:10px}.gmc.th .tt{display:flex;flex-direction:column;gap:2px;min-width:0}.gmc.th b{font-size:15px;margin:0}.gmc.th small{padding:0;font-size:11px;line-height:1.3}
+.gmc.th .thi{flex:none;font-style:normal;width:42px;height:42px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:21px;color:var(--gc);background:color-mix(in srgb,var(--gc) 14%,transparent);box-shadow:0 0 22px color-mix(in srgb,var(--gc) 25%,transparent);margin:0}
 #thList{grid-template-columns:repeat(4,1fr)!important}
 #themes .srow{margin:0 10px}
 .opts2 .ob{padding:8px 10px!important;gap:8px!important}.opts2 .ob b{font-size:14px}.opts2 .ob.wide2{flex:1.1}.opts2 .ob>i{width:30px;height:30px}
 </style>
-<script src="ui.js?v=7"></script>
+<script src="ui.js?v=8"></script>
 </head>
 <body>
 <div class="ask" id="ask" hidden><div><b id="askT"></b><div class="r"><input id="askI" autocomplete="off" enterkeyhint="done"><button id="askOk" class="on">OK</button><button id="askNo">✕</button></div></div></div>
@@ -586,7 +586,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 19:35';
+const VERSION='2026-12-04 20:00';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -1708,11 +1708,15 @@ $('bMus').onclick=()=>{prefs.music=prefs.music===false;savePrefs();refreshMus();
 const THEMES=[{id:'none',n:'Aucun',d:'Tes meubles, sans décor ajouté',c:'#8a93ab',i:'✕'},
  {id:'ice',n:'Glace',d:'Sol glissant, stalactites, blocs de glace à casser',c:'#7fe3ff',i:'❄'},
  {id:'volcano',n:'Volcan',d:'La lave monte et descend, des pierres tombent',c:'#ff5a1e',i:'🔥'},
- {id:'random',n:'Aléatoire',d:'Un thème différent à chaque manche',c:'#ffd60a',i:'🎲'}];
+ {id:'jungle',n:'Jungle',d:'Ponts de lianes, serpents qui tombent des meubles',c:'#7ddc5a',i:'🌿'},
+ {id:'factory',n:'Usine',d:'Tapis roulants et scies circulaires',c:'#ffd60a',i:'🏭'},
+ {id:'castle',n:'Château',d:'Lustres à chaînes, torches, boule à pics qui roule',c:'#d9b8ff',i:'🏰'},
+ {id:'space',n:'Espace',d:'Gravité réduite, plateformes flottantes, lasers',c:'#9fd4ff',i:'🚀'},
+ {id:'random',n:'Aléatoire',d:'Un thème différent à chaque manche',c:'#ff2e63',i:'🎲'}];
 const DENS=['Calme','Normal','Chaos'];
 function refreshTheme(){const t=THEMES.find(t=>t.id===(prefs.theme||'none'))||THEMES[0];$('bTheme').querySelector('b').textContent=t.n;$('bTheme').classList.toggle('on',t.id!=='none')}
 function openThemes(){const L=$('thList');L.innerHTML='';THEMES.forEach(t=>{const b=document.createElement('button');b.className='gmc poster th'+((prefs.theme||'none')===t.id?' on':'');b.style.setProperty('--gc',t.c);
-    b.innerHTML=`<i class="thi">${t.i}</i><b>${t.n}</b><small>${t.d}</small>`;b.onclick=()=>{prefs.theme=t.id;savePrefs();refreshTheme();openThemes()};L.appendChild(b)});
+    b.innerHTML=`<i class="thi">${t.i}</i><span class="tt"><b>${t.n}</b><small>${t.d}</small></span>`;b.onclick=()=>{prefs.theme=t.id;savePrefs();refreshTheme();openThemes()};L.appendChild(b)});
   const D=$('thDens');D.innerHTML='';DENS.forEach((n,j)=>{const b=document.createElement('button');b.className='chip'+((prefs.density??1)===j?' on':'');b.textContent=n;b.onclick=()=>{prefs.density=j;savePrefs();refreshTheme();openThemes()};D.appendChild(b)});
   const was=$('themes').hidden;$('themes').hidden=false;if(was)uiSet(L.querySelector('.on')||L.firstChild)}
 $('bTheme').onclick=openThemes;
