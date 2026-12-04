@@ -1028,7 +1028,7 @@ function propPush(b,sd){const o=b.prop;if(!o||o.dead)return;const h=G.prH||STEP/
 function propRect(o){return o}
 function drawProps(){if(!G.props)return;
   // cordes
-  ctx.lineCap='round';for(const o of G.props){if(o.dead)continue;ctx.beginPath();for(const c of o.C){if(!c.rope||c.cut)continue;if(c.att&&o.gone)continue;const A=o.P[c.i],B=o.P[c.j];ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y)}
+  ctx.lineCap='round';for(const o of G.props){if(o.dead)continue;ctx.beginPath();for(const c of o.C){if(!c.rope||c.cut)continue;if(c.att&&o.gone)continue;const A=o.P[c.i],B=o.P[c.j];if(c.att&&o.kind==='lamp'){if(c.j===0){ctx.moveTo(A.x,A.y);ctx.lineTo((o.P[0].x+o.P[1].x)/2,(o.P[0].y+o.P[1].y)/2)}continue}ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y)}
     if(o.vine){ctx.strokeStyle='#1e4a1a';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#6fcf4a';ctx.lineWidth=2.5;ctx.stroke()}else if(o.chain){ctx.strokeStyle='#3a3f4a';ctx.lineWidth=6;ctx.stroke();ctx.setLineDash([5,4]);ctx.strokeStyle='#b8c0cc';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([])}else{ctx.strokeStyle='#4a3a22';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#d9c08a';ctx.lineWidth=2.5;ctx.stroke()}
     for(const r of o.ropes){const A=o.P[r.s];ctx.fillStyle='#8a96a3';ctx.fillRect(A.x-7,A.y-3,14,6)}}
   for(const o of G.props){if(o.dead||o.gone)continue;const j=o.hit>0?Math.sin(o.hit*90)*2:0;ctx.save();ctx.translate(o.cx+j,o.cy);ctx.rotate(o.ang);const w=o.bw,h=o.bh;
@@ -1206,11 +1206,18 @@ function themeTick2(dt){const th=G.theme;if(th==='ice'||th==='volcano')return fa
     for(const sw of G.saws2){const r=sw.r;sw.x+=sw.dir*150*dt;if(sw.x<r.x+sw.rad){sw.x=r.x+sw.rad;sw.dir=1}if(sw.x>r.x+r.w-sw.rad){sw.x=r.x+r.w-sw.rad;sw.dir=-1}sw.rot+=dt*14;const cy=r.y-sw.rad*.55;
       for(const p of G.players){if(p.out||p.dead>0)continue;const cd=sw.hit.get(p)||0;if(cd>0){sw.hit.set(p,cd-dt);continue}if(Math.hypot(clamp(sw.x,p.x,p.x+p.w)-sw.x,clamp(cy,p.y,p.y+p.h)-cy)<sw.rad){sw.hit.set(p,.6);hurt(p,30,Math.sign(p.x+p.w/2-sw.x)||1,-.6,620,'#ffd60a');for(let i=0;i<6;i++)G.parts.push({x:sw.x,y:cy,vx:rnd(-240,240),vy:rnd(-300,-60),t:.3,col:'#ffd060',r:2})}}}}
   else if(th==='castle'){if(G.floor){G.ballT-=dt*D;if(G.ballT<=0&&!G.balls.length){G.ballT=rnd(11,16);const d=Math.random()<.5?1:-1;G.balls.push({d,x:d>0?(G.wl??0)-40:(G.wr??W)+40,r:34,st:'warn',t:1.6,rot:0,hit:new Set()});G.texts.push({x:W/2,y:H*.25,s:'Attention, la boule !',col:'#ff6a8a',t:1.4})}}
-    for(const b of G.balls){if(b.st==='warn'){b.t-=dt;if(b.t<=0)b.st='roll';continue}b.x+=b.d*520*dt;b.rot+=b.d*520*dt/b.r;const y=GY(clamp(b.x,0,W))-b.r;b.y=y;
+    for(const b of G.balls){if(b.st==='warn'){b.t-=dt;if(b.t<=0){b.st='roll';b.y=GY(clamp(b.x,0,W))-b.r;b.vy=0}continue}
+      const nx=b.x+b.d*520*dt,bot=b.y+b.r;
+      // côté : un bloc (ou une caisse) plus haut qu'une petite marche fait rebondir la boule
+      const bl=G.blocks.find(k=>!k.P&&nx+b.r>k.x&&nx-b.r<k.x+k.w&&bot>k.y+14&&b.y-b.r<k.y+k.h&&!(b.x+b.r>k.x&&b.x-b.r<k.x+k.w));
+      if(bl||(G.wl!=null&&nx-b.r<G.wl&&b.d<0&&b.x>G.wl)||(G.wr!=null&&nx+b.r>G.wr&&b.d>0&&b.x<G.wr)){b.d*=-1;b.bn=(b.bn||0)+1;G.shake=Math.max(G.shake,6);SFX.thud&&SFX.thud();
+        if(b.bn>2){b.st='gone';for(let i=0;i<14;i++)G.parts.push({x:b.x,y:b.y,vx:rnd(-300,300),vy:rnd(-400,-60),t:rnd(.3,.7),col:i%2?'#c9d1dc':'#3a3f4a',r:rnd(2.5,5)})}}
+      else{b.x=nx;b.rot+=b.d*520*dt/b.r}
+      // vertical : suit le sol et les meubles, tombe dans le vide
+      b.vy=(b.vy||0)+1800*(G.mod.g||1)*dt;let ny=b.y+b.vy*dt;const s=surfUnder(b.x,b.y+b.r-18,Math.max(40,b.vy*dt+24));
+      if(s!=null&&ny+b.r>=s){if(b.vy>600){G.shake=Math.max(G.shake,5);SFX.thud&&SFX.thud()}ny=s-b.r;b.vy=0}b.y=ny;const y=b.y;if(b.y>H+120)b.st='gone';
       for(const p of G.players)if(!p.out&&p.dead<=0&&!b.hit.has(p)&&Math.hypot(clamp(b.x,p.x,p.x+p.w)-b.x,clamp(y,p.y,p.y+p.h)-y)<b.r){b.hit.add(p);hurt(p,45,b.d,-.7,1100,'#ff6a8a');G.shake=Math.max(G.shake,8)}
-      for(const o of G.props||[])if(!o.dead&&!o.gone&&Math.abs(o.cx-b.x)<b.r+o.w/2&&o.y+o.h>y-b.r){propKick(o,b.x,y,b.d*900,-500);damageBrk(o,25,b.x,y)}
-      {const bl=G.blocks.find(k=>!k.rampSide&&b.x+b.r>k.x&&b.x-b.r<k.x+k.w&&y+b.r>k.y+6&&y-b.r<k.y+k.h);if(bl){b.x=b.d>0?bl.x-b.r:bl.x+bl.w+b.r;b.d*=-1;b.bn=(b.bn||0)+1;G.shake=Math.max(G.shake,6);SFX.thud&&SFX.thud();
-        if(b.bn>1){b.st='gone';for(let i=0;i<14;i++)G.parts.push({x:b.x,y,vx:rnd(-300,300),vy:rnd(-400,-60),t:rnd(.3,.7),col:i%2?'#c9d1dc':'#3a3f4a',r:rnd(2.5,5)})}}}
+      for(const o of G.props||[])if(!o.dead&&!o.gone&&Math.abs(o.cx-b.x)<b.r+o.w/2&&o.y+o.h>y-b.r&&o.y<y+b.r){propKick(o,b.x,y,b.d*900,-500);damageBrk(o,25,b.x,y)}
       if(b.x<(G.wl??0)-80||b.x>(G.wr??W)+80)b.st='gone'}
     G.balls=G.balls.filter(b=>b.st!=='gone')}
   else if(th==='space'){for(const p of G.floats){p.y=p.y0+Math.sin(G.time*1.2+p.ph)*28}
