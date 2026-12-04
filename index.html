@@ -377,7 +377,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 07:20';
+const VERSION='2026-12-04 07:40';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -414,7 +414,7 @@ function fpWorld(){const p=floorPts();if(p!==fpRef||fpSeen!==fpVer||fpH!==H){fpR
 function GY(x){const P=fpWorld();if(x<=P[0][0])return P[0][1];for(let i=1;i<P.length;i++){const[a,b]=P[i-1],[c,d]=P[i];if(x<=c){if(c-a<.001)return Math.min(b,d);return b+(d-b)*(x-a)/(c-a)}}return P[P.length-1][1]}
 function GYmin(x0,x1){let m=Math.min(GY(x0),GY(x1),GY((x0+x1)/2));for(const[x,y]of fpWorld())if(x>x0&&x<x1)m=Math.min(m,y);return m}
 const FY=()=>GY(W/2);
-const wr=r=>({x:r.x*W,y:r.y*H,w:r.w*W,h:r.h*H,t:r.t,inv:!!r.inv});
+const wr=r=>({x:r.x*W,y:r.y*H,w:r.w*W,h:r.h*H,t:r.t,inv:!!r.inv,dir:r.dir});
 
 /* ---------- joueurs (préférences) ---------- */
 const PAL=['#2ef2ff','#ff3b3b','#ffe23b','#4dff6a','#ff5cf0','#ff9a2e','#a98bff','#ffffff'];
