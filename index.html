@@ -352,8 +352,36 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 #ov{background:rgba(0,0,0,.78)!important}
 #ovT{font-family:var(--f-disp);font-size:30px;letter-spacing:.08em;text-transform:uppercase}
 .stt tr.win td{color:var(--gold)}
+
+/* ---------- éditeur & installation ---------- */
+#edbar{background:rgba(11,13,20,.92)!important;border:1px solid var(--edge2)!important;border-radius:16px!important;padding:5px!important;gap:5px!important;box-shadow:0 8px 24px rgba(0,0,0,.7)}
+#edbar button{padding:7px 10px;font-size:12px;border-radius:10px;box-shadow:0 2px 0 rgba(0,0,0,.55)}
+#edbar #bEdBack,#edbar #bFold{width:34px;padding:7px 0;justify-content:center}
+.pop{background:rgba(11,13,20,.97)!important;border:1px solid var(--edge2)!important;border-radius:18px!important;box-shadow:0 16px 40px rgba(0,0,0,.8)}
+.pop small{font-family:var(--f-disp);color:var(--acc)!important;letter-spacing:.14em!important}
+.pop button{justify-content:flex-start}
+#edhint{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;pointer-events:none;max-width:min(92vw,820px);
+  background:rgba(11,13,20,.94);border:1px solid var(--edge2);border-radius:999px;padding:8px 18px;font-size:13px;font-weight:600;color:#c9d0e0;text-align:center;box-shadow:0 6px 22px #000}
+#selpanel{background:rgba(11,13,20,.95)!important;border:1px solid var(--edge2)!important;border-radius:18px!important}
+#wiz{background:rgba(11,13,20,.96)!important;border:1px solid var(--edge2)!important;border-radius:20px!important;box-shadow:0 14px 40px #000;z-index:35}
+#wiz .wt b{font-family:var(--f-disp);letter-spacing:.06em;text-transform:uppercase;font-size:15px}
+#wiz.modal{top:50%;transform:translate(-50%,-50%);flex-direction:column;align-items:stretch;gap:12px;padding:18px 18px 16px;width:min(720px,94vw)}
+#wiz.modal .wt{align-items:center;text-align:center}
+#wiz.modal .wt b{font-size:22px;color:#fff}
+#wiz.modal .wt span{color:var(--mut);font-size:14px}
+#wiz.modal .wb{max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;gap:12px;overflow:visible}
+#wiz .wx{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;padding:0;justify-content:center}
+.wcard{position:relative;flex-direction:column;gap:6px;padding:18px 14px 16px;border-radius:18px;white-space:normal;text-align:center;
+  background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(255,255,255,.05),transparent 70%),linear-gradient(180deg,#141927,#0b0d14)}
+.wcard i{font-style:normal;width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:30px;background:rgba(255,255,255,.06);color:var(--txt);margin-bottom:4px}
+.wcard b{font-size:19px;letter-spacing:.04em}
+.wcard small{white-space:normal;display:block;max-width:100%;font-family:var(--f-txt);font-weight:500;font-size:12.5px;color:var(--mut);line-height:1.4}
+.wcard.rec{border-color:var(--acc);box-shadow:0 0 0 1px rgba(0,240,255,.35),0 0 24px rgba(0,240,255,.18),0 3px 0 rgba(0,0,0,.55)}
+.wcard.rec i{background:linear-gradient(180deg,#5ff9ff,#00d5e8);color:#001218;box-shadow:0 0 18px rgba(0,240,255,.45)}
+.wcard .tg{position:absolute;top:10px;right:10px;font-family:var(--f-disp);font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:var(--acc);color:#001218}
+#phbar,#gatebar{background:rgba(11,13,20,.94)!important;border:1px solid var(--edge2)!important}
 </style>
-<script src="ui.js?v=4"></script>
+<script src="ui.js?v=5"></script>
 </head>
 <body>
 <div class="ask" id="ask" hidden><div><b id="askT"></b><div class="r"><input id="askI" autocomplete="off" enterkeyhint="done"><button id="askOk" class="on">OK</button><button id="askNo">✕</button></div></div></div>
@@ -394,6 +422,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
   <button id="bFold">▴</button>
 </div>
 
+<div id="edhint" hidden></div>
 <div id="toolpal" class="pop" hidden>
   <div class="pg"><small>Meubles</small><button data-tool="p">▬ Plateforme</button><button data-tool="b">■ Bloc</button></div>
   <div class="pg"><small>Pièges</small><button data-tool="s">▲ Pics</button><button data-tool="l">≈ Lave</button></div>
@@ -524,7 +553,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 09:40';
+const VERSION='2026-12-04 17:00';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -634,7 +663,7 @@ function readCtrl(c){
 
 /* ---------- modes ---------- */
 let mode='menu';
-function setMode(m){
+function setMode(m){if(m!=='editor'&&typeof edHint==='function')edHint(null);
   mode=m;
   $('menu').hidden=m!=='menu';$('edbar').hidden=m!=='editor';$('lobby').hidden=m!=='lobby';$('pauseBtn').hidden=m!=='game';$('ov').hidden=true;$('cam').hidden=m!=='cam';
   if(m!=='cam')stopCam();if(m!=='game'&&typeof trialCleanup==='function')trialCleanup();
@@ -686,6 +715,13 @@ function wizRender(){const P=$('wiz');if(!wiz||mode!=='editor'){P.hidden=true;re
   else if(wiz==='fin'){t='C\'est prêt ! 🎉';h='Regarde le mur : chaque plateforme doit tomber sur son meuble. Les plateformes sont invisibles en jeu, ce sont tes vrais meubles qui servent de décor.';
     B=[['◀',()=>wizGo('sol')],['✏️ Ajouter des pièges',()=>{wizEnd();toast('Éditeur complet : choisis un outil en haut (pics, lave, caisses, vent…) et trace-le sur le mur')}],['▶ Jouer',()=>{wiz=null;openLobby()},1]]}
   const box=$('wizB');box.innerHTML='';$('wizT').textContent=t;$('wizH').textContent=h;
+  P.classList.toggle('modal',wiz==='mode');
+  if(wiz==='mode'){$('wizH').textContent='Comment veux-tu placer tes meubles ?';
+    const x=document.createElement('button');x.className='wx';x.textContent='✕';x.onclick=B[0][1];box.appendChild(x);
+    const card=(ic,ti,tx,f,rec)=>{const b=document.createElement('button');b.className='wcard'+(rec?' rec':'');b.innerHTML=`${rec?'<span class="tg">Recommandé</span>':''}<i>${ic}</i><b>${ti}</b><small>${tx}</small>`;b.onclick=f;box.appendChild(b);return b};
+    const c1=card('📷','Avec une photo','Le jeu projette des repères, photographie le mur et trouve tes meubles tout seul.',wizPhoto,1);
+    card('✋','À la main','Tu traces toi-même chaque plateforme en regardant le mur. Rapide, sans photo.',wizManual);
+    if(typeof uiSet==='function')setTimeout(()=>uiSet(c1),0);return}
   for(const[l,f,pri]of B){const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.onclick=f;box.appendChild(b)}}
 const GAMELIST=[{id:'fight',c:'#ff2e63',n:'Bagarre',d:'Combat jusqu\'à 4, armes et pièges',tag:'1–4 joueurs',
   art:'<g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><g stroke="#00f0ff"><circle cx="58" cy="30" r="9" fill="#00f0ff" stroke="none"/><path d="M58 42l-3 26M55 68l-12 22M55 68l10 22M57 50l-16 6M57 50l26-6"/></g><g stroke="#ff2e63"><circle cx="128" cy="34" r="9" fill="#ff2e63" stroke="none"/><path d="M126 46l6 24M132 70l-6 20M132 70l14 18M127 54l-22-8M127 54l14 10"/></g></g><g stroke="#ffd60a" stroke-width="4" stroke-linecap="round"><path d="M92 30l4-12M100 36l10-6M88 40l-9-6"/></g><path d="M10 100h170" stroke="#ffffff33" stroke-width="3"/>'},
@@ -1066,7 +1102,7 @@ function drawEditor(){
   if(map().floor){const P=fpWorld();ctx.fillStyle='rgba(180,255,57,.08)';ctx.beginPath();ctx.moveTo(0,H);P.forEach(([x,y])=>ctx.lineTo(x,y));ctx.lineTo(W,H);ctx.fill();
     ctx.strokeStyle='#b4ff39';ctx.lineWidth=6;ctx.lineJoin='round';if(map().floorInv)ctx.setLineDash([14,10]);ctx.beginPath();P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();ctx.setLineDash([]);
     P.forEach(([x,y],i)=>{const on=drag&&drag.k==='fpt'&&drag.i===i;ctx.fillStyle=on?'#fff':'#b4ff39';ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.beginPath();if(i===0||i===P.length-1)ctx.rect(x-(i?22:0),y-11,22,22);else ctx.arc(x,y,on?16:12,0,7);ctx.fill();ctx.stroke()});
-    if(!drag&&sel<0&&!wiz){const[x,y]=P[Math.floor(P.length/2)];ctx.fillStyle='rgba(0,0,0,.6)';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';const t='Sol : touche la ligne pour ajouter un point';const tw=ctx.measureText(t).width+20;rr(W/2-tw/2,Math.min(y,H-14)-46,tw,30,10);ctx.fill();ctx.fillStyle='#b4ff39';ctx.fillText(t,W/2,Math.min(y,H-14)-21)}}
+    if(!drag&&sel<0&&!wiz)edHintT2='Sol : touche la ligne verte pour ajouter un point'}
   drawSizeGuide();
   {const wl=wallsOf(map());if(wl&&wl.t!=null){const y=wl.t*H,on=drag&&drag.k==='ceil';ctx.fillStyle='rgba(255,140,40,.12)';ctx.fillRect(wl.l*W,0,(wl.r-wl.l)*W,y);ctx.save();ctx.setLineDash([16,10]);ctx.strokeStyle=on?'#fff':'#ff962a';ctx.lineWidth=on?6:4;ctx.beginPath();ctx.moveTo(wl.l*W,y);ctx.lineTo(wl.r*W,y);ctx.stroke();ctx.restore();
       ctx.fillStyle='#ff962a';rr(W/2-60,y-18,120,36,18);ctx.fill();ctx.fillStyle='#000';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('▲ Plafond ▼',W/2,y+1)}}
@@ -1080,9 +1116,10 @@ function drawEditor(){
     if(tool==='d'){const c=crateSz(),nx=Math.max(1,Math.floor((tmp.w+c*.35)/c)),ny=Math.max(1,Math.floor((tmp.h+c*.35)/c)),x0=tmp.w<c?tmp.x+tmp.w/2-c/2:tmp.x+(tmp.w-nx*c)/2,yb=tmp.y+Math.max(tmp.h,c);
       ctx.globalAlpha=.6;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)crateArt({x:x0+i*c,y:yb-(j+1)*c,w:c,h:c},1,false,false);ctx.globalAlpha=1}}
   if(edGates)drawGatesEd();
-  if(sel<0&&!drag&&!wiz&&!edGates){ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='26px system-ui';ctx.textAlign='center';ctx.textBaseline='alphabetic';
-    ctx.fillText(R.length?'Touche une forme pour la régler · glisse sur une zone vide pour en tracer une':'Glisse le doigt sur une zone vide pour tracer ta première plateforme',W/2,map().floor?150:H-36)}
+  edHint(sel<0&&!drag&&!wiz&&!edGates?(R.length?'Touche une forme pour la régler · glisse sur une zone vide pour en tracer une':'Glisse le doigt sur une zone vide pour tracer ta première plateforme')+(edHintT2?'  ·  '+edHintT2:''):null);edHintT2=null
 }
+// bulle d'aide de l'éditeur : en HTML, toujours au premier plan (jamais cachée par les caisses)
+let edHintT2=null,edHintCur;function edHint(t){if(t===edHintCur)return;edHintCur=t;const e=$('edhint');e.hidden=!t;if(t)e.textContent=t}
 
 /* ---------- photo du mur ---------- */
 function solve(A,b){const n=b.length;A=A.map((r,i)=>r.concat([b[i]]));

@@ -1027,7 +1027,7 @@ function drawProps(){if(!G.props)return;
   for(const o of G.props){if(o.dead||o.gone)continue;const j=o.hit>0?Math.sin(o.hit*90)*2:0;ctx.save();ctx.translate(o.cx+j,o.cy);ctx.rotate(o.ang);const w=o.bw,h=o.bh;
     if(o.kind==='crate'){const ratio=o.hp/60,stage=crateDamage(o).filter(d=>ratio<=d.th).length,key=stage+':'+(o.hit>.06)+':'+cv.width+':'+w;
       if(o.ckey!==key){o.ckey=key;const pad=4,c=document.createElement('canvas'),sc=DPR*S;c.width=Math.ceil((w+pad*2)*sc);c.height=Math.ceil((h+pad*2)*sc);const x=c.getContext('2d');x.setTransform(sc,0,0,sc,0,0);
-        const ox=ctx;ctx=x;crateArt({x:pad,y:pad,w,h},ratio,o.hit>.06,o.inv,{seed:o.seed,dmgF:o.dmgF,hit:0});ctx=ox;o.cimg=c}
+        const ox=ctx;ctx=x;crateArt({x:pad,y:pad,w,h},ratio,o.hit>.06,o.inv,{seed:o.seed,dmgF:o.dmgF,hit:0});x.shadowColor='rgba(255,170,60,.9)';x.shadowBlur=6;x.strokeStyle='rgba(255,190,90,.85)';x.lineWidth=1.6;x.strokeRect(pad+.8,pad+.8,w-1.6,h-1.6);ctx=ox;o.cimg=c}
       ctx.drawImage(o.cimg,-w/2-4,-h/2-4,w+8,h+8)}
     else if(o.kind==='plank')plankArt(w,h,o.hp/150);
     else lampArt(w,h,G.time+o.glow);
