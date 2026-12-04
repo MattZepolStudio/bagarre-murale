@@ -594,7 +594,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 23:40';
+const VERSION='2026-12-04 23:50';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false});
 const W=1600;let H=900,S=1,DPR=1;
@@ -701,7 +701,7 @@ const NONE={mx:0,up:false,down:false,jump:false,atk:false,gren:false,dash:false,
 function readCtrl(c){
   if(c.type==='kb'){const k=KB[c.i];const u=keys.has(k.u);return{mx:(keys.has(k.r)?1:0)-(keys.has(k.l)?1:0),up:u,down:keys.has(k.d),jump:u||keys.has(k.j),atk:keys.has(k.a),gren:keys.has(k.g),dash:keys.has(k.s),start:keys.has('Escape')||keys.has('Enter')}}
   if(c.type==='pad'){const gp=pads()[c.i];if(!gp)return NONE;const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed),hp=padHat(gp);let mx=gp.axes[0]||0;if(Math.abs(mx)<.3)mx=0;if(b(14)||hp.l)mx=-1;if(b(15)||hp.r)mx=1;const my=(gp.axes[1]||0)+(hp.u?-1:0)+(hp.d?1:0);
-    let ax=gp.mapping==='standard'?window.ax(gp,2):0,ay=gp.mapping==='standard'?window.ax(gp,3):0;if(Math.hypot(ax,ay)<.35){ax=0;ay=0}
+    let[ax,ay]=rightStick(gp);if(Math.hypot(ax,ay)<.35){ax=0;ay=0}
     return{mx,ax,ay,up:my<-.6||b(12),down:my>.6||b(13),jump:b(0),atk:b(2)||b(7),gren:b(1)||b(4)||b(6),dash:b(3)||b(5),start:b(9)}}
   return NONE;
 }
@@ -1626,6 +1626,11 @@ let uiF=null;
 // axes calibrés : on retient la position de repos de chaque axe ; un axe qui repose à fond (gâchette vue comme un axe) est ignoré
 const AXR={};function ax(gp,i){const v=gp.axes[i]||0,k=gp.index+':'+gp.id;let R=AXR[k];if(!R){R=AXR[k]=gp.axes.map(a=>a||0)}
   if(Math.abs(R[i])>.5){if(Math.abs(v)<.2)R[i]=v;else return 0}if(i>=2&&gp.mapping!=='standard'&&i!==2&&i!==3)return 0;return v}
+// stick droit des manettes non standard (Kerom, 8BitDo en mode Android…) : selon le modèle il est sur les axes 2/3, 2/5 ou 3/4.
+// on garde les axes qui reposent au centre (pas les gâchettes) et on privilégie ceux qu'on a vus aller dans les deux sens.
+const AXS={};function rightStick(gp){if(gp.mapping==='standard')return[ax(gp,2),ax(gp,3)];const k=gp.index+':'+gp.id,S=AXS[k]||(AXS[k]={mn:{},mx:{}}),R=AXR[k]||(ax(gp,0),AXR[k]);
+  const c=[];for(let i=2;i<Math.min(gp.axes.length,8);i++){const v=gp.axes[i]||0;S.mn[i]=Math.min(S.mn[i]??0,v);S.mx[i]=Math.max(S.mx[i]??0,v);if(Math.abs(R[i]||0)<.25)c.push(i)}
+  const both=c.filter(i=>S.mn[i]<-.4&&S.mx[i]>.4),use=both.length>=2?both:c;if(use.length<2)return[0,0];return[gp.axes[use[0]]||0,gp.axes[use[1]]||0]}
 const HAT={};function padHat(gp){const o={l:0,r:0,u:0,d:0};if(gp.mapping==='standard')return o;const k=gp.index+':'+gp.id,H0=HAT[k]||(HAT[k]={h9:false,a67:0});
   const h=gp.axes[9];if(h!=null&&Math.abs(h)>1.05)H0.h9=true;
   if(H0.h9&&h!=null&&Math.abs(h)<=1.05){if(h<-.85||h>.85)o.u=1;if(h>-.8&&h<-.1)o.r=1;if(h>-.3&&h<.6)o.d=1;if(h>.3&&h<1.05)o.l=1}
@@ -1651,7 +1656,7 @@ function edPad(dt){
   if(mode!=='editor'||uiBox()){if(hand.on){$('hand').hidden=true}if(mode==='editor')hand.prev={a:true,b:true,st:true,sel:true};return}
   const P=pads().filter(Boolean);if(!P.length)return;
   let mx=0,my=0,fx=0,fy=0;const cur={};for(const k in HB)cur[k]=false;
-  for(const gp of P){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const ax0=ax(gp,0),ay=ax(gp,1),rx=gp.mapping==='standard'?ax(gp,2):0,ry=gp.mapping==='standard'?ax(gp,3):0,ax_=ax0;
+  for(const gp of P){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const ax0=ax(gp,0),ay=ax(gp,1),[rx,ry]=rightStick(gp),ax_=ax0;
     if(Math.hypot(ax_,ay)>.2){mx+=ax_;my+=ay}if(Math.hypot(rx,ry)>.25){fx+=rx;fy+=ry}for(const k in HB)if(b(HB[k]))cur[k]=true}
   const pv=hand.prev,E=k=>cur[k]&&!pv[k];hand.prev=cur;
   const any=mx||my||fx||fy||Object.values(cur).some(Boolean);if(!any&&!hand.on)return;
