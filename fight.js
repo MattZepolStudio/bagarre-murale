@@ -508,6 +508,7 @@ function botSafety(p,I,HZ,inHz){
 
 /* ---------- personnages en bâtons ---------- */
 function animP(p,dt){
+  if(p.hang&&p.hang.k==='rope')return;
   if(p.onG)p.anim+=Math.abs(p.vx)*dt*.03;
   if(p.st>0&&!p.onG)p.spin-=p.face*dt*13;else{p.spin=Math.atan2(Math.sin(p.spin),Math.cos(p.spin));p.spin*=Math.pow(.0005,dt)}
 }
@@ -517,7 +518,8 @@ function pose(p){
   if(p.hang){const h=p.hang;
     if(h.climb!=null){const k=Math.min(1,h.climb/.6);if(k<.55){const a=k/.55;return{lean:.35*a,th:[.3+1.2*a,.1+.3*a],sh:[-.1-1.4*a,-.2-.3*a],ua:[PI-.2-(PI-.6)*a,PI+.1-(PI+.4)*a],fa:[PI-(PI-.9)*a,PI-(PI+.1)*a]}}
       const b=(k-.55)/.45;return{lean:.35-.3*b,th:[1.5-1.3*b,.4-.5*b],sh:[-1.5+1.4*b,-.5+.4*b],ua:[.4-.1*b,-.3],fa:[.9-.2*b,.1]}}
-    const sw=Math.sin(T*3)*.08+(h.k==='rope'?p.vx*.0006:0),kk=h.k==='ledge'?Math.sin(T*5)*.12:0;return{lean:0,th:[.18+sw+kk,-.06+sw-kk],sh:[.05-kk,-.12+kk],ua:[PI-.18,PI+.14],fa:[PI-.06,PI+.06]}}
+    if(h.k==='rope'){const v=clamp(p.vx*p.face*.0011,-.7,.7),pm=Math.abs(p.pump||0)*(.45+.25*Math.sin(T*9));return{lean:0,th:[.15-v+pm,-.05-v*.8+pm*.6],sh:[-.1-pm*.9,-.25-pm*.6],ua:[PI-.12,PI+.1],fa:[PI-.04,PI+.04]}}
+    const sw=Math.sin(T*3)*.08,kk=h.k==='ledge'?Math.sin(T*5)*.12:0;return{lean:0,th:[.18+sw+kk,-.06+sw-kk],sh:[.05-kk,-.12+kk],ua:[PI-.18,PI+.14],fa:[PI-.06,PI+.06]}}
   if(p.st>0){const a=T*24;return{lean:.2,th:[.6+Math.sin(a)*.5,-.4+Math.cos(a*.9)*.5],sh:[.1+Math.sin(a*1.1)*.6,-.9+Math.cos(a)*.4],ua:[2+Math.sin(a*1.2),-2+Math.cos(a)],fa:[2.6+Math.sin(a),-2.4+Math.cos(a*1.3)]}}
   if(p.sliding)P={lean:.05,th:[.75,.3],sh:[-.1,-.5],ua:[-2.5,-2],fa:[-2.8,-2.3]};
   else if(p.dash>0)P={lean:.8,th:[.9,-.9],sh:[.3,-1.7],ua:[-1.3,-1.5],fa:[-1,-1.3]};
@@ -1319,8 +1321,10 @@ function hangTick(p,I,dt){const h=p.hang,K=p.K||1;h.t+=dt;p.onG=false;p.sliding=
   const r=o.ropes.find(r=>h.j>=r.s&&h.j<=r.s+r.n),held=r&&!o.C.some(c=>c.cut&&c.rope&&!c.att&&c.i>=r.s&&c.i<h.j);
   const qvx=(q.x-q.px)/gh,qvy=(q.y-q.py)/gh;
   if(!held||o.dead){return rel(qvx,qvy,.35)}
-  q.py-=1300*dt*gh;q.px-=I.mx*1100*dt*gh;
-  p.x=q.x-p.w/2;p.y=q.y-6*K;p.vx=qvx;p.vy=qvy;if(I.mx)p.face=I.mx>0?1:-1;
+  q.py-=1300*dt*gh;q.px-=I.mx*2200*dt*gh;
+  // le corps prolonge la corde : il penche avec elle, suspendu par les mains
+  const u=o.P[Math.max(r.s,h.j-1)],dx=q.x-u.x,dy=q.y-u.y,dl=Math.hypot(dx,dy)||1,ta=h.j>r.s?Math.atan2(-dx/dl,dy/dl):0;p.spin+=(ta-p.spin)*Math.min(1,dt*14);
+  const sn=Math.sin(p.spin),cs=Math.cos(p.spin);p.x=q.x-48*K*sn-p.w/2;p.y=q.y+48*K*cs-32*K;p.vx=qvx;p.vy=qvy;p.pump=I.mx;if(I.mx)p.face=I.mx>0?1:-1;
   if(p.pr.jump){p.pr.jump=false;SFX.jump();return rel(qvx*1.25+I.mx*260*K,Math.min(qvy,0)-760*K,.3)}
   if(p.pr.down||(I.down&&h.t>.15)||(p.bot&&h.t>.6))return rel(qvx,qvy,.4);
   return true}
