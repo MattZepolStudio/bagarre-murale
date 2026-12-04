@@ -14,7 +14,7 @@ function trialTerrain(){
     else if(r.t==='r'){const d=r.dir===-1?-1:1;if(d>0){add(r.x,r.y+r.h,r.x+r.w,r.y);add(r.x+r.w,r.y,r.x+r.w,r.y+r.h)}else{add(r.x,r.y,r.x+r.w,r.y+r.h);add(r.x,r.y+r.h,r.x,r.y)}add(r.x,r.y+r.h,r.x+r.w,r.y+r.h)}}
   // éléments qui bougent : bascules et plateformes mobiles
   trDyn=R.filter(r=>r.t==='k'||r.t==='m').map(r=>r.t==='k'?{k:'saw',r,cx:r.x+r.w/2,cy:r.y,th:0,om:0,load:0}:{k:'mov',r,hz:r.w>=r.h,pw:r.w>=r.h?Math.min(170,r.w*.45):r.w,ph:0,f:0,x:0,y:0,vx:0,vy:0});trDynUpd(0);
-  const wl=wallsOf(m);trL=wl?wl.l*W:0;trR=wl?wl.r*W:W;add(trL,-600,trL,H+600);add(trR,H+600,trR,-600);
+  const wl=wallsOf(m);trL=wl?wl.l*W:0;trR=wl?wl.r*W:W;add(trL,-600,trL,H+600);add(trR,H+600,trR,-600);if(wl&&wl.t!=null){const yt=wl.t*H;add(trR,yt,trL,yt)}
   trSegs=S;trHaz=R.filter(r=>r.t==='s'||r.t==='l');
   // portes : départ, 2 points de passage, arrivée (des lignes verticales à franchir)
   const xs=gatesOf(m).map(v=>clamp(v*W,trL+30,trR-30)),n=xs.length;trGates=xs.map((x,i)=>({x,y:surfAt(x,60),kind:i===0?'start':i===n-1?'end':'cp'}));

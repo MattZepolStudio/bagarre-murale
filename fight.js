@@ -33,7 +33,7 @@ const CSZ=[.6,.75,.9,1,1.2,1.45];const csNow=()=>map().cs||1;
 function mkP(i,c){const K=csNow();return{K,i,c,team:teamsOn()?(c.team??i%2):null,name:c.name,col:PAL[c.col],x:0,y:0,vx:0,vy:0,w:30*K,h:62*K,face:1,onG:false,onPlat:false,air:0,hp:100,rag:null,corpse:false,st:0,inv:0,dead:0,out:false,
   ph:0,pt:0,kind:'jab',hitSet:new Set(),cdA:0,cdG:0,cdD:0,dash:0,dashDir:1,airDash:false,weap:null,drop:0,prev:NONE,in:NONE,pr:{},bot:c.type==='bot',land:0,hz:0,anim:0,spin:0,flash:0,bt:{}}}
 function startFight(){if(slots.length<2)return;G={gm:gmNow().id,players:slots.map((c,i)=>{const p=mkP(i,c);if(c.type!=='bot')p.prev={...readCtrl(c),start:true,jump:true,atk:true};return p}),score:slots.map(()=>0),st:slots.map(()=>({k:0,d:0,dmg:0,fall:0,lava:0,spk:0})),feed:[],round:0,time:0,hs:0};nextRound();setMode('game');$('ov').hidden=true}
-function buildLevel(){const R=map().rects.map(wr);{const wl=wallsOf(map());G.wl=wl?wl.l*W:null;G.wr=wl?wl.r*W:null}G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=R.filter(r=>r.t==='b');G.fans=R.filter(r=>r.t==='v');G.brk=R.filter(r=>r.t==='d').map((r,i)=>({...r,brk:true,hp:60,hit:0,seed:(i+1)*7919+Math.round(r.x*13+r.y*7)}));G.blocks=G.sBlocks.concat(G.brk);G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.plats.length&&!G.blocks.length}
+function buildLevel(){const R=map().rects.map(wr);{const wl=wallsOf(map());G.wl=wl?wl.l*W:null;G.wr=wl?wl.r*W:null;G.wt=wl&&wl.t!=null?wl.t*H:null}G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=R.filter(r=>r.t==='b');G.fans=R.filter(r=>r.t==='v');G.brk=R.filter(r=>r.t==='d').map((r,i)=>({...r,brk:true,hp:60,hit:0,seed:(i+1)*7919+Math.round(r.x*13+r.y*7)}));G.blocks=G.sBlocks.concat(G.brk);G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.plats.length&&!G.blocks.length}
 function supports(){const c=[...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40);if(G.floor)c.push({x:0,y:0,w:W,h:8,floor:true});return c}
 function spawnPts(){
   // un point d'apparition doit laisser le corps entier libre : pas dans un bloc (visible ou invisible), pas sous un meuble,
@@ -183,7 +183,7 @@ function physics(p,dt,frozen){
     // rebord : si les pieds sont juste sous le dessus du bloc et qu'on pousse vers lui, on se hisse dessus
     if(p.st<=0&&p.hold&&Math.sign(p.hold)===sd&&p.y+p.h-b.y>0&&p.y+p.h-b.y<.5*p.h&&p.vy>-500*K&&canStand(p,b.y,b)){mantle(p,b.y,sd);continue}
     if(sd>0)p.x=b.x-p.w;else p.x=b.x+b.w;p.vx=p.st>0?-p.vx*.5:0;p.dash=0}
-  const prevB=p.y+p.h;p.y+=p.vy*dt;const was=p.onG;p.onG=false;p.onPlat=false;p.platRef=null;
+  const prevB=p.y+p.h;p.y+=p.vy*dt;if(G.wt!=null&&p.y<G.wt){p.y=G.wt;if(p.vy<0)p.vy=0}const was=p.onG;p.onG=false;p.onPlat=false;p.platRef=null;
   const land=y=>{p.y=y-p.h;p.wc=0;if(p.st>0&&p.vy>650*K){p.vy=-p.vy*.35;puff(p.x+p.w/2,y,'#fff',5)}else{if(!was&&p.vy>500){puff(p.x+p.w/2,y,'#fff',4);p.land=.1}p.vy=0;p.onG=true;p.air=0;p.airDash=false}};
   for(const b of G.blocks)if(ov(p,b)){if(p.vy>0&&prevB<=b.y+12)land(b.y);else if(p.vy<0){p.y=b.y+b.h;p.vy=0}}
   if(p.vy>=0&&p.drop<=0)for(const r of G.plats){if(p.x+p.w>r.x+2&&p.x<r.x+r.w-2&&prevB<=r.y+1&&p.y+p.h>=r.y){land(r.y);if(p.onG){p.onPlat=true;p.platRef=r}}}
@@ -321,7 +321,7 @@ function fanPush(o,x,y,dt,K){const f=fanAt(x,y);if(!f)return false;const near=1-
 function updGren(dt){
   const grav=2600*(G.mod.g||1);
   for(const g of G.gren){
-    g.vy+=grav*dt;fanPush(g,g.x,g.y,dt,1);if(G.wl!=null&&g.x<G.wl+9){g.x=G.wl+9;g.vx=Math.abs(g.vx)*.5}if(G.wr!=null&&g.x>G.wr-9){g.x=G.wr-9;g.vx=-Math.abs(g.vx)*.5}g.t-=dt;g.a+=g.vx*dt*.05;
+    g.vy+=grav*dt;fanPush(g,g.x,g.y,dt,1);if(G.wl!=null&&g.x<G.wl+9){g.x=G.wl+9;g.vx=Math.abs(g.vx)*.5}if(G.wr!=null&&g.x>G.wr-9){g.x=G.wr-9;g.vx=-Math.abs(g.vx)*.5}if(G.wt!=null&&g.y<G.wt+9){g.y=G.wt+9;g.vy=Math.abs(g.vy)*.5}g.t-=dt;g.a+=g.vx*dt*.05;
     const o={x:g.x-8,y:g.y-8,w:16,h:16,vy:g.vy};
     o.x+=g.vx*dt;if(solidAt(o)){g.vx*=-.5;o.x+=g.vx*dt*2}
     const prevB=o.y+o.h;o.y+=g.vy*dt;

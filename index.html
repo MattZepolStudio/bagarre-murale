@@ -138,6 +138,7 @@ h2{font-size:22px}
 #gatebar[hidden]{display:none}#gatebar b{color:#ffd23a;font-size:13px}#gatebar span{color:#9aa;font-size:12px;margin-right:4px}#gatebar button{padding:7px 10px;font-size:13px}
 #wiz{position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(760px,96vw);background:rgba(8,10,18,.9);border:1px solid #2ef2ff55;border-radius:16px;padding:8px 10px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 24px #000a;z-index:5}
 #wiz[hidden]{display:none}
+#wiz.mid{top:50%;transform:translate(-50%,-50%)}
 #wiz .wt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13.5px;line-height:1.3}
 #wiz .wt b{color:#ffe23b;font-size:15px}
 #wiz .wb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:52%}
@@ -376,7 +377,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 07:00';
+const VERSION='2026-12-04 07:20';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -506,37 +507,37 @@ let wizNew=null;
 function wizFresh(newMap){wizNew=null;if(newMap){const n=newName('Mon mur');store.maps[n]={floor:true,rects:[]};wizNew={n,prev:store.cur};store.cur=n}else{const m=map();m.rects=[];m.floorPts=null;delete m.walls}save();wizMan=false;wizGo('mode')}
 function wizPhoto(){wizMan=false;delete map().manual;wiz='photo';map().ksWant=true;openCam();$('camStep').textContent='Étape 1 sur 4 · Photo du mur'}
 // mode « à la main » : pas de photo, on trace directement en regardant le mur projeté
-function wizManual(){wizMan=true;const m=map();m.manual=true;if(m.ks)ksOff(m);delete m.photo;save();wizGo('meubles')}
+function wizManual(){wizMan=true;const m=map();m.manual=true;if(m.ks)ksOff(m);delete m.photo;save();wizGo('cadre')}
 function wizGo(st){wiz=st;const m=map();sel=-1;phTap=false;const ev=wizMan?'wall':'photo';
   if(st==='mode'){edView='wall'}
   else if(st==='meubles'){edView=ev;phStep='draw';phTap=!wizMan;newInv=true;tool='p'}
   else if(st==='sol'){edView=ev;phStep='draw';if(!m.floorPts){m.floor=true;m.floorInv=true;m.floorPts=[[0,.97],[1,.97]]}fpVer++;save()}
-  else if(st==='bords'){edView=ev;phStep='draw'}
+  else if(st==='cadre'){edView=ev;phStep='draw';if(!m.walls||m.walls.t==null)m.walls={l:.02,r:.98,t:.04,on:true};m.walls.on=true;m.floor=true;m.floorInv=true;if(!m.floorPts)m.floorPts=[[0,.97],[1,.97]];fpVer++;save()}
   else if(st==='fin'){edView='wall'}
   else if(st==='corners'){edView='photo';phStep='corners'}
   setMode('editor')}
 
 function wizEnd(){wiz=null;phTap=false;refreshEd()}
-function wizRender(){const P=$('wiz');if(!wiz||mode!=='editor'){P.hidden=true;return}P.hidden=false;
+function wizRender(){const P=$('wiz');if(!wiz||mode!=='editor'){P.hidden=true;return}P.hidden=false;P.classList.toggle('mid',wiz==='cadre');
   $('edbar').hidden=true;$('phbar').hidden=true;$('phtop').hidden=true;$('selpanel').hidden=true;
   const m=map(),R=m.rects,np=R.filter(r=>r.t==='p').length;let t='',h='',B=[];
   if(wiz==='start'){t='Installer mon mur';h=`Ta carte « ${store.cur} » a déjà une photo. On la refait, ou on crée un nouveau mur à côté ?`;
     B=[['✕',()=>{wiz=null;setMode('menu')}],['➕ Nouveau mur',()=>wizFresh(true)],['🔄 Refaire « '+store.cur+' »',()=>wizFresh(false),1]]}
   else if(wiz==='mode'){t='Installer mon mur';h='Comment veux-tu placer tes meubles ? Avec une photo, le jeu repère le mur et tes meubles pour toi. À la main, tu traces toi-même chaque plateforme en regardant le mur.';
     B=[['✕',()=>{if(wizNew&&store.cur===wizNew.n&&!map().rects.length&&!map().photo){delete store.maps[wizNew.n];store.cur=store.maps[wizNew.prev]?wizNew.prev:Object.keys(store.maps)[0];save()}wizNew=null;wiz=null;setMode('menu')}],['✋ À la main',wizManual],['📷 Avec une photo',wizPhoto,1]]}
-  else if(wiz==='corners'){t='Étape 1 sur 4 · Le cadre';h=phFound?'Vérifie que chaque rond est au centre du marqueur de son numéro.':'Fais glisser chaque rond au centre du marqueur noir et blanc de son numéro (1 à 4, dans les coins).';
-    B=[['📷 Reprendre',wizPhoto],['✓ C\'est bon',()=>{phStep='draw';ksOn(m);save();wizGo('meubles')},1]]}
-  else if(wiz==='meubles'){t=wizMan?'Étape 1 sur 3 · Tes meubles':'Étape 2 sur 4 · Tes meubles';h=wizMan?(np?`${np} plateforme${np>1?'s':''}. Regarde le mur : trace ou touche pour en ajouter, fais-en glisser une pour l'ajuster, le rond blanc l'agrandit.`:'Regarde le mur : glisse le doigt pour tracer une plateforme sur le dessus de chaque meuble, ou touche pour en poser une. Elle apparaît en direct sur le mur.')
+  else if(wiz==='corners'){t='Étape 1 sur 4 · Repérer le mur';h=phFound?'Vérifie que chaque rond est au centre du marqueur de son numéro.':'Fais glisser chaque rond au centre du marqueur noir et blanc de son numéro (1 à 4, dans les coins).';
+    B=[['📷 Reprendre',wizPhoto],['✓ C\'est bon',()=>{phStep='draw';ksOn(m);save();wizGo('cadre')},1]]}
+  else if(wiz==='meubles'){t=wizMan?'Étape 2 sur 3 · Tes meubles':'Étape 3 sur 4 · Tes meubles';h=wizMan?(np?`${np} plateforme${np>1?'s':''}. Regarde le mur : trace ou touche pour en ajouter, fais-en glisser une pour l'ajuster, le rond blanc l'agrandit.`:'Regarde le mur : glisse le doigt pour tracer une plateforme sur le dessus de chaque meuble, ou touche pour en poser une. Elle apparaît en direct sur le mur.')
       :np?`${np} plateforme${np>1?'s':''}. Touche le dessus d'un autre meuble, ou fais glisser une plateforme pour l'ajuster.`:'Touche le dessus de chaque meuble sur lequel on pourra monter (une étagère, le haut d\'un meuble…).';
-    B=[sel>=0&&R[sel]?['🗑 Retirer',()=>{R.splice(sel,1);sel=-1;save();updSel()}]:['↩ Annuler',()=>{if(R.length){R.pop();save();updSel()}}],['◀',()=>wizMan?wizGo('mode'):wizPhoto()],['Suivant ▶',()=>wizGo('sol'),1]];if(!R.length)B.splice(0,1)}
-  else if(wiz==='sol'){t=wizMan?'Étape 2 sur 3 · Le sol':'Étape 3 sur 4 · Le sol';h=m.floor?'Glisse la ligne verte pour la monter ou la descendre. Touche la ligne pour ajouter un point et fais-le glisser (pente, marche) ; touche deux fois un point pour l\'enlever.':'Pas de sol : un joueur qui tombe tout en bas perd la manche.';
+    B=[sel>=0&&R[sel]?['🗑 Retirer',()=>{R.splice(sel,1);sel=-1;save();updSel()}]:['↩ Annuler',()=>{if(R.length){R.pop();save();updSel()}}],['◀',()=>wizGo('cadre')],['Suivant ▶',()=>wizGo('sol'),1]];if(!R.length)B.splice(0,1)}
+  else if(wiz==='sol'){t=wizMan?'Étape 3 sur 3 · Le sol':'Étape 4 sur 4 · Le sol';h=m.floor?'Le sol part de la base du cadre. Touche la ligne verte pour ajouter un point et fais-le glisser pour faire une pente ou une marche ; touche deux fois un point pour l\'enlever.':'Pas de sol : un joueur qui tombe tout en bas perd la manche.';
     B=[['◀',()=>wizGo('meubles')],[m.floor?'Pas de sol':'Mettre un sol',()=>{m.floor=!m.floor;if(m.floor){m.floorInv=true;floorPts()}fpVer++;save();wizRender()}]];
     if(m.floor&&floorPts().length>2)B.push(['Remettre droit',()=>{const y=Math.max(...floorPts().map(q=>q[1]));m.floorPts=[[0,y],[1,y]];fpVer++;save();wizRender()}]);
-    B.push(['Suivant ▶',()=>wizGo('bords'),1])}
-  else if(wiz==='bords'){const wl=wallsOf(m);t=wizMan?'Étape 3 sur 3 · Les côtés':'Étape 4 sur 4 · Les côtés';h=wl?'Glisse les lignes orange pour limiter la zone de jeu à gauche et à droite (un joueur ne peut pas les dépasser).':'Sans bords, on peut sortir par les côtés de l\'image. Tu peux limiter la zone de jeu à gauche et à droite.';
-    B=[['◀',()=>wizGo('sol')],[wl?'Pas de bords':'Limiter les côtés',()=>{m.walls=m.walls||{l:.03,r:.97};m.walls.on=!m.walls.on;save();wizRender()}],['Terminer ✓',()=>wizGo('fin'),1]]}
+    B.push(['Terminer ✓',()=>wizGo('fin'),1])}
+  else if(wiz==='cadre'){t=(wizMan?'Étape 1 sur 3':'Étape 2 sur 4')+' · Le cadre de jeu';h='Regarde le mur et fais glisser les 4 bords orange et vert : les côtés, le plafond, et la base (le sol). Les joueurs ne peuvent pas sortir de ce cadre.';
+    B=[['◀',()=>wizMan?wizGo('mode'):wizPhoto()],['Suivant ▶',()=>wizGo('meubles'),1]]}
   else if(wiz==='fin'){t='C\'est prêt ! 🎉';h='Regarde le mur : chaque plateforme doit tomber sur son meuble. Les plateformes sont invisibles en jeu, ce sont tes vrais meubles qui servent de décor.';
-    B=[['◀',()=>wizGo('bords')],['✏️ Ajouter des pièges',()=>{wizEnd();toast('Éditeur complet : choisis un outil en haut (pics, lave, caisses, vent…) et trace-le sur le mur')}],['▶ Jouer',()=>{wiz=null;openLobby()},1]]}
+    B=[['◀',()=>wizGo('sol')],['✏️ Ajouter des pièges',()=>{wizEnd();toast('Éditeur complet : choisis un outil en haut (pics, lave, caisses, vent…) et trace-le sur le mur')}],['▶ Jouer',()=>{wiz=null;openLobby()},1]]}
   const box=$('wizB');box.innerHTML='';$('wizT').textContent=t;$('wizH').textContent=h;
   for(const[l,f,pri]of B){const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.onclick=f;box.appendChild(b)}}
 const GAMELIST=[{id:'fight',i:'🥊',n:'Bagarre',d:'Combat jusqu\'à 4, armes et pièges'},{id:'trial',i:'🏍️',n:'Trial',d:'Course de moto sur tes meubles, de gauche à droite'},{id:'soon',i:'🍄',n:'Plateformes',d:'Bientôt : ennemis et pièces, en coopération',off:1}];
@@ -597,7 +598,7 @@ function setRect(i,x,y,w,h){const r=map().rects[i];r.x=x/W;r.y=y/H;r.w=w/W;r.h=h
 function refreshEd(){
   document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool));$('bTool').textContent=TICON[tool]+' '+TYPES[tool].n+' ▾';
   if(mode!=='editor'||wiz)closePops();$('bWallSet').classList.toggle('on',edGates||!!wallsOf(map()));
-  $('bFloor').classList.toggle('on',map().floor);$('bWalls').classList.toggle('on',!!wallsOf(map()));$('bFloor').textContent=map().floor?(map().floorInv?'Sol : invisible 👻':'Sol : visible ✓'):'Sol : aucun ✗';$('bWalls').textContent='⇆ Bords : '+(wallsOf(map())?'oui':'non');
+  $('bFloor').classList.toggle('on',map().floor);$('bWalls').classList.toggle('on',!!wallsOf(map()));$('bFloor').textContent=map().floor?(map().floorInv?'Sol : invisible 👻':'Sol : visible ✓'):'Sol : aucun ✗';$('bWalls').textContent='▭ Cadre (côtés et plafond) : '+(wallsOf(map())?'oui':'non');
   $('bVis').classList.toggle('on',newInv);$('bVis').textContent=newInv?'👻 Invisible':'👁 Visible';$('bGates').classList.toggle('on',edGates);$('gatebar').hidden=!(edGates&&mode==='editor'&&!wiz);$('bGuides').classList.toggle('on',guides);
   $('bPhoto').classList.toggle('on',edView==='photo');$('bPhoto').textContent=map().photo?(edView==='photo'?'📷 Vue mur':'📷 Vue photo'):'📷 Photo';
   const ph=mode==='editor'&&edView==='photo';$('phbar').hidden=!ph;$('phtop').hidden=!ph;applyKS();
@@ -619,7 +620,7 @@ $('bFloor').onclick=()=>{const m=map();if(m.floor&&!m.floorInv)m.floorInv=true;e
 $('bVis').onclick=()=>{newInv=!newInv;refreshEd();toast(newInv?'Les nouvelles plateformes et blocs seront invisibles en jeu (tes vrais meubles servent de décor). Caisses et pièges restent toujours visibles.':'Les nouvelles formes seront visibles en jeu')};
 $('sVis').onclick=()=>{const r=map().rects[sel];if(!r)return;if(!(r.t==='p'||r.t==='b')){toast('Les caisses et les pièges restent toujours visibles');return}if(r.inv)delete r.inv;else r.inv=true;save();updSel()};
 const wallsOf=m=>m.walls&&m.walls.on?m.walls:null;
-$('bWalls').onclick=()=>{const m=map();m.walls=m.walls||{l:.03,r:.97};m.walls.on=!m.walls.on;save();refreshEd();toast(m.walls.on?'Bords activés : fais glisser les lignes orange « Bord » pour limiter la zone de jeu à gauche et à droite':'Bords désactivés : on peut sortir par les côtés')};
+$('bWalls').onclick=()=>{const m=map();m.walls=m.walls||{l:.03,r:.97,t:.04};if(m.walls.t==null)m.walls.t=.04;m.walls.on=!m.walls.on;save();refreshEd();toast(m.walls.on?'Cadre activé : fais glisser les lignes orange (côtés et plafond) pour fermer la zone de jeu ; la base, c\'est le sol':'Cadre désactivé : on peut sortir par les côtés et le haut')};
 $('bGuides').onclick=()=>{guides=!guides;refreshEd()};
 /* ---------- portes du trial (départ, passages, arrivée), placées à la main sur le mur ---------- */
 let edGates=false;
@@ -758,7 +759,8 @@ cv.addEventListener('pointerdown',e=>{
   if(edView==='photo'&&phStep==='corners'){$('phtop').style.opacity=.12;phDown(p);return}
   if(edGates&&!wiz){{const st=trialStartOf(),sx=st.x*W,sy=st.y!=null?st.y*H:(map().floor?GY(sx):H*.9);if(Math.abs(p.x-sx)<70&&p.y>sy-110&&p.y<sy+20){sel=-1;updSel();drag={k:'tstart'};return}}
     const g=gatesOf();let bi=-1,bd=50;g.forEach((v,i)=>{const d=Math.abs(v*W-p.x);if(d<bd){bd=d;bi=i}});if(bi>=0){if(!map().gates)map().gates=g.slice();sel=-1;updSel();drag={k:'gate',i:bi};return}}
-  if(wiz==='bords'){const wl=wallsOf(map());if(wl){let bs=null,bd=80;for(const side of['l','r']){const d=Math.abs(p.x-wl[side]*W);if(d<bd){bd=d;bs=side}}if(bs)drag={k:'wall',side:bs}}return}
+  if(wiz==='cadre'){const wl=map().walls,F=floorPts(),yb=Math.max(...F.map(q=>q[1]))*H;const c=[['l',Math.abs(p.x-wl.l*W)],['r',Math.abs(p.x-wl.r*W)],['t',Math.abs(p.y-wl.t*H)],['b',Math.abs(p.y-yb)]].sort((a,b)=>a[1]-b[1])[0];
+    if(c[1]<90)drag=c[0]==='t'?{k:'ceil'}:c[0]==='b'?{k:'base'}:{k:'wall',side:c[0]};return}
   if(wiz==='sol'){if(!map().floor)return;const P=fpWorld();let bi=-1,bd=50;P.forEach(([x,y],i)=>{const d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;bi=i}});
     if(bi>=0){const now=performance.now();if(lastFp.i===bi&&now-lastFp.t<350&&bi>0&&bi<P.length-1){floorPts().splice(bi,1);fpVer++;save();lastFp={i:-1,t:0};wizRender();return}lastFp={i:bi,t:now};drag={k:'fpt',i:bi};return}
     if(Math.abs(p.y-GY(p.x))<34){const F=floorPts(),nx=clamp(p.x/W,.002,.998);let k=F.findIndex(q=>q[0]>nx);if(k<0)k=F.length-1;F.splice(k,0,[nx,GY(p.x)/H]);fpVer++;drag={k:'fpt',i:k};wizRender();return}
@@ -769,7 +771,7 @@ cv.addEventListener('pointerdown',e=>{
   if(sel>=0&&R[sel]&&R[sel].t!=='d'){const r=wr(R[sel]);if(Math.hypot(p.x-(r.x+r.w),p.y-(r.y+r.h))<70){drag={k:'size',ox:r.x+r.w-p.x,oy:r.y+r.h-p.y};return}}
   const hit=hitRect(p);
   {const g=sizeGuidePos(),K=csNow();if(hit<0&&Math.abs(p.x-g.x)<40&&p.y<g.y+10&&p.y>g.y-80*K-30){cycleSize();toast('Taille des personnages : '+Math.round(csNow()*100)+' % (touche encore pour changer)');return}}
-  {const wl=wallsOf(map());if(wl&&hit<0)for(const side of['l','r']){if(Math.abs(p.x-wl[side]*W)<34){sel=-1;updSel();drag={k:'wall',side};return}}}
+  {const wl=wallsOf(map());if(wl&&hit<0){if(wl.t!=null&&Math.abs(p.y-wl.t*H)<30&&p.x>wl.l*W&&p.x<wl.r*W){sel=-1;updSel();drag={k:'ceil'};return}for(const side of['l','r']){if(Math.abs(p.x-wl[side]*W)<34){sel=-1;updSel();drag={k:'wall',side};return}}}}
   if(map().floor&&hit<0){const P=fpWorld();let bi=-1,bd=46;P.forEach(([x,y],i)=>{const d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;bi=i}});
     if(bi>=0){const now=performance.now();if(lastFp.i===bi&&now-lastFp.t<350&&bi>0&&bi<P.length-1){floorPts().splice(bi,1);fpVer++;save();lastFp={i:-1,t:0};toast('Point supprimé');return}
       lastFp={i:bi,t:now};sel=-1;updSel();drag={k:'fpt',i:bi};return}
@@ -781,6 +783,8 @@ cv.addEventListener('pointerdown',e=>{
 cv.addEventListener('pointermove',e=>{
   if(mode!=='editor'||!drag)return;const p=toW(e),R=map().rects;if(drag.k==='corner'&&edView!=='photo'){drag=null;return}
   if(edView==='photo'&&phStep==='corners'){phMove(p);return}
+  if(drag.k==='ceil'){const wl=map().walls;wl.t=clamp(p.y/H,0,.7);return}
+  if(drag.k==='base'){const m=map(),v=clamp(p.y/H,.3,1),F=floorPts(),d=v-Math.max(...F.map(q=>q[1]));m.floorPts=F.map(([x,y])=>[x,clamp(y+d,.12,1)]);fpVer++;return}
   if(drag.k==='tstart'){const x=clamp(p.x/W,.02,.98);map().tstart={x,y:clamp(surfBelowEd(x*W,p.y+40)/H,.05,1)};return}
   if(drag.k==='gate'){const g=map().gates,i=drag.i,lo=i>0?g[i-1]+.02:.01,hi=i<g.length-1?g[i+1]-.02:.99;g[i]=clamp(p.x/W,lo,hi);return}
   if(drag.k==='wfloor'){const dy=(p.y-drag.y0)/H,m=map();m.floorPts=drag.F0.map(([x,y])=>[x,clamp(y+dy,.12,1)]);fpVer++;return}
@@ -862,6 +866,8 @@ function drawEditor(){
     P.forEach(([x,y],i)=>{const on=drag&&drag.k==='fpt'&&drag.i===i;ctx.fillStyle=on?'#fff':'#b4ff39';ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.beginPath();if(i===0||i===P.length-1)ctx.rect(x-(i?22:0),y-11,22,22);else ctx.arc(x,y,on?16:12,0,7);ctx.fill();ctx.stroke()});
     if(!drag&&sel<0&&!wiz){const[x,y]=P[Math.floor(P.length/2)];ctx.fillStyle='rgba(0,0,0,.6)';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';const t='Sol : touche la ligne pour ajouter un point';const tw=ctx.measureText(t).width+20;rr(W/2-tw/2,Math.min(y,H-14)-46,tw,30,10);ctx.fill();ctx.fillStyle='#b4ff39';ctx.fillText(t,W/2,Math.min(y,H-14)-21)}}
   drawSizeGuide();
+  {const wl=wallsOf(map());if(wl&&wl.t!=null){const y=wl.t*H,on=drag&&drag.k==='ceil';ctx.fillStyle='rgba(255,140,40,.12)';ctx.fillRect(wl.l*W,0,(wl.r-wl.l)*W,y);ctx.save();ctx.setLineDash([16,10]);ctx.strokeStyle=on?'#fff':'#ff962a';ctx.lineWidth=on?6:4;ctx.beginPath();ctx.moveTo(wl.l*W,y);ctx.lineTo(wl.r*W,y);ctx.stroke();ctx.restore();
+      ctx.fillStyle='#ff962a';rr(W/2-60,y-18,120,36,18);ctx.fill();ctx.fillStyle='#000';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('▲ Plafond ▼',W/2,y+1)}}
   {const wl=wallsOf(map());if(wl){ctx.fillStyle='rgba(255,140,40,.12)';ctx.fillRect(0,0,wl.l*W,H);ctx.fillRect(wl.r*W,0,W-wl.r*W,H);
     for(const side of['l','r']){const x=wl[side]*W,on=drag&&drag.k==='wall'&&drag.side===side;ctx.save();ctx.setLineDash([16,10]);ctx.strokeStyle=on?'#fff':'#ff962a';ctx.lineWidth=on?6:4;ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();ctx.restore();
       ctx.fillStyle='#ff962a';rr(x-50,H*.42-18,100,36,18);ctx.fill();ctx.fillStyle='#000';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(side==='l'?'◀ Bord ▶':'◀ Bord ▶',x,H*.42+1)}}}
@@ -946,7 +952,7 @@ async function openCam(f){camFor=f==='scan'?'scan':'photo';camPat=0;
   catch(e){$('camMsg').textContent="Impossible d'ouvrir la caméra ici. Tu peux importer une photo du mur prise avec le cadre blanc projeté."}
 }
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
-$('camCancel').onclick=()=>{if(wiz==='photo'){if(map().photo)wizGo('meubles');else wizGo('mode');return}setMode('editor')};
+$('camCancel').onclick=()=>{if(wiz==='photo'){if(map().photo)wizGo('cadre');else wizGo('mode');return}setMode('editor')};
 $('camShot').onclick=()=>{const v=$('vid');if(!stream||!v.videoWidth){toast('La caméra n\'est pas prête');return}if(camFor==='scan'){runScan(v);return}shootPhoto(v)};
 // photo du mur : une image avec les marqueurs, puis une image toute noire ; la différence ne garde que la lumière du projecteur,
 // donc les marqueurs se trouvent même sur un mur chargé
@@ -988,7 +994,7 @@ function usePhoto(src,w0,h0,D,pre){
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(src,0,0,w,h);
   const m=map();ksOff(m);const fm=pre?{pts:pre.pts.map(p=>[p[0]*k,p[1]*k]),ok:pre.ok}:D?findMarkers(D.x,D.w,D.h):findMarkers(x,w,h);m.corners=fm.pts;phFound=fm.ok;m.cornerRef=mkRef();m.photo=c.toDataURL('image/jpeg',.72);
   if(!save()){toast('Photo gardée pour cette session seulement (mémoire du téléphone pleine)')}
-  if(wiz){if(fm.ok){ksOn(m);save();wizGo('meubles');toast('Cadre repéré tout seul ✓')}else wizGo('corners');return}
+  if(wiz){if(fm.ok){ksOn(m);save();wizGo('cadre');toast('Mur repéré tout seul ✓')}else wizGo('corners');return}
   edView='photo';phStep='corners';setMode('editor');refreshEd();
 }
 /* ---------- marqueurs de suivi (style ArUco) ----------
