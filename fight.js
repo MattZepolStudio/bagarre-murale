@@ -33,7 +33,7 @@ const CSZ=[.6,.75,.9,1,1.2,1.45];const csNow=()=>map().cs||1;
 function mkP(i,c){const K=csNow();return{K,i,c,team:teamsOn()?(c.team??i%2):null,name:c.name,col:PAL[c.col],x:0,y:0,vx:0,vy:0,w:30*K,h:62*K,face:1,onG:false,onPlat:false,air:0,hp:100,rag:null,corpse:false,st:0,inv:0,dead:0,out:false,
   ph:0,pt:0,kind:'jab',hitSet:new Set(),cdA:0,cdG:0,cdD:0,dash:0,dashDir:1,airDash:false,weap:null,drop:0,prev:NONE,in:NONE,pr:{},bot:c.type==='bot',land:0,hz:0,anim:0,spin:0,flash:0,bt:{}}}
 function startFight(){if(slots.length<1)return;G={solo:slots.length===1,gm:gmNow().id,players:slots.map((c,i)=>{const p=mkP(i,c);if(c.type!=='bot')p.prev={...readCtrl(c),start:true,jump:true,atk:true};return p}),score:slots.map(()=>0),st:slots.map(()=>({k:0,d:0,dmg:0,fall:0,lava:0,spk:0})),feed:[],round:0,time:0,hs:0};nextRound();setMode('game');$('ov').hidden=true}
-function buildLevel(){const R=map().rects.map(wr);{const wl=wallsOf(map());G.wl=wl?wl.l*W:null;G.wr=wl?wl.r*W:null;G.wt=wl&&wl.t!=null?wl.t*H:null}G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=R.filter(r=>r.t==='b');G.fans=R.filter(r=>r.t==='v');buildProps(R);G.blocks=G.sBlocks.concat(G.pBlocks);G.plats=G.sPlats.concat(G.pPlats);G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s'&&r.dir!==-1);buildStal(R);G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.sPlats.length&&!G.sBlocks.length}
+function buildLevel(){const R=map().rects.map(wr);{const wl=wallsOf(map());G.wl=wl?wl.l*W:null;G.wr=wl?wl.r*W:null;G.wt=wl&&wl.t!=null?wl.t*H:null}G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=R.filter(r=>r.t==='b');buildMoving(R);G.fans=R.filter(r=>r.t==='v');buildProps(R);G.blocks=G.sBlocks.concat(G.pBlocks);G.plats=G.sPlats.concat(G.pPlats,G.xPlats);G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s'&&r.dir!==-1);buildStal(R);G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.sPlats.length&&!G.sBlocks.length}
 function supports(){const c=[...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40);if(G.floor)c.push({x:0,y:0,w:W,h:8,floor:true});return c}
 function spawnPts(){
   // un point d'apparition doit laisser le corps entier libre : pas dans un bloc (visible ou invisible), pas sous un meuble,
@@ -111,7 +111,7 @@ function gameTick0(dt){
   if(g.phase==='end'){g.pt-=dt;for(const p of g.players){if(!p.out){physics(p,dt,true);animP(p,dt)}ragStep(p,dt)}
     if(g.pt<=0){const best=Math.max(...g.score);if(best>=winTo()){g.phase='over';g.pt=1;showOver();musSync();SFX.fanfare()}else nextRound()}return}
   if(g.goT>0)g.goT-=dt;
-  propsTick(dt);stalTick(dt);updDyn(dt);kingTick(dt);if(g.phase!=='fight')return;riseTick(dt);
+  propsTick(dt);stalTick(dt);movingTick(dt);updDyn(dt);kingTick(dt);if(g.phase!=='fight')return;riseTick(dt);
   const m=g.mod;
   for(const p of g.players){
     if(p.out)continue;
@@ -194,8 +194,8 @@ function physics(p,dt,frozen){
   for(const o of propRamps()){const xc=p.x+p.w/2,s=quadSpan(o,xc);if(!s)continue;const feet=p.y+p.h;
     if(p.vy>=0&&feet>=s.t&&(prevB<=s.t+14||(was&&p.st<=0&&feet<=s.t+24*K))&&p.y<s.b){land(s.t);if(p.onG)p.blkRef={prop:o}}
     else if(p.vy<0&&p.y<s.b&&p.y>s.t&&feet>s.b){p.y=s.b;p.vy=0}}
-  if(p.vy>=0&&p.drop<=0)for(const r of G.plats){if(p.x+p.w>r.x+2&&p.x<r.x+r.w-2){const feet=p.y+p.h,yy=PY(r,p.x+p.w/2),sl=r.ty?Math.abs(r.ty/r.w)*(Math.abs(p.vx)*dt+p.w):0;
-    if((feet>=yy&&prevB<=yy+1+sl)||(r.ty&&was&&lastPlat===r&&p.st<=0&&Math.abs(feet-yy)<=24*K)){land(yy);if(p.onG){p.onPlat=true;p.platRef=r}}}}
+  if(p.vy>=0)for(const r of G.plats){if(p.drop>0&&!r.solid)continue;if(p.x+p.w>r.x+2&&p.x<r.x+r.w-2){const feet=p.y+p.h,yy=PY(r,p.x+p.w/2),sl=r.ty?Math.abs(r.ty/r.w)*(Math.abs(p.vx)*dt+p.w):0;
+    if((feet>=yy&&prevB<=yy+1+sl)||((r.ty||r.dyn)&&was&&lastPlat===r&&p.st<=0&&Math.abs(feet-yy)<=24*K)){land(yy);if(p.onG){p.onPlat=true;p.platRef=r}}}}
   if(G.floor){const g=GY(p.x+p.w/2);if(p.vy>=0&&(p.y+p.h>=g||(was&&!p.onG&&p.st<=0&&p.y+p.h>=g-22*p.K)))land(g)}
   p.wallSide=0;
   if(!p.onG){if(G.wl!=null&&p.x<=G.wl+2)p.wallSide=-1;if(G.wr!=null&&p.x+p.w>=G.wr-2)p.wallSide=1}
@@ -794,7 +794,7 @@ function drawBrk(){for(const k of G.brk){if(k.dead)continue;k.hit=Math.max(0,k.h
     const o=ctx;ctx=x;crateArt({x:pad,y:pad,w:k.w,h:k.h},ratio,k.hit>.06,k.inv,{seed:k.seed,dmgF:k.dmgF,hit:0});ctx=o;k.cimg=c}
   const j=k.hit>0?Math.sin(k.hit*90)*2.2*(k.w/46):0;ctx.drawImage(k.cimg,k.x-4+j,k.y-4,k.w+8,k.h+8)}}
 /* ---------- décor mobile ---------- */
-function refreshLists(){G.blocks=G.sBlocks.concat(G.pBlocks||[],G.dyn.filter(d=>d.k==='block'&&(d.st==='solid'||d.st==='blink')));G.plats=G.sPlats.concat(G.pPlats||[],G.dyn.filter(d=>d.k==='frag'&&(d.st==='idle'||d.st==='crack')))}
+function refreshLists(){G.blocks=G.sBlocks.concat(G.pBlocks||[],G.dyn.filter(d=>d.k==='block'&&(d.st==='solid'||d.st==='blink')));G.plats=G.sPlats.concat(G.pPlats||[],G.xPlats||[],G.dyn.filter(d=>d.k==='frag'&&(d.st==='idle'||d.st==='crack')))}
 function debris(d){const col=d.k==='block'?'#ff5cf0':'#a98bff';for(let i=0;i<22;i++)G.parts.push({x:rnd(d.x,d.x+d.w),y:rnd(d.y,d.y+d.h),vx:rnd(-260,260),vy:rnd(-420,-60),t:rnd(.4,.9),col,r:rnd(4,9)});SFX.crack()}
 function landOn(d,prevB){
   for(const b of G.blocks)if(b!==d&&d.x+d.w>b.x+2&&d.x<b.x+b.w-2&&prevB<=b.y+1&&d.y+d.h>=b.y)return b.y;
@@ -888,7 +888,7 @@ function drawGame(){const _t0=performance.now();G.kind==='trial'?trialDraw():dra
 function drawGame0(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   ctx.save();if(G.shake>0&&!castMode())ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
-  drawFans(G.fans,G.time);drawLevel();drawProps();drawDyn();
+  drawFans(G.fans,G.time);drawLevel();drawMoving();drawProps();drawDyn();
   for(const it of G.items){if(it.k==='weapon'){const cx=it.x+20,cy=it.y+11,pl=.5+.5*Math.sin(G.time*6+it.x);ctx.strokeStyle=`rgba(255,255,255,${.25+.35*pl})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,26+pl*4,0,7);ctx.stroke();
       const bob=it.vy===0?Math.sin(G.time*3+it.x)*3:0;ctx.save();ctx.translate(cx-12,cy-4+bob);ctx.scale(1.15,1.15);drawWeapon(it.wk,{col:'#fff',flash:0,ph:0});ctx.restore();
       if(it.vy===0){ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText(WEAP[it.wk].n,cx,cy-30+bob)}}
@@ -959,7 +959,7 @@ function prFr(q,k){q.px=q.x-(q.x-q.px)*k}
 function prWorld(q){
   if(G.floor){const gy=GY(q.x);if(q.y>gy){q.y=gy;prFr(q,.55)}}
   if(G.wl!=null&&q.x<G.wl){q.x=G.wl;prFr(q,.6)}if(G.wr!=null&&q.x>G.wr){q.x=G.wr;prFr(q,.6)}if(G.wt!=null&&q.y<G.wt)q.y=G.wt;
-  for(const r of G.sPlats){const yy=PY(r,q.x);if(q.x>r.x&&q.x<r.x+r.w&&q.py<=yy+1.5&&q.y>yy){q.y=yy;prFr(q,.55)}}
+  for(const r of G.sPlats.concat(G.rampPlats||[])){const yy=PY(r,q.x);if(q.x>r.x&&q.x<r.x+r.w&&q.py<=yy+1.5&&q.y>yy){q.y=yy;prFr(q,.55)}}
   for(const b of G.sBlocks)if(q.x>b.x&&q.x<b.x+b.w&&q.y>b.y&&q.y<b.y+b.h){const dt=q.y-b.y,db=b.y+b.h-q.y,dl=q.x-b.x,dr=b.x+b.w-q.x,m=Math.min(dt,db,dl,dr);
     if(m===dt){q.y=b.y;prFr(q,.55)}else if(m===db)q.y=b.y+b.h;else if(m===dl)q.x=b.x;else q.x=b.x+b.w}}
 // pousse le bord e du quadrilatère o (au point t) de (dx,dy)
@@ -1084,3 +1084,23 @@ function stalTick(dt){if(!G.stal)return;const g=2200*((G.mod&&G.mod.g)||1);
 function drawStal(){if(!G.stal||!G.stal.length)return;ctx.save();ctx.shadowColor='#fff';ctx.shadowBlur=castMode&&castMode()?0:8;ctx.fillStyle='#f4f8ff';
   for(const s of G.stal){if(s.st==='gone'||(s.inv&&s.st==='hang'))continue;ctx.save();ctx.translate(s.x+s.w/2,s.y+s.h/2);if(s.rot)ctx.rotate(s.rot);ctx.beginPath();ctx.moveTo(-s.w/2,-s.h/2);ctx.lineTo(s.w/2,-s.h/2);ctx.lineTo(0,s.h/2);ctx.closePath();ctx.fill();ctx.restore()}
   ctx.restore()}
+
+/* ---------- objets du Trial dans tous les jeux : rampes, bascules, plateformes mobiles ---------- */
+function buildMoving(R){G.rampPlats=[];G.saws=[];G.movers=[];
+  for(const r of R){
+    if(r.t==='r'){const d=r.dir===-1?-1:1;G.rampPlats.push({x:r.x,y:d>0?r.y+r.h:r.y,w:r.w,h:r.h,ty:d>0?-r.h:r.h,solid:true,ramp:true});
+      G.sBlocks.push({x:d>0?r.x+r.w-10:r.x,y:r.y+2,w:10,h:r.h-2,inv:true,t:'b',rampSide:true})}
+    else if(r.t==='k'){const o={r,cx:r.x+r.w/2,cy:r.y,th:0,om:0,load:0,plat:{x:r.x,y:r.y,w:r.w,h:8,ty:0,dyn:true}};o.plat.saw=o;G.saws.push(o)}
+    else if(r.t==='m'){const hz=r.w>=r.h,pw=hz?Math.min(170,r.w*.45):r.w,o={r,hz,pw,ph:0,f:0,x:r.x,y:r.y,plat:{x:r.x,y:r.y,w:pw,h:12,dyn:true}};G.movers.push(o)}}
+  G.xPlats=[...G.rampPlats,...G.saws.map(o=>o.plat),...G.movers.map(o=>o.plat)]}
+function movingTick(dt){if(!G.saws)return;
+  for(const o of G.saws){let load=0;for(const p of G.players)if(!p.out&&p.platRef===o.plat)load+=(p.x+p.w/2-o.cx)*1.6*(p.K||1);
+    for(const it of G.items||[])if(it.onG&&it.x>o.plat.x&&it.x<o.plat.x+o.plat.w&&Math.abs(it.y+(it.h||0)-PY(o.plat,it.x))<12)load+=(it.x-o.cx)*.4;
+    o.om+=(load*.045-o.om*2.2-o.th*1.2)*dt;o.th+=o.om*dt;const lim=.42;if(o.th>lim){o.th=lim;o.om=Math.min(0,o.om)}if(o.th<-lim){o.th=-lim;o.om=Math.max(0,o.om)}
+    const dx=Math.cos(o.th)*o.r.w/2,dy=Math.sin(o.th)*o.r.w/2;Object.assign(o.plat,{x:o.cx-dx,y:o.cy-dy,w:2*dx,ty:2*dy})}
+  for(const o of G.movers){const r=o.r,dist=o.hz?r.w-o.pw:r.h-14,ox=o.x,oy=o.y;if(dist>4)o.ph+=dt*110/dist*Math.PI;o.f=.5-.5*Math.cos(o.ph);
+    o.x=o.hz?r.x+dist*o.f:r.x;o.y=o.hz?r.y:r.y+dist*o.f;const mx=o.x-ox,my=o.y-oy;o.plat.x=o.x;o.plat.y=o.y;
+    for(const p of G.players)if(!p.out&&p.platRef===o.plat&&p.onG){p.x+=mx;p.y+=my}}}
+function drawMoving(){if(!G.saws)return;for(const r of map().rects.map(wr))if(r.t==='r'&&!r.inv)drawTrialShape(r,false,G.time,false);
+  for(const o of G.saws)if(!o.r.inv)drawTrialShape(o.r,false,G.time,false,o.th);
+  for(const o of G.movers)if(!o.r.inv)drawTrialShape(o.r,false,G.time,false,0,o.f)}
