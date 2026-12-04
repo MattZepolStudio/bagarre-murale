@@ -553,7 +553,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 17:00';
+const VERSION='2026-12-04 17:15';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -687,8 +687,8 @@ function wizManual(){wizMan=true;const m=map();m.manual=true;if(m.ks)ksOff(m);de
 function wizGo(st){wiz=st;const m=map();sel=-1;phTap=false;const ev=wizMan?'wall':'photo';
   if(st==='mode'){edView='wall'}
   else if(st==='meubles'){edView=ev;phStep='draw';phTap=!wizMan;newInv=true;tool='p'}
-  else if(st==='sol'){edView=ev;phStep='draw';if(!m.floorPts){m.floor=true;m.floorInv=true;m.floorPts=[[0,.97],[1,.97]]}fpVer++;save()}
-  else if(st==='cadre'){edView=ev;phStep='draw';if(!m.walls||m.walls.t==null)m.walls={l:.02,r:.98,t:.04,on:true};m.walls.on=true;m.floor=true;m.floorInv=true;if(!m.floorPts)m.floorPts=[[0,.97],[1,.97]];fpVer++;save()}
+  else if(st==='sol'){edView=ev;phStep='draw';if(!m.floorPts){m.floor=true;m.floorInv=true;m.floorPts=[[0,.93],[1,.93]]}fpVer++;save()}
+  else if(st==='cadre'){edView=ev;phStep='draw';if(!m.walls||m.walls.t==null)m.walls={l:.02,r:.98,t:.04,on:true};m.walls.on=true;m.floor=true;m.floorInv=true;if(!m.floorPts)m.floorPts=[[0,.93],[1,.93]];fpVer++;save()}
   else if(st==='fin'){edView='wall'}
   else if(st==='corners'){edView='photo';phStep='corners'}
   setMode('editor')}
@@ -710,7 +710,7 @@ function wizRender(){const P=$('wiz');if(!wiz||mode!=='editor'){P.hidden=true;re
     B=[['◀',()=>wizGo('meubles')],[m.floor?'Pas de sol':'Mettre un sol',()=>{m.floor=!m.floor;if(m.floor){m.floorInv=true;floorPts()}fpVer++;save();wizRender()}]];
     if(m.floor&&floorPts().length>2)B.push(['Remettre droit',()=>{const y=Math.max(...floorPts().map(q=>q[1]));m.floorPts=[[0,y],[1,y]];fpVer++;save();wizRender()}]);
     B.push(['Terminer ✓',()=>wizGo('fin'),1])}
-  else if(wiz==='cadre'){t=(wizMan?'Étape 1 sur 3':'Étape 2 sur 4')+' · Le cadre de jeu';h='Regarde le mur et fais glisser les 4 bords orange et vert : les côtés, le plafond, et la base (le sol). Les joueurs ne peuvent pas sortir de ce cadre.';
+  else if(wiz==='cadre'){t=(wizMan?'Étape 1 sur 3':'Étape 2 sur 4')+' · Le cadre de jeu';h='Regarde le mur et fais glisser les 4 poignées : les côtés et le plafond (orange), la base (verte). Pas besoin de toucher le bord de l'écran. Les joueurs ne peuvent pas sortir de ce cadre.';
     B=[['◀',()=>wizMan?wizGo('mode'):wizPhoto()],['Suivant ▶',()=>wizGo('meubles'),1]]}
   else if(wiz==='fin'){t='C\'est prêt ! 🎉';h='Regarde le mur : chaque plateforme doit tomber sur son meuble. Les plateformes sont invisibles en jeu, ce sont tes vrais meubles qui servent de décor.';
     B=[['◀',()=>wizGo('sol')],['✏️ Ajouter des pièges',()=>{wizEnd();toast('Éditeur complet : choisis un outil en haut (pics, lave, caisses, vent…) et trace-le sur le mur')}],['▶ Jouer',()=>{wiz=null;openLobby()},1]]}
@@ -988,13 +988,26 @@ function newRectFromWorld(x,y,w,h){
   x=clamp(x,-20,W);y=clamp(y,0,H);
   map().rects.push({x:sn(x)/W,y:sn(y)/H,w:sn(w)/W,h:Math.max(8,sn(h))/H,t:tool,inv:(newInv&&(tool==='p'||tool==='b'))||undefined,dir:tool==='r'?1:undefined});sel=map().rects.length-1;
 }
+// poignées du cadre : toujours à l'intérieur de l'écran, loin des bords (les gestes Android « retour » et « accueil »
+// partent des bords et fermaient l'appli quand on attrapait la ligne collée en bas)
+const HM=120;
+function cadreHandles(){const wl=map().walls,L=[];const F=floorPts(),yb=Math.max(...F.map(q=>q[1]))*H,mid=H*.74;
+  if(wiz==='cadre'&&wl){L.push({k:'l',lx:wl.l*W,x:Math.max(wl.l*W,HM),y:mid,c:'#ff962a'},{k:'r',lx:wl.r*W,x:Math.min(wl.r*W,W-HM),y:mid,c:'#ff962a'},{k:'t',ly:wl.t*H,x:W*.5,y:Math.max(wl.t*H,HM*.8),c:'#ff962a'})}
+  if(wiz==='cadre'||(wiz==='sol'&&map().floor))L.push({k:'b',ly:yb,x:W*.5,y:Math.min(yb,H-HM),c:'#b4ff39'});return L}
+function drawCadreHandles(){for(const h of cadreHandles()){const on=drag&&drag.hk===h.k,vert=h.k==='l'||h.k==='r';ctx.save();
+  if(vert&&Math.abs(h.x-h.lx)>2||!vert&&Math.abs(h.y-h.ly)>2){ctx.strokeStyle=h.c;ctx.lineWidth=3;ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(h.x,h.y);vert?ctx.lineTo(h.lx,h.y):ctx.lineTo(h.x,h.ly);ctx.stroke();ctx.setLineDash([])}
+  const w=vert?54:96,hh=vert?96:54;ctx.shadowColor=h.c;ctx.shadowBlur=on?24:12;ctx.fillStyle=on?'#fff':h.c;rr(h.x-w/2,h.y-hh/2,w,hh,27);ctx.fill();ctx.shadowBlur=0;
+  ctx.fillStyle='#000';ctx.beginPath();if(vert){for(const d of[-1,1]){ctx.moveTo(h.x+d*16,h.y);ctx.lineTo(h.x+d*5,h.y-10);ctx.lineTo(h.x+d*5,h.y+10)}}else{for(const d of[-1,1]){ctx.moveTo(h.x,h.y+d*16);ctx.lineTo(h.x-10,h.y+d*5);ctx.lineTo(h.x+10,h.y+d*5)}}ctx.fill();ctx.restore()}}
+function grabHandle(p){for(const h of cadreHandles())if(Math.abs(p.x-h.x)<70&&Math.abs(p.y-h.y)<70){const d=h.k==='t'?{k:'ceil'}:h.k==='b'?{k:'base'}:{k:'wall',side:h.k};d.hk=h.k;
+    if(h.k==='l'||h.k==='r')d.ox=h.lx-p.x;else d.oy=h.ly-p.y;return d}return null}
 cv.addEventListener('pointerdown',e=>{
   if(mode!=='editor')return;closePops();e.preventDefault();const p=toW(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}
   if(edView==='photo'&&phStep==='corners'){$('phtop').style.opacity=.12;phDown(p);return}
   if(edGates&&!wiz){{const st=trialStartOf(),sx=st.x*W,sy=st.y!=null?st.y*H:(map().floor?GY(sx):H*.9);if(Math.abs(p.x-sx)<70&&p.y>sy-110&&p.y<sy+20){sel=-1;updSel();drag={k:'tstart'};return}}
     const g=gatesOf();let bi=-1,bd=50;g.forEach((v,i)=>{const d=Math.abs(v*W-p.x);if(d<bd){bd=d;bi=i}});if(bi>=0){if(!map().gates)map().gates=g.slice();sel=-1;updSel();drag={k:'gate',i:bi};return}}
+  if(wiz==='cadre'||wiz==='sol'){const g=grabHandle(p);if(g){sel=-1;updSel();drag=g;return}}
   if(wiz==='cadre'){const wl=map().walls,F=floorPts(),yb=Math.max(...F.map(q=>q[1]))*H;const c=[['l',Math.abs(p.x-wl.l*W)],['r',Math.abs(p.x-wl.r*W)],['t',Math.abs(p.y-wl.t*H)],['b',Math.abs(p.y-yb)]].sort((a,b)=>a[1]-b[1])[0];
-    if(c[1]<90)drag=c[0]==='t'?{k:'ceil'}:c[0]==='b'?{k:'base'}:{k:'wall',side:c[0]};return}
+    if(c[1]<90){drag=c[0]==='t'?{k:'ceil'}:c[0]==='b'?{k:'base'}:{k:'wall',side:c[0]};drag.hk=c[0];if(c[0]==='t')drag.oy=wl.t*H-p.y;else if(c[0]==='b')drag.oy=yb-p.y;else drag.ox=wl[c[0]]*W-p.x}return}
   if(wiz==='sol'){if(!map().floor)return;const P=fpWorld();let bi=-1,bd=50;P.forEach(([x,y],i)=>{const d=Math.hypot(x-p.x,y-p.y);if(d<bd){bd=d;bi=i}});
     if(bi>=0){const now=performance.now();if(lastFp.i===bi&&now-lastFp.t<350&&bi>0&&bi<P.length-1){floorPts().splice(bi,1);fpVer++;save();lastFp={i:-1,t:0};wizRender();return}lastFp={i:bi,t:now};drag={k:'fpt',i:bi};return}
     if(Math.abs(p.y-GY(p.x))<34){const F=floorPts(),nx=clamp(p.x/W,.002,.998);let k=F.findIndex(q=>q[0]>nx);if(k<0)k=F.length-1;F.splice(k,0,[nx,GY(p.x)/H]);fpVer++;drag={k:'fpt',i:k};wizRender();return}
@@ -1015,7 +1028,7 @@ cv.addEventListener('pointerdown',e=>{
   updSel();
 });
 cv.addEventListener('pointermove',e=>{
-  if(mode!=='editor'||!drag)return;const p=toW(e),R=map().rects;if(drag.k==='corner'&&edView!=='photo'){drag=null;return}
+  if(mode!=='editor'||!drag)return;let p=toW(e);const R=map().rects;if(drag.ox!=null||drag.oy!=null)p={x:p.x+(drag.ox||0),y:p.y+(drag.oy||0)};if(drag.k==='corner'&&edView!=='photo'){drag=null;return}
   if(edView==='photo'&&phStep==='corners'){phMove(p);return}
   if(drag.k==='ceil'){const wl=map().walls;wl.t=clamp(p.y/H,0,.7);return}
   if(drag.k==='base'){const m=map(),v=clamp(p.y/H,.3,1),F=floorPts(),d=v-Math.max(...F.map(q=>q[1]));m.floorPts=F.map(([x,y])=>[x,clamp(y+d,.12,1)]);fpVer++;return}
@@ -1116,6 +1129,7 @@ function drawEditor(){
     if(tool==='d'){const c=crateSz(),nx=Math.max(1,Math.floor((tmp.w+c*.35)/c)),ny=Math.max(1,Math.floor((tmp.h+c*.35)/c)),x0=tmp.w<c?tmp.x+tmp.w/2-c/2:tmp.x+(tmp.w-nx*c)/2,yb=tmp.y+Math.max(tmp.h,c);
       ctx.globalAlpha=.6;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)crateArt({x:x0+i*c,y:yb-(j+1)*c,w:c,h:c},1,false,false);ctx.globalAlpha=1}}
   if(edGates)drawGatesEd();
+  if(wiz==='cadre'||wiz==='sol')drawCadreHandles();
   edHint(sel<0&&!drag&&!wiz&&!edGates?(R.length?'Touche une forme pour la régler · glisse sur une zone vide pour en tracer une':'Glisse le doigt sur une zone vide pour tracer ta première plateforme')+(edHintT2?'  ·  '+edHintT2:''):null);edHintT2=null
 }
 // bulle d'aide de l'éditeur : en HTML, toujours au premier plan (jamais cachée par les caisses)
