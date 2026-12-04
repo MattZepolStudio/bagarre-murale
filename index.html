@@ -363,7 +363,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 09:00';
+const VERSION='2026-12-04 09:10';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -1323,7 +1323,7 @@ function renderLobby(){
   const tri=(prefs.game||'fight')==='trial';
   if(tri){$('lobbyT').textContent='🏍️ Trial';box.querySelectorAll('.addbot').forEach(b=>b.hidden=true);const hum=slots.filter(c=>c.type!=='bot').length;
     $('bGo').disabled=hum<1;$('lobbySub').textContent=hum<1?'Appuie sur A (ou F / K au clavier) pour rejoindre · pas de mannequins en trial':hum+' pilote'+(hum>1?'s':'')+' prêt'+(hum>1?'s':'')+' · START ou « Lancer »'}
-  else{$('lobbyT').textContent='🥊 Bagarre';$('bGo').disabled=slots.length<2;$('lobbySub').textContent=slots.length<2?'Il faut au moins 2 joueurs (ajoute un mannequin pour jouer seul)':slots.length+' joueurs prêts · START ou « Lancer » pour commencer'}
+  else{$('lobbyT').textContent='🥊 Bagarre';$('bGo').disabled=slots.length<1;$('lobbySub').textContent=slots.length<1?'Appuie sur A (ou F / K au clavier) pour rejoindre':slots.length===1?'Entraînement en solo : tu réapparais à chaque chute · ajoute un mannequin pour un vrai combat':slots.length+' joueurs prêts · START ou « Lancer » pour commencer'}
   $('bMode').hidden=tri;$('bTeams').hidden=tri;
   refreshGm();refreshSize();refreshDyn();refreshFps();refreshCast();refreshWin();refreshTeams();refreshMus();
 }

@@ -32,7 +32,7 @@ let G=null;
 const CSZ=[.6,.75,.9,1,1.2,1.45];const csNow=()=>map().cs||1;
 function mkP(i,c){const K=csNow();return{K,i,c,team:teamsOn()?(c.team??i%2):null,name:c.name,col:PAL[c.col],x:0,y:0,vx:0,vy:0,w:30*K,h:62*K,face:1,onG:false,onPlat:false,air:0,hp:100,rag:null,corpse:false,st:0,inv:0,dead:0,out:false,
   ph:0,pt:0,kind:'jab',hitSet:new Set(),cdA:0,cdG:0,cdD:0,dash:0,dashDir:1,airDash:false,weap:null,drop:0,prev:NONE,in:NONE,pr:{},bot:c.type==='bot',land:0,hz:0,anim:0,spin:0,flash:0,bt:{}}}
-function startFight(){if(slots.length<2)return;G={gm:gmNow().id,players:slots.map((c,i)=>{const p=mkP(i,c);if(c.type!=='bot')p.prev={...readCtrl(c),start:true,jump:true,atk:true};return p}),score:slots.map(()=>0),st:slots.map(()=>({k:0,d:0,dmg:0,fall:0,lava:0,spk:0})),feed:[],round:0,time:0,hs:0};nextRound();setMode('game');$('ov').hidden=true}
+function startFight(){if(slots.length<1)return;G={solo:slots.length===1,gm:gmNow().id,players:slots.map((c,i)=>{const p=mkP(i,c);if(c.type!=='bot')p.prev={...readCtrl(c),start:true,jump:true,atk:true};return p}),score:slots.map(()=>0),st:slots.map(()=>({k:0,d:0,dmg:0,fall:0,lava:0,spk:0})),feed:[],round:0,time:0,hs:0};nextRound();setMode('game');$('ov').hidden=true}
 function buildLevel(){const R=map().rects.map(wr);{const wl=wallsOf(map());G.wl=wl?wl.l*W:null;G.wr=wl?wl.r*W:null;G.wt=wl&&wl.t!=null?wl.t*H:null}G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=R.filter(r=>r.t==='b');G.fans=R.filter(r=>r.t==='v');buildProps(R);G.blocks=G.sBlocks.concat(G.pBlocks);G.plats=G.sPlats.concat(G.pPlats);G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.sPlats.length&&!G.sBlocks.length}
 function supports(){const c=[...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40);if(G.floor)c.push({x:0,y:0,w:W,h:8,floor:true});return c}
 function spawnPts(){
@@ -54,8 +54,9 @@ const KING_T=12;
 function pickZone(){const c=supports().filter(r=>!r.floor&&r.w>=110&&r.y>H*.34);let x,y;
   if(c.length&&Math.random()<.75){const r=c[Math.floor(Math.random()*c.length)];x=r.x+r.w/2;y=r.y}else{x=W*(.3+Math.random()*.4);y=G.floor?GY(x):H*.8}
   const zw=Math.min(260,Math.max(160,W*.14));return{x:clamp(x-zw/2,(G.wl??0)+10,(G.wr??W)-zw-10),y:y-170*csNow(),w:zw,h:170*csNow()+6}}
-function kingTick(dt){const g=G;if(g.gm!=='king'||g.phase!=='fight')return;
+function kingTick(dt){const g=G;if((g.gm!=='king'&&!g.solo)||g.phase!=='fight')return;
   for(const p of g.players)if(p.out&&p.revT>0){p.revT-=dt;if(p.revT<=0){Object.assign(p,{out:false,corpse:false,rag:null,hp:g.mod.hp||100,weap:null,st:0,down:0,getup:0,vx:0,vy:0,ph:0,dash:0,air:0});respawn(p)}}
+  if(g.gm!=='king')return;
   const z=g.zone,inZ=g.players.filter(p=>!p.out&&p.dead<=0&&ov(p,z));g.zoneHold=null;
   if(inZ.length&&inZ.every(p=>p.team!=null?p.team===inZ[0].team:p===inZ[0])){const lead=inZ[0];g.zoneHold=lead;
     for(const p of g.players)if(p.team!=null?p.team===lead.team:p===lead)g.zt[p.i]+=dt;
@@ -251,7 +252,7 @@ function hurt(q,dmg,dx,dy,kb0,col,melee,hx,hy,sx,sy){
   if(q.hp<=0)die(q);
 }
 function die(p){
-  if(p.out)return;recordOut(p,p.lastCause||'hit');if(G.gm==='king')p.revT=2.5;p.hp=0;p.out=true;p.corpse=true;p.st=0;SFX.ko();G.shake=Math.max(G.shake,12);
+  if(p.out)return;recordOut(p,p.lastCause||'hit');if(G.gm==='king'||G.solo)p.revT=G.solo?1.3:2.5;p.hp=0;p.out=true;p.corpse=true;p.st=0;SFX.ko();G.shake=Math.max(G.shake,12);
   if(G.gm==='classic'&&p.weap&&p.weap.ammo>0){G.items.push({k:'weapon',wk:p.weap.k,ammo:p.weap.ammo,x:p.x,y:p.y+10,w:40,h:22,vy:-300,t:0,pop:0})}
   p.weap=null;checkEnd();
 }
@@ -261,7 +262,7 @@ function recordOut(p,cause){G.slow=Math.max(G.slow||0,.55);SFX.kill();if(!G.st)r
   const P=p.name,N=K&&K.name;const s=K?(cause==='fall'?`${N} a éjecté ${P}`:cause==='lava'?`${N} a poussé ${P} dans la lave`:cause==='spk'?`${N} a envoyé ${P} sur les pics`:`${N} a éliminé ${P}`)
     :(cause==='fall'?`${P} est tombé dans le vide`:cause==='lava'?`${P} a fondu dans la lave`:cause==='spk'?`${P} s'est empalé`:`${P} est K.O.`);
   G.feed.push({s,c:K?K.col:p.col,t:4});if(G.feed.length>4)G.feed.shift()}
-function checkEnd(){if(G.phase!=='fight'||G.gm==='king')return;const alive=G.players.filter(q=>!q.out);
+function checkEnd(){if(G.phase!=='fight'||G.gm==='king'||G.solo)return;const alive=G.players.filter(q=>!q.out);
   if(G.players[0].team!=null){const ts=new Set(alive.map(q=>q.team));if(ts.size<=1){const t=[...ts][0];winRound(t==null?null:t);return}return}
   if(alive.length<=1){const w=alive[0];if(w)G.score[w.i]++;G.winner=w||null;G.winTeam=null;G.phase='end';G.pt=2.8;G.slow=1.1;setTimeout(()=>SFX.win(),350)}}
 // manche gagnée par une équipe : chaque membre marque
@@ -407,7 +408,7 @@ function explode0(x,y,owner,R,pow){
   for(const m of G.mines)if(!m.done&&Math.hypot(m.x+10-x,m.y-y)<R*.8){m.done=true;const mm=m;setTimeout(()=>{if(G)explode(mm.x+10,mm.y,mm.o,125,1)},80)}
 }
 function ko(p){
-  if(!p.out){recordOut(p,'fall');if(G.gm==='king')p.revT=2.5}
+  if(!p.out){recordOut(p,'fall');if(G.gm==='king'||G.solo)p.revT=G.solo?1.3:2.5}
   SFX.ko();G.shake=16;
   G.fx.push({k:'ko',x:clamp(p.x+p.w/2,30,W-30),y:clamp(p.y+p.h/2,30,H-30),t:0,d:.9,col:p.col});
   p.hp=0;p.out=true;p.corpse=false;p.weap=null;p.x=-9999;checkEnd();
