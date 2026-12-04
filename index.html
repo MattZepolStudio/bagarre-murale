@@ -414,6 +414,17 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 #focusMsg>div{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;max-width:min(560px,90vw);padding:22px 26px;border-radius:22px;background:linear-gradient(180deg,#141927,#0b0d14);border:2px solid var(--acc);box-shadow:0 0 30px rgba(0,240,255,.35)}
 #focusMsg b{font-family:var(--f-disp);font-size:22px;letter-spacing:.04em;display:flex;align-items:center;gap:8px;color:#fff}
 #focusMsg span{color:var(--mut);font-size:14px;line-height:1.45}
+
+/* assistant : barre fine qui ne cache pas le mur ; l'explication s'ouvre avec « ? » */
+#wiz.slim{top:max(4px,env(safe-area-inset-top));padding:5px 6px 5px 12px;width:auto;max-width:96vw;gap:8px;border-radius:14px;align-items:center}
+#wiz.slim .wt{flex-direction:row;align-items:center;gap:8px}
+#wiz.slim .wt b{font-size:13px;white-space:nowrap}
+#wiz.slim:not(.helpon) .wt span{display:none}
+#wiz.slim.helpon{flex-wrap:wrap;width:min(620px,96vw)}
+#wiz.slim.helpon .wt{flex-direction:column;align-items:flex-start;flex-basis:100%}
+#wiz.slim .wb{max-width:none;flex-wrap:nowrap}
+#wiz.slim .wb button{padding:7px 11px;font-size:13px}
+#wiz .wq{width:34px;padding:7px 0;justify-content:center}
 </style>
 <script src="ui.js?v=8"></script>
 </head>
@@ -594,7 +605,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-05 00:05';
+const VERSION='2026-12-05 00:20';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false});
 const W=1600;let H=900,S=1,DPR=1;
@@ -603,7 +614,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const approach=(v,t,d)=>v<t?Math.min(v+d,t):Math.max(v-d,t);
 const ov=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 const rnd=(a,b)=>a+Math.random()*(b-a);
-let QMAX=1.5;
+let QMAX=1.5,goodT=0;
 function resize(){DPR=Math.min(window.devicePixelRatio||1,QMAX);const w=innerWidth,h=innerHeight;cv.width=Math.round(w*DPR);cv.height=Math.round(h*DPR);cv.style.width=w+'px';cv.style.height=h+'px';S=w/W;H=h/S;$('rotate').classList.toggle('on',h>w*1.05);}
 addEventListener('resize',()=>{resize();if(typeof applyKS==='function')applyKS()});resize();
 let toastT=0;function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>t.style.opacity=0,Math.min(9000,Math.max(2600,m.length*55)))}
@@ -739,7 +750,8 @@ function wizGo(st){wiz=st;const m=map();sel=-1;phTap=false;const ev=wizMan?'wall
   setMode('editor')}
 
 function wizEnd(){wiz=null;phTap=false;refreshEd()}
-function wizRender(){const P=$('wiz');if(!wiz||mode!=='editor'){P.hidden=true;return}P.hidden=false;P.classList.toggle('mid',wiz==='cadre');
+let wizHelp=false;
+function wizRender(){const P=$('wiz');if(!wiz||mode!=='editor'){P.hidden=true;return}P.hidden=false;P.classList.toggle('mid',false);P.classList.toggle('slim',wiz!=='mode'&&wiz!=='start'&&wiz!=='fin');
   $('edbar').hidden=true;$('phbar').hidden=true;$('phtop').hidden=true;$('selpanel').hidden=true;
   const m=map(),R=m.rects,np=R.filter(r=>r.t==='p').length;let t='',h='',B=[];
   if(wiz==='start'){t='Installer mon mur';h=`Ta carte « ${store.cur} » a déjà une photo. On la refait, ou on crée un nouveau mur à côté ?`;
@@ -759,7 +771,8 @@ function wizRender(){const P=$('wiz');if(!wiz||mode!=='editor'){P.hidden=true;re
     B=[['◀',()=>wizMan?wizGo('mode'):wizPhoto()],['Suivant ▶',()=>wizGo('meubles'),1]]}
   else if(wiz==='fin'){t='C\'est prêt ! 🎉';h='Regarde le mur : chaque plateforme doit tomber sur son meuble. Les plateformes sont invisibles en jeu, ce sont tes vrais meubles qui servent de décor.';
     B=[['◀',()=>wizGo('sol')],['✏️ Ajouter des pièges',()=>{wizEnd();toast('Éditeur complet : choisis un outil en haut (pics, lave, caisses, vent…) et trace-le sur le mur')}],['▶ Jouer',()=>{wiz=null;openLobby()},1]]}
-  const box=$('wizB');box.innerHTML='';$('wizT').textContent=t;$('wizH').textContent=h;
+  const box=$('wizB');box.innerHTML='';$('wizT').textContent=t;$('wizH').textContent=h;P.classList.toggle('helpon',!!wizHelp);
+  if(wiz!=='mode'&&wiz!=='start'&&wiz!=='fin'){const q=document.createElement('button');q.className='wq';q.textContent=wizHelp?'✕':'❔';q.title='Aide';q.onclick=()=>{wizHelp=!wizHelp;wizRender()};box.appendChild(q)}
   P.classList.toggle('modal',wiz==='mode');
   if(wiz==='mode'){$('wizH').textContent='Comment veux-tu placer tes meubles ?';
     const x=document.createElement('button');x.className='wx';x.textContent='✕';x.onclick=B[0][1];box.appendChild(x);
@@ -1039,7 +1052,7 @@ function newRectFromWorld(x,y,w,h){
 // partent des bords et fermaient l'appli quand on attrapait la ligne collée en bas)
 const HM=120;
 function cadreHandles(){const wl=map().walls,L=[];const F=floorPts(),yb=Math.max(...F.map(q=>q[1]))*H,mid=H*.74;
-  if(wiz==='cadre'&&wl){L.push({k:'l',lx:wl.l*W,x:Math.max(wl.l*W,HM),y:mid,c:'#ff962a'},{k:'r',lx:wl.r*W,x:Math.min(wl.r*W,W-HM),y:mid,c:'#ff962a'},{k:'t',ly:wl.t*H,x:W*.5,y:Math.max(wl.t*H,HM*.8),c:'#ff962a'})}
+  if(wiz==='cadre'&&wl){L.push({k:'l',lx:wl.l*W,x:Math.max(wl.l*W,HM),y:mid,c:'#ff962a'},{k:'r',lx:wl.r*W,x:Math.min(wl.r*W,W-HM),y:mid,c:'#ff962a'},{k:'t',ly:wl.t*H,x:W*.5,y:Math.max(wl.t*H,170),c:'#ff962a'})}
   if(wiz==='cadre'||(wiz==='sol'&&map().floor))L.push({k:'b',ly:yb,x:W*.5,y:Math.min(yb,H-HM),c:'#b4ff39'});return L}
 function drawCadreHandles(){for(const h of cadreHandles()){const on=drag&&drag.hk===h.k,vert=h.k==='l'||h.k==='r';ctx.save();
   if(vert&&Math.abs(h.x-h.lx)>2||!vert&&Math.abs(h.y-h.ly)>2){ctx.strokeStyle=h.c;ctx.lineWidth=3;ctx.setLineDash([6,6]);ctx.beginPath();ctx.moveTo(h.x,h.y);vert?ctx.lineTo(h.lx,h.y):ctx.lineTo(h.x,h.ly);ctx.stroke();ctx.setLineDash([])}
@@ -1192,7 +1205,7 @@ function drawEditor(){
   edHint(sel<0&&!drag&&!wiz&&!edGates?(R.length?'Touche une forme pour la régler · glisse sur une zone vide pour en tracer une':'Glisse le doigt sur une zone vide pour tracer ta première plateforme')+(edHintT2?'  ·  '+edHintT2:''):null);edHintT2=null
 }
 // bulle d'aide de l'éditeur : en HTML, toujours au premier plan (jamais cachée par les caisses)
-let edHintT2=null,edHintCur;function edHint(t){if(t===edHintCur)return;edHintCur=t;const e=$('edhint');e.hidden=!t;if(t)e.textContent=t}
+let edHintT2=null,edHintCur;function edHint(t){$('edhint').hidden=true}
 
 /* ---------- photo du mur ---------- */
 function solve(A,b){const n=b.length;A=A.map((r,i)=>r.concat([b[i]]));
@@ -1676,7 +1689,7 @@ function edPad(dt){
   if(cur.a&&hand.nudge){hand.nt+=dt;if(hand.nt>.3)nudge(hand.nudge)}
   if(!cur.a&&pv.a){if(hand.down){handEv('pointerup');hand.down=false}hand.nudge=null}
   if(E('b')){if(hand.down){handEv('pointerup');hand.down=false}
-    if(sel>=0){sel=-1;updSel()}else if(!$('toolpal').hidden||!$('wallpal').hidden){closePops()}else if(wiz){const bk=[...$('wizB').querySelectorAll('button')].find(b=>!b.classList.contains('pri'));if(bk)bk.click()}else $('bEdBack').click()}
+    if(sel>=0){sel=-1;updSel()}else if(!$('toolpal').hidden||!$('wallpal').hidden){closePops()}else if(wiz){const bk=[...$('wizB').querySelectorAll('button')].find(b=>!b.classList.contains('pri')&&!b.classList.contains('wq'));if(bk)bk.click()}else $('bEdBack').click()}
   if(E('x')&&sel>=0)$('sDel').click();
   if(E('y')){tool=TORDER[(TORDER.indexOf(tool)+1)%TORDER.length];refreshEd();toast('Outil : '+TYPES[tool].n)}
   if(E('lb')&&sel>=0)$('sDup').click();
@@ -1801,7 +1814,9 @@ function loop(t){
   fpsAvg=fpsAvg*.95+dt*.05;
   if(mode==='game'&&G){acc+=dt;let n=0;while(acc>=STEP&&n<6){gameTick(STEP);acc-=STEP;n++;if(!G)break}if(acc>STEP*3)acc=0;if(G)drawGame();else drawBg();
     // si le téléphone n'arrive pas à suivre (moins de ~45 images/s pendant 2 s), on baisse la résolution
-    if(fpsAvg>(fpsCap()===30?1/26:1/45)&&!G.paused){slowT+=dt;if(slowT>2&&QMAX>.75){QMAX=QMAX>1.01?1:.75;resize();if(typeof applyKS==='function')applyKS();slowT=0;fpsAvg=1/60;toast('Qualité réduite pour garder le jeu fluide')}}else slowT=Math.max(0,slowT-dt)}
+    const bg=document.visibilityState!=='visible'||!document.hasFocus()||(typeof focusLost!=='undefined'&&focusLost);
+    if(!bg&&fpsAvg>(fpsCap()===30?1/24:1/42)&&!G.paused){slowT+=dt;goodT=0;if(slowT>4&&QMAX>1.01){QMAX=1;resize();if(typeof applyKS==='function')applyKS();slowT=0;fpsAvg=1/60;toast('Qualité un peu réduite pour garder le jeu fluide')}}
+    else{slowT=Math.max(0,slowT-dt);if(!bg&&!G.paused&&QMAX<1.5){goodT+=dt;if(goodT>12){QMAX=1.5;resize();if(typeof applyKS==='function')applyKS();goodT=0}}}}
   else if(mode==='editor'){edPad(dt);edView==='photo'&&map().photo&&phStep==='corners'?drawPhoto():drawEditor()}
   else if(mode==='cam')drawCamFrame();
   else{if(mode==='lobby')pollLobby();drawBg()}
