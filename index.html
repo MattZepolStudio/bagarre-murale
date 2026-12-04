@@ -587,7 +587,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 22:20';
+const VERSION='2026-12-04 22:30';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false});
 const W=1600;let H=900,S=1,DPR=1;
@@ -692,7 +692,7 @@ const NONE={mx:0,up:false,down:false,jump:false,atk:false,gren:false,dash:false,
 function readCtrl(c){
   if(c.type==='kb'){const k=KB[c.i];const u=keys.has(k.u);return{mx:(keys.has(k.r)?1:0)-(keys.has(k.l)?1:0),up:u,down:keys.has(k.d),jump:u||keys.has(k.j),atk:keys.has(k.a),gren:keys.has(k.g),dash:keys.has(k.s),start:keys.has('Escape')||keys.has('Enter')}}
   if(c.type==='pad'){const gp=pads()[c.i];if(!gp)return NONE;const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed),hp=padHat(gp);let mx=gp.axes[0]||0;if(Math.abs(mx)<.3)mx=0;if(b(14)||hp.l)mx=-1;if(b(15)||hp.r)mx=1;const my=(gp.axes[1]||0)+(hp.u?-1:0)+(hp.d?1:0);
-    let ax=gp.axes[2]||0,ay=gp.axes[3]||0;if(Math.hypot(ax,ay)<.35){ax=0;ay=0}
+    let ax=gp.mapping==='standard'?window.ax(gp,2):0,ay=gp.mapping==='standard'?window.ax(gp,3):0;if(Math.hypot(ax,ay)<.35){ax=0;ay=0}
     return{mx,ax,ay,up:my<-.6||b(12),down:my>.6||b(13),jump:b(0),atk:b(2)||b(7),gren:b(1)||b(4)||b(6),dash:b(3)||b(5),start:b(9)}}
   return NONE;
 }
@@ -1613,6 +1613,9 @@ function join(c){if(slots.length>=4||(c.type!=='bot'&&slots.some(s=>s.type===c.t
 function cycleCol(k,d){const c=slots[k];if(!c)return;const taken=slots.filter((s,j)=>j!==k).map(s=>s.col);let n=c.col;for(let t=0;t<PAL.length;t++){n=(n+d+PAL.length)%PAL.length;if(!taken.includes(n))break}c.col=n;if(c.type!=='bot'){prefs.cols[k]=n;savePrefs()}renderLobby()}
 /* ---------- menus à la manette : flèches pour choisir, A pour valider, B pour revenir ---------- */
 let uiF=null;
+// axes calibrés : on retient la position de repos de chaque axe ; un axe qui repose à fond (gâchette vue comme un axe) est ignoré
+const AXR={};function ax(gp,i){const v=gp.axes[i]||0,k=gp.index+':'+gp.id;let R=AXR[k];if(!R){R=AXR[k]=gp.axes.map(a=>a||0)}
+  if(Math.abs(R[i])>.5){if(Math.abs(v)<.2)R[i]=v;else return 0}if(i>=2&&gp.mapping!=='standard'&&i!==2&&i!==3)return 0;return v}
 function padHat(gp){const o={l:0,r:0,u:0,d:0};if(gp.mapping==='standard')return o;const h=gp.axes[9];
   if(h!=null&&Math.abs(h)<=1.05){if(h<-.85||h>.85)o.u=1;if(h>-.8&&h<-.05)o.r=1;if(h>-.3&&h<.55)o.d=1;if(h>.4&&h<1.05&&!(h<-.85))o.l=h>.4;}
   else if(gp.axes.length>=8){const x=gp.axes[6]||0,y=gp.axes[7]||0;if(x<-.5)o.l=1;if(x>.5)o.r=1;if(y<-.5)o.u=1;if(y>.5)o.d=1}return o}
@@ -1637,8 +1640,8 @@ function edPad(dt){
   if(mode!=='editor'||uiBox()){if(hand.on){$('hand').hidden=true}if(mode==='editor')hand.prev={a:true,b:true,st:true,sel:true};return}
   const P=pads().filter(Boolean);if(!P.length)return;
   let mx=0,my=0,fx=0,fy=0;const cur={};for(const k in HB)cur[k]=false;
-  for(const gp of P){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const ax=gp.axes[0]||0,ay=gp.axes[1]||0,rx=gp.axes[2]||0,ry=gp.axes[3]||0;
-    if(Math.hypot(ax,ay)>.16){mx+=ax;my+=ay}if(Math.hypot(rx,ry)>.16){fx+=rx;fy+=ry}for(const k in HB)if(b(HB[k]))cur[k]=true}
+  for(const gp of P){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const ax0=ax(gp,0),ay=ax(gp,1),rx=gp.mapping==='standard'?ax(gp,2):0,ry=gp.mapping==='standard'?ax(gp,3):0,ax_=ax0;
+    if(Math.hypot(ax_,ay)>.2){mx+=ax_;my+=ay}if(Math.hypot(rx,ry)>.25){fx+=rx;fy+=ry}for(const k in HB)if(b(HB[k]))cur[k]=true}
   const pv=hand.prev,E=k=>cur[k]&&!pv[k];hand.prev=cur;
   const any=mx||my||fx||fy||Object.values(cur).some(Boolean);if(!any&&!hand.on)return;
   if(!hand.on){hand.on=true;hand.x=innerWidth/2;hand.y=innerHeight/2;toast('🎮 Main à la manette : stick = déplacer · A = cliquer/glisser · B = retour · START = '+(wiz?'étape suivante':'jouer')+' · X = supprimer · Y = outil');handShow();return}
