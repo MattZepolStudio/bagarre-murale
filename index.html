@@ -236,7 +236,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <div id="toolpal" class="pop" hidden>
   <div class="pg"><small>Meubles</small><button data-tool="p">▬ Plateforme</button><button data-tool="b">■ Bloc</button></div>
   <div class="pg"><small>Pièges</small><button data-tool="s">▲ Pics</button><button data-tool="l">≈ Lave</button></div>
-  <div class="pg"><small>Objets</small><button data-tool="d">▦ Caisse</button><button data-tool="v">💨 Ventilateur</button></div>
+  <div class="pg"><small>Objets</small><button data-tool="d">▦ Caisse</button><button data-tool="h">🪝 Suspendu</button><button data-tool="v">💨 Ventilateur</button></div>
   <div class="pg"><small>Trial</small><button data-tool="r">◢ Rampe</button><button data-tool="k">⚖ Bascule</button><button data-tool="m">↔ Mobile</button></div>
 </div>
 <div id="wallpal" class="pop" hidden>
@@ -363,7 +363,7 @@ input{font:inherit;background:#111;border:2px solid #444;border-radius:10px;colo
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 08:00';
+const VERSION='2026-12-04 08:30';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -379,8 +379,8 @@ let toastT=0;function toast(m){const t=$('toast');t.textContent=m;t.style.opacit
 
 /* ---------- cartes ---------- */
 const KEY='bagarre-murale-v1';
-const TYPES={p:{n:'Plateforme',c:'46,242,255'},b:{n:'Bloc',c:'255,150,40'},s:{n:'Pics',c:'255,255,255'},l:{n:'Lave',c:'255,70,20'},d:{n:'Cassable',c:'230,160,90'},v:{n:'Ventilateur',c:'150,220,255'},r:{n:'Rampe',c:'180,255,120'},k:{n:'Bascule',c:'255,200,90'},m:{n:'Plateforme mobile',c:'120,200,255'}};
-const TORDER=['p','b','d','v','s','l'];
+const TYPES={p:{n:'Plateforme',c:'46,242,255'},b:{n:'Bloc',c:'255,150,40'},s:{n:'Pics',c:'255,255,255'},l:{n:'Lave',c:'255,70,20'},d:{n:'Cassable',c:'230,160,90'},v:{n:'Ventilateur',c:'150,220,255'},r:{n:'Rampe',c:'180,255,120'},k:{n:'Bascule',c:'255,200,90'},m:{n:'Plateforme mobile',c:'120,200,255'},h:{n:'Suspendu',c:'255,214,120'}};
+const TORDER=['p','b','d','h','v','s','l'];
 function defMap(){return{floor:true,rects:[
   {x:.08,y:.58,w:.22,h:.025,t:'p'},{x:.7,y:.58,w:.22,h:.025,t:'p'},
   {x:.39,y:.32,w:.22,h:.025,t:'p'},{x:.45,y:.74,w:.1,h:.26,t:'b'},{x:.12,y:.545,w:.07,h:.035,t:'s'}]};}
@@ -540,7 +540,7 @@ const CO=(x1,y1,x2,y2,side,t,d)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y
 const CTLS={
  fight:{n:'🥊 Bagarre',pad:"<line x1=\"262\" y1=\"82\" x2=\"200\" y2=\"40\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"195\" y=\"36\" text-anchor=\"end\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Grenade</text><text x=\"195\" y=\"53\" text-anchor=\"end\" fill=\"#8fa3b5\" font-size=\"12.5\">LB \u00b7 LT (bouclier en \u00e9p\u00e9e/arc)</text><line x1=\"263\" y1=\"150\" x2=\"200\" y2=\"120\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"195\" y=\"116\" text-anchor=\"end\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Bouger</text><text x=\"195\" y=\"133\" text-anchor=\"end\" fill=\"#8fa3b5\" font-size=\"12.5\">stick gauche \u00b7 \u2193+A : descendre</text><line x1=\"332\" y1=\"218\" x2=\"200\" y2=\"200\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"195\" y=\"196\" text-anchor=\"end\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Bouger aussi</text><text x=\"195\" y=\"213\" text-anchor=\"end\" fill=\"#8fa3b5\" font-size=\"12.5\">croix directionnelle</text><line x1=\"598\" y1=\"82\" x2=\"665\" y2=\"40\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"670\" y=\"36\" text-anchor=\"start\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Frapper / tirer</text><text x=\"670\" y=\"53\" text-anchor=\"start\" fill=\"#8fa3b5\" font-size=\"12.5\">RT (ou X) \u00b7 Dash : RB (ou Y)</text><line x1=\"625\" y1=\"118\" x2=\"665\" y2=\"95\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"670\" y=\"91\" text-anchor=\"start\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Y  Dash</text><text x=\"670\" y=\"108\" text-anchor=\"start\" fill=\"#8fa3b5\" font-size=\"12.5\">une fois en l'air</text><line x1=\"655\" y1=\"148\" x2=\"700\" y2=\"140\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"705\" y=\"136\" text-anchor=\"start\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">B  Grenade</text><text x=\"705\" y=\"153\" text-anchor=\"start\" fill=\"#8fa3b5\" font-size=\"12.5\">\u2191 lancer haut \u00b7 \u2193 poser</text><line x1=\"625\" y1=\"178\" x2=\"665\" y2=\"190\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"670\" y=\"186\" text-anchor=\"start\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">A  Sauter</text><text x=\"670\" y=\"203\" text-anchor=\"start\" fill=\"#8fa3b5\" font-size=\"12.5\">double saut \u00b7 rebond au mur</text><line x1=\"565\" y1=\"148\" x2=\"520\" y2=\"110\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><line x1=\"500\" y1=\"236\" x2=\"560\" y2=\"290\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"565\" y=\"286\" text-anchor=\"start\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Viser</text><text x=\"565\" y=\"303\" text-anchor=\"start\" fill=\"#8fa3b5\" font-size=\"12.5\">stick droit (armes \u00e0 feu, grenades)</text><line x1=\"468\" y1=\"152\" x2=\"430\" y2=\"290\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"425\" y=\"286\" text-anchor=\"end\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Pause</text><text x=\"425\" y=\"303\" text-anchor=\"end\" fill=\"#8fa3b5\" font-size=\"12.5\">START</text><text x=\"520\" y=\"106\" text-anchor=\"end\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">X  Frapper</text>",
   kb:[['Bouger','<b>Q D</b> (ou A D)','<b>← →</b>'],['Sauter','<b>Espace</b> ou <b>Z</b>','<b>↑</b>'],['Frapper / tirer','<b>F</b>','<b>K</b>'],['Grenade · bouclier','<b>G</b>','<b>L</b>'],['Dash','<b>H</b>','<b>J</b>'],['Rejoindre','<b>F</b>','<b>K</b>']],
-  tips:"<p><b>\u2191 + frapper</b> : uppercut \u00b7 <b>\u2193 + frapper</b> : balayage au sol, piqu\u00e9 en l'air.</p>\n      <p><b>Contre un mur</b> : pousse vers lui et saute pour grimper, pousse \u00e0 l'oppos\u00e9 pour un grand rebond.</p>\n      <p><b>Armes</b> : elles tombent du ciel, attention au recul. Le <b>souffleur</b> et le <b>laser</b> sont rares !</p>\n      <p><b>Barils rouges</b> : ils explosent au moindre coup. <b>Pics</b> et <b>lave</b> font mal et projettent.</p>\n      <p><b>\u00c9p\u00e9e / arc & bouclier</b> : maintiens <b>B</b> pour lever le bouclier. \u00c0 l'arc, maintiens <b>X</b> pour bander.</p>\n      <p><b>3 coups d'affil\u00e9e</b> sur toi ? Tu te d\u00e9gages automatiquement.</p>"},
+  tips:"<p><b>\u2191 + frapper</b> : uppercut \u00b7 <b>\u2193 + frapper</b> : balayage au sol, piqu\u00e9 en l'air.</p>\n      <p><b>Contre un mur</b> : pousse vers lui et saute pour grimper, pousse \u00e0 l'oppos\u00e9 pour un grand rebond.</p>\n      <p><b>Armes</b> : elles tombent du ciel, attention au recul. Le <b>souffleur</b> et le <b>laser</b> sont rares !</p>\n      <p><b>Caisses et objets suspendus</b> : tire ou frappe dedans pour les pousser. Tire dans une <b>corde</b> pour faire tomber la lampe ou la planche sur ceux qui sont dessous !</p><p><b>Barils rouges</b> : ils explosent au moindre coup. <b>Pics</b> et <b>lave</b> font mal et projettent.</p>\n      <p><b>\u00c9p\u00e9e / arc & bouclier</b> : maintiens <b>B</b> pour lever le bouclier. \u00c0 l'arc, maintiens <b>X</b> pour bander.</p>\n      <p><b>3 coups d'affil\u00e9e</b> sur toi ? Tu te d\u00e9gages automatiquement.</p>"},
  trial:{n:'🏍️ Trial',pad:
   CO(262,82,200,36,'end','Frein','LT (ou B)')+CO(263,150,200,116,'end','Se pencher','stick gauche ← arrière · → avant')+CO(332,218,200,196,'end','Se pencher aussi','croix directionnelle ← →')
   +CO(598,82,665,36,'start','Gaz','RT (ou A)')+CO(625,118,665,91,'start','Y  Revenir','dernière porte · 2× : passer (+10 s)')
@@ -624,7 +624,7 @@ function refreshEd(){
     $('phHelp').textContent=c?(phFound?'J\'ai repéré les marqueurs ✓ Vérifie que chaque rond est au centre du marqueur de son numéro.':'Fais glisser chaque rond au centre du marqueur noir et blanc qui porte son numéro (1 à 4, dans les coins).')
       :'Photo redressée en plein écran : trace autour de tes meubles, fais glisser une forme pour la déplacer, tire le rond blanc ⤡ pour l\'agrandir.'}
 }
-const TICON={p:'▬',b:'■',s:'▲',l:'≈',d:'▦',v:'💨',r:'◢',k:'⚖',m:'↔'};
+const TICON={p:'▬',b:'■',s:'▲',l:'≈',d:'▦',v:'💨',r:'◢',k:'⚖',m:'↔',h:'🪝'};
 function closePops(){$('toolpal').hidden=true;$('wallpal').hidden=true}
 $('bTool').onclick=()=>{const o=$('toolpal').hidden;closePops();$('toolpal').hidden=!o};
 $('bWallSet').onclick=()=>{const o=$('wallpal').hidden;closePops();$('wallpal').hidden=!o};
@@ -844,6 +844,10 @@ function drawShape(r,on,alpha){
   const c=TYPES[r.t].c;
   if(r.t==='v'){ctx.save();ctx.setLineDash([8,8]);ctx.strokeStyle=on?'#fff':'rgba(150,220,255,.7)';ctx.lineWidth=on?3:2;ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.restore();fanArt(r,performance.now()/1000,false);return}
   if(r.t==='r'||r.t==='k'||r.t==='m'){drawTrialShape(r,on,performance.now()/1000,true);return}
+  if(r.t==='h'){const wl=wallsOf(map());const anc=x=>{let a=wl&&wl.t!=null?wl.t*H:0;for(const q0 of map().rects){if(q0.t!=='p'&&q0.t!=='b')continue;const q=wr(q0);if(x>q.x&&x<q.x+q.w&&q.y+q.h<=r.y-8&&q.y+q.h>a)a=q.y+q.h}return a};
+    const plank=r.w>=r.h*2.2&&r.w>=90,xs=plank?[r.x+6,r.x+r.w-6]:[r.x+r.w/2];ctx.save();ctx.setLineDash([10,7]);ctx.strokeStyle='#d9c08a';ctx.lineWidth=3;ctx.beginPath();for(const x of xs){ctx.moveTo(x,anc(x));ctx.lineTo(x,r.y)}ctx.stroke();ctx.restore();
+    ctx.save();if(plank){const h=Math.max(14,Math.min(r.h,26));ctx.translate(r.x+r.w/2,r.y+h/2);plankArt(r.w,h,1)}else{const w=clamp(r.w,30,90),h=clamp(r.h,24,70);ctx.translate(r.x+r.w/2,r.y+h/2);lampArt(w,h,0)}ctx.restore();
+    if(on){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.strokeRect(r.x,r.y,r.w,r.h)}return}
   if(r.t==='d'){ctx.globalAlpha=alpha!==undefined?.6:1;crateArt(r,1,false,false);ctx.globalAlpha=1;if(on){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.strokeRect(r.x,r.y,r.w,r.h)}return}
   if(r.t==='s'){spikesPath(r.x,r.y,r.w,r.h);ctx.fillStyle=`rgba(${c},${on?.9:.7})`;ctx.fill();ctx.strokeStyle=on?'#2ef2ff':`rgba(${c},.4)`;ctx.lineWidth=on?3:1;ctx.strokeRect(r.x,r.y,r.w,r.h);return}
   ctx.fillStyle=`rgba(${c},${on?.45:alpha||.25})`;ctx.fillRect(r.x,r.y,r.w,r.h);

@@ -33,7 +33,7 @@ const CSZ=[.6,.75,.9,1,1.2,1.45];const csNow=()=>map().cs||1;
 function mkP(i,c){const K=csNow();return{K,i,c,team:teamsOn()?(c.team??i%2):null,name:c.name,col:PAL[c.col],x:0,y:0,vx:0,vy:0,w:30*K,h:62*K,face:1,onG:false,onPlat:false,air:0,hp:100,rag:null,corpse:false,st:0,inv:0,dead:0,out:false,
   ph:0,pt:0,kind:'jab',hitSet:new Set(),cdA:0,cdG:0,cdD:0,dash:0,dashDir:1,airDash:false,weap:null,drop:0,prev:NONE,in:NONE,pr:{},bot:c.type==='bot',land:0,hz:0,anim:0,spin:0,flash:0,bt:{}}}
 function startFight(){if(slots.length<2)return;G={gm:gmNow().id,players:slots.map((c,i)=>{const p=mkP(i,c);if(c.type!=='bot')p.prev={...readCtrl(c),start:true,jump:true,atk:true};return p}),score:slots.map(()=>0),st:slots.map(()=>({k:0,d:0,dmg:0,fall:0,lava:0,spk:0})),feed:[],round:0,time:0,hs:0};nextRound();setMode('game');$('ov').hidden=true}
-function buildLevel(){const R=map().rects.map(wr);{const wl=wallsOf(map());G.wl=wl?wl.l*W:null;G.wr=wl?wl.r*W:null;G.wt=wl&&wl.t!=null?wl.t*H:null}G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=R.filter(r=>r.t==='b');G.fans=R.filter(r=>r.t==='v');G.brk=R.filter(r=>r.t==='d').map((r,i)=>({...r,brk:true,hp:60,hit:0,seed:(i+1)*7919+Math.round(r.x*13+r.y*7)}));G.blocks=G.sBlocks.concat(G.brk);G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.plats.length&&!G.blocks.length}
+function buildLevel(){const R=map().rects.map(wr);{const wl=wallsOf(map());G.wl=wl?wl.l*W:null;G.wr=wl?wl.r*W:null;G.wt=wl&&wl.t!=null?wl.t*H:null}G.sPlats=G.plats=R.filter(r=>r.t==='p');G.sBlocks=R.filter(r=>r.t==='b');G.fans=R.filter(r=>r.t==='v');buildProps(R);G.blocks=G.sBlocks.concat(G.pBlocks);G.plats=G.sPlats.concat(G.pPlats);G.dyn=[];G.dynT=rnd(3,5);G.spikes=R.filter(r=>r.t==='s');G.lava=R.filter(r=>r.t==='l');G.floor=map().floor||!G.sPlats.length&&!G.sBlocks.length}
 function supports(){const c=[...G.plats,...G.blocks].filter(r=>r.y>90&&r.w>=40);if(G.floor)c.push({x:0,y:0,w:W,h:8,floor:true});return c}
 function spawnPts(){
   // un point d'apparition doit laisser le corps entier libre : pas dans un bloc (visible ou invisible), pas sous un meuble,
@@ -110,7 +110,7 @@ function gameTick0(dt){
   if(g.phase==='end'){g.pt-=dt;for(const p of g.players){if(!p.out){physics(p,dt,true);animP(p,dt)}ragStep(p,dt)}
     if(g.pt<=0){const best=Math.max(...g.score);if(best>=winTo()){g.phase='over';g.pt=1;showOver();musSync();SFX.fanfare()}else nextRound()}return}
   if(g.goT>0)g.goT-=dt;
-  updDyn(dt);updBrk(dt);kingTick(dt);if(g.phase!=='fight')return;riseTick(dt);
+  propsTick(dt);updDyn(dt);kingTick(dt);if(g.phase!=='fight')return;riseTick(dt);
   const m=g.mod;
   for(const p of g.players){
     if(p.out)continue;
@@ -182,10 +182,11 @@ function physics(p,dt,frozen){
   for(const b of G.blocks)if(ov(p,b)){const sd=p.x+p.w/2<b.x+b.w/2?1:-1;
     // rebord : si les pieds sont juste sous le dessus du bloc et qu'on pousse vers lui, on se hisse dessus
     if(p.st<=0&&p.hold&&Math.sign(p.hold)===sd&&p.y+p.h-b.y>0&&p.y+p.h-b.y<.5*p.h&&p.vy>-500*K&&canStand(p,b.y,b)){mantle(p,b.y,sd);continue}
+    if(b.P){if(p.onG&&p.hold&&Math.sign(p.hold)===sd)propPush({prop:b},sd);else if(Math.abs(p.vx)>500)propKick(b,p.x+p.w/2,p.y+p.h/2,p.vx*.35,-120)}
     if(sd>0)p.x=b.x-p.w;else p.x=b.x+b.w;p.vx=p.st>0?-p.vx*.5:0;p.dash=0}
-  const prevB=p.y+p.h;p.y+=p.vy*dt;if(G.wt!=null&&p.y<G.wt){p.y=G.wt;if(p.vy<0)p.vy=0}const was=p.onG;p.onG=false;p.onPlat=false;p.platRef=null;
+  const prevB=p.y+p.h;p.y+=p.vy*dt;if(G.wt!=null&&p.y<G.wt){p.y=G.wt;if(p.vy<0)p.vy=0}const was=p.onG;p.onG=false;p.onPlat=false;p.platRef=null;p.blkRef=null;
   const land=y=>{p.y=y-p.h;p.wc=0;if(p.st>0&&p.vy>650*K){p.vy=-p.vy*.35;puff(p.x+p.w/2,y,'#fff',5)}else{if(!was&&p.vy>500){puff(p.x+p.w/2,y,'#fff',4);p.land=.1}p.vy=0;p.onG=true;p.air=0;p.airDash=false}};
-  for(const b of G.blocks)if(ov(p,b)){if(p.vy>0&&prevB<=b.y+12)land(b.y);else if(p.vy<0){p.y=b.y+b.h;p.vy=0}}
+  for(const b of G.blocks)if(ov(p,b)){if(p.vy>0&&prevB<=b.y+12){land(b.y);if(b.P)p.blkRef={prop:b}}else if(p.vy<0){p.y=b.y+b.h;p.vy=0}}
   if(p.vy>=0&&p.drop<=0)for(const r of G.plats){if(p.x+p.w>r.x+2&&p.x<r.x+r.w-2&&prevB<=r.y+1&&p.y+p.h>=r.y){land(r.y);if(p.onG){p.onPlat=true;p.platRef=r}}}
   if(G.floor){const g=GY(p.x+p.w/2);if(p.vy>=0&&(p.y+p.h>=g||(was&&p.st<=0&&p.y+p.h>=g-22*p.K)))land(g)}
   p.wallSide=0;
@@ -212,11 +213,12 @@ function atkBox(p){const k=p.kind,f=p.face,cx=p.x+p.w/2,K=p.K||1;
   if(k==='sweep'){const w=84*K;return{x:f>0?p.x+p.w-6*K:p.x-w+6*K,y:p.y+p.h-30*K,w,h:30*K}}
   const r=(ATK[k].range||72)*K,h=(k==='sword'?84:48)*K;return{x:f>0?p.x+p.w-6*K:p.x-r+6*K,y:p.y+(k==='sword'?-14:6)*K,w:r,h}}
 function woodChips(x,y,n,big){const C=['#c98a4b','#a86e3a','#e3a865','#7a4f27'];for(let i=0;i<n;i++){const a=rnd(-PI,0),sp=rnd(120,big?520:320);G.parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:rnd(.35,.8),col:C[i%4],r:rnd(2,big?9:5)})}}
-function damageBrk(o,dmg,x,y){if(!o||!o.brk||o.dead)return;o.hp-=dmg;o.hit=.12;woodChips(x??o.x+o.w/2,y??o.y+o.h/2,7,false);
-  if(o.hp<=0){o.dead=true;for(let i=0;i<5;i++)woodChips(rnd(o.x,o.x+o.w),rnd(o.y,o.y+o.h),6,true);SFX.crack();G.shake=Math.max(G.shake,6);refreshLists()}}
+function damageBrk(o,dmg,x,y){if(!o||!o.P||o.dead||o.gone)return;o.hp-=dmg;o.hit=.12;woodChips(x??o.x+o.w/2,y??o.y+o.h/2,7,false);
+  if(o.hp<=0){propBreak(o);propsLists();refreshLists()}}
 function checkHit(p){
   const b=atkBox(p),A=ATK[p.kind];
-  for(const k of G.brk)if(!k.dead&&!p.hitSet.has(k)&&ov(b,k)){p.hitSet.add(k);damageBrk(k,A.dmg);SFX.hit()}
+  for(const k of G.props||[])if(!k.dead&&!k.gone&&!p.hitSet.has(k)&&ov(b,k)){p.hitSet.add(k);propKick(k,p.x+p.w/2,p.y+p.h/2,p.face*(A.dmg*14+120),p.kind==='up'?-520:-160);damageBrk(k,A.dmg);SFX.hit()}
+  boxRopes(b);
   for(const q of G.players){if(q===p||q.out||q.dead>0||q.inv>0||p.hitSet.has(q))continue;
     if(q.guard>0)continue;
     if(ov(b,q)&&!losBlocked(p.x+p.w/2,p.y+22,q.x+q.w/2,q.y+q.h/2)){p.hitSet.add(q);const hx=(Math.max(b.x,q.x)+Math.min(b.x+b.w,q.x+q.w))/2,hy=(Math.max(b.y,q.y)+Math.min(b.y+b.h,q.y+q.h))/2;
@@ -293,6 +295,8 @@ function updArrows(dt){
     if(hitP){const q=hitP,head=ty<q.y+q.h*.25,dmg=Math.round(a.dmg*(head?1.6:1)),l=Math.hypot(a.vx,a.vy);
       const r=hurt(q,dmg,a.vx/l,Math.min(-.15,a.vy/l),260+Math.min(400,l*.15),a.o.col,false,tx,ty,a.x-a.vx*.03,a.y-a.vy*.03);
       if(r==='blocked'){a.vx*=-.25;a.vy=-260;a.o=q;a.t=0;a.x+=a.vx*.03}else{a.done=true;if(head&&!q.out)G.texts.push({x:q.x+q.w/2,y:q.y-40,s:'Dans la tête !',col:'#ffd23a',t:.9})}continue}
+    shotRopes(a.x-a.vx*dt,py,tx,ty);
+    {const pr=propAt(tx,ty)||((s=>s&&s.P?s:null)(solidAt({x:tx-2,y:ty-2,w:4,h:4})));if(pr){a.done=true;puff(tx,ty,'#c98a4b',4);const l=Math.hypot(a.vx,a.vy)||1;propKick(pr,tx,ty,a.vx/l*260,a.vy/l*260);damageBrk(pr,a.dmg*.6,tx,ty);SFX.thunk();continue}}
     const so=solidAt({x:tx-2,y:ty-2,w:4,h:4});if(so){a.stuck=4;damageBrk(so,a.dmg*.6,tx,ty);SFX.thunk();continue}
     if(a.vy>0)for(const r of G.plats)if(tx>r.x&&tx<r.x+r.w&&py<=r.y&&ty>=r.y){a.stuck=4;a.y-=ty-r.y;SFX.thunk();break}
     if(a.stuck)continue;
@@ -336,7 +340,8 @@ function updBul(dt){
   for(const b of G.bul){
     const oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.t-=dt;const o={x:b.x-6,y:b.y-3,w:12,h:6};
     if(G.plats.some(r=>(oy-r.y)*(b.y-r.y)<0&&b.x>r.x&&b.x<r.x+r.w)){b.done=true;puff(b.x,b.y,'#ffd23a',4);continue}
-    {const so=solidAt(o);if(so){b.done=true;puff(b.x,b.y,'#ffd23a',5);damageBrk(so,b.dmg,b.x,b.y);continue}}
+    shotRopes(b.x-b.vx*dt,oy,b.x,b.y);
+    {const so=solidAt(o)||propAt(b.x,b.y);if(so){b.done=true;puff(b.x,b.y,'#ffd23a',5);if(so.P){const l=Math.hypot(b.vx,b.vy)||1;propKick(so,b.x,b.y,b.vx/l*(b.kb*.5+120),b.vy/l*(b.kb*.5+120)-60);so.hit=.12}damageBrk(so,b.dmg,b.x,b.y);continue}}
     for(const q of G.players){if(q===b.o||q.out||q.dead>0||q.inv>0)continue;if(ov(o,q)){b.done=true;hurt(q,b.dmg,b.vx/Math.hypot(b.vx,b.vy)*.95,Math.min(-.15,b.vy/Math.hypot(b.vx,b.vy)),b.kb,b.o.col,false,b.x,b.y,b.x-b.vx*.02,b.y-b.vy*.02);break}}
     for(const it of G.items)if(!b.done&&it.k==='boom'&&!it.gone&&ov(o,it)){b.done=true;blowBarrel(it,b.o)}
     if(b.t<=0||b.x<-60||b.x>W+60||(G.wl!=null&&b.x<G.wl)||(G.wr!=null&&b.x>G.wr))b.done=true;
@@ -396,7 +401,8 @@ function explode0(x,y,owner,R,pow){
   }
   for(const it of G.items)if(it.k==='boom'&&!it.gone&&Math.hypot(it.x+18-x,it.y+18-y)<R)blowBarrel(it,owner);
   for(const q of G.players)if(q.corpse&&q.rag){const h=q.rag[0],d=Math.hypot(h.x-x,h.y-y);if(d<R*1.3){const f=1-d/(R*1.3);ragKick(q,(h.x-x)/(d||1)*900*f,-900*f)}}
-  for(const k of G.brk)if(!k.dead){const dd=Math.hypot(clamp(x,k.x,k.x+k.w)-x,clamp(y,k.y,k.y+k.h)-y);if(dd<R)damageBrk(k,(20+70*(1-dd/R))*pow)}
+  for(const k of G.props||[]){if(k.dead)continue;for(const c of k.C)if(c.rope&&!c.cut){const q=k.P[c.j];if(Math.hypot(q.x-x,q.y-y)<R*.7)cutRope(k,c)}
+    if(k.gone)continue;const dd=Math.hypot(clamp(x,k.x,k.x+k.w)-x,clamp(y,k.y,k.y+k.h)-y);if(dd<R*1.3){const h=G.prH||STEP/2;for(let i=0;i<4;i++){const q=k.P[i],d=Math.hypot(q.x-x,q.y-y)||1,f=Math.max(0,1-d/(R*1.4))*1300*pow;q.px-=(q.x-x)/d*f*h;q.py-=((q.y-y)/d*f-f*.35)*h}}if(dd<R)damageBrk(k,(20+70*(1-dd/R))*pow)}
   for(const d of G.dyn){const dd=Math.hypot(d.x+d.w/2-x,d.y+d.h/2-y);if(dd<R+d.w/2){if(d.k==='block'&&d.st!=='warn'){d.hp-=70*(1-Math.min(1,dd/(R+d.w/2)))*pow+20;if(d.hp<=0){d.dead=true;debris(d)}}else if(d.k==='frag'&&d.st!=='appear'){d.st='crack';d.t=Math.min(d.t,.12)}}}
   for(const m of G.mines)if(!m.done&&Math.hypot(m.x+10-x,m.y-y)<R*.8){m.done=true;const mm=m;setTimeout(()=>{if(G)explode(mm.x+10,mm.y,mm.o,125,1)},80)}
 }
@@ -777,7 +783,7 @@ function drawBrk(){for(const k of G.brk){if(k.dead)continue;k.hit=Math.max(0,k.h
     const o=ctx;ctx=x;crateArt({x:pad,y:pad,w:k.w,h:k.h},ratio,k.hit>.06,k.inv,{seed:k.seed,dmgF:k.dmgF,hit:0});ctx=o;k.cimg=c}
   const j=k.hit>0?Math.sin(k.hit*90)*2.2*(k.w/46):0;ctx.drawImage(k.cimg,k.x-4+j,k.y-4,k.w+8,k.h+8)}}
 /* ---------- décor mobile ---------- */
-function refreshLists(){G.blocks=G.sBlocks.concat(G.brk.filter(b=>!b.dead),G.dyn.filter(d=>d.k==='block'&&(d.st==='solid'||d.st==='blink')));G.plats=G.sPlats.concat(G.dyn.filter(d=>d.k==='frag'&&(d.st==='idle'||d.st==='crack')))}
+function refreshLists(){G.blocks=G.sBlocks.concat(G.pBlocks||[],G.dyn.filter(d=>d.k==='block'&&(d.st==='solid'||d.st==='blink')));G.plats=G.sPlats.concat(G.pPlats||[],G.dyn.filter(d=>d.k==='frag'&&(d.st==='idle'||d.st==='crack')))}
 function debris(d){const col=d.k==='block'?'#ff5cf0':'#a98bff';for(let i=0;i<22;i++)G.parts.push({x:rnd(d.x,d.x+d.w),y:rnd(d.y,d.y+d.h),vx:rnd(-260,260),vy:rnd(-420,-60),t:rnd(.4,.9),col,r:rnd(4,9)});SFX.crack()}
 function landOn(d,prevB){
   for(const b of G.blocks)if(b!==d&&d.x+d.w>b.x+2&&d.x<b.x+b.w-2&&prevB<=b.y+1&&d.y+d.h>=b.y)return b.y;
@@ -871,7 +877,7 @@ function drawGame(){const _t0=performance.now();G.kind==='trial'?trialDraw():dra
 function drawGame0(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   ctx.save();if(G.shake>0&&!castMode())ctx.translate((Math.random()-.5)*G.shake,(Math.random()-.5)*G.shake);
-  drawFans(G.fans,G.time);drawLevel();drawBrk();drawDyn();
+  drawFans(G.fans,G.time);drawLevel();drawProps();drawDyn();
   for(const it of G.items){if(it.k==='weapon'){const cx=it.x+20,cy=it.y+11,pl=.5+.5*Math.sin(G.time*6+it.x);ctx.strokeStyle=`rgba(255,255,255,${.25+.35*pl})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,26+pl*4,0,7);ctx.stroke();
       const bob=it.vy===0?Math.sin(G.time*3+it.x)*3:0;ctx.save();ctx.translate(cx-12,cy-4+bob);ctx.scale(1.15,1.15);drawWeapon(it.wk,{col:'#fff',flash:0,ph:0});ctx.restore();
       if(it.vy===0){ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText(WEAP[it.wk].n,cx,cy-30+bob)}}
@@ -904,3 +910,116 @@ function drawBg(){
   ctx.globalAlpha=1;
 }
 
+/* ---------- objets physiques : caisses qui basculent et objets suspendus à des cordes ----------
+   chaque objet = 4 coins (particules de Verlet) reliés par des barres rigides ; les cordes sont des chaînes de particules.
+   un tir, un coup ou une explosion pousse les coins ; tirer dans une corde la coupe. */
+const PH={it:6,g:2600,rope:34};
+function prPt(x,y,pin){return{x,y,px:x,py:y,pin:!!pin}}
+function mkProp(kind,x,y,w,h,ex){const o={kind,bw:w,bh:h,P:[prPt(x,y),prPt(x+w,y),prPt(x+w,y+h),prPt(x,y+h)],C:[],dead:false,hit:0,hp:60,ropes:[],...ex};
+  for(const[i,j]of[[0,1],[1,2],[2,3],[3,0],[0,2],[1,3]])o.C.push({i,j,l:Math.hypot(o.P[i].x-o.P[j].x,o.P[i].y-o.P[j].y)});propBox(o);o.lcx=o.cx;o.lcy=o.cy;return o}
+function addRope(o,ax,ay,tx,ty,att){const L=Math.hypot(tx-ax,ty-ay),n=clamp(Math.round(L/PH.rope),2,9),s=o.P.length;
+  for(let k=0;k<=n;k++){const f=k/n;o.P.push(prPt(ax+(tx-ax)*f,ay+(ty-ay)*f,k===0))}
+  for(let k=0;k<n;k++)o.C.push({i:s+k,j:s+k+1,l:L/n,rope:1});
+  for(const c of att)o.C.push({i:s+n,j:c,l:Math.hypot(o.P[s+n].x-o.P[c].x,o.P[s+n].y-o.P[c].y),rope:1,att:1});
+  o.ropes.push({s,n})}
+// point d'accroche : le dessous du premier meuble au-dessus, sinon le plafond du cadre, sinon le haut de l'image
+function hangAnchor(x,y){let a=G.wt!=null?G.wt:0;for(const r of[...G.sBlocks,...G.sPlats])if(x>r.x&&x<r.x+r.w&&r.y+r.h<=y-8&&r.y+r.h>a)a=r.y+r.h;return a}
+function buildProps(R){G.props=[];
+  G.brk=R.filter(r=>r.t==='d').map((r,i)=>mkProp('crate',r.x,r.y,r.w,r.h,{brk:true,inv:r.inv,seed:(i+1)*7919+Math.round(r.x*13+r.y*7)}));
+  G.props.push(...G.brk);
+  for(const r of R.filter(r=>r.t==='h')){
+    if(r.w>=r.h*2.2&&r.w>=90){const o=mkProp('plank',r.x,r.y,r.w,Math.max(14,Math.min(r.h,26)),{hp:150});
+      for(const c of[0,1]){const x=o.P[c].x+(c?-6:6);addRope(o,x,hangAnchor(x,r.y),x,o.P[c].y-1,[c])}G.props.push(o)}
+    else{const w=clamp(r.w,30,90),h=clamp(r.h,24,70),o=mkProp('lamp',r.x+(r.w-w)/2,r.y,w,h,{hp:25,glow:Math.random()*7});
+      const cx=r.x+r.w/2;addRope(o,cx,hangAnchor(cx,r.y),cx,r.y-12,[0,1]);G.props.push(o)}}
+  G.prH=STEP/2;propsLists()}
+function propBox(o){const P=o.P;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<4;i++){const q=P[i];if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y}
+  o.x=x0;o.y=y0;o.w=x1-x0;o.h=y1-y0;o.cx=(P[0].x+P[2].x)/2;o.cy=(P[0].y+P[2].y)/2;o.ang=Math.atan2(P[1].y-P[0].y,P[1].x-P[0].x);
+  const m=((o.ang%(PI/2))+PI/2)%(PI/2),off=Math.min(m,PI/2-m);o.up=off<.2;
+  o.plat=o.kind==='plank'&&!o.gone&&Math.abs(o.ang)<.35?{x:x0,y:(P[0].y+P[1].y)/2,w:x1-x0,h:6,prop:o}:null}
+function propsLists(){G.pBlocks=G.brk.filter(o=>!o.dead&&o.up);G.pPlats=G.props.filter(o=>o.plat&&!o.dead).map(o=>o.plat)}
+// le coin q est-il dans le quadrilatère o ? renvoie la sortie la plus courte
+function inQuad(o,x,y){let best=null;for(let e=0;e<4;e++){const A=o.P[e],B=o.P[(e+1)%4],ex=B.x-A.x,ey=B.y-A.y,l=Math.hypot(ex,ey)||1,nx=ey/l,ny=-ex/l,s=(x-A.x)*nx+(y-A.y)*ny;if(s>0)return null;if(!best||-s<best.d)best={d:-s,nx,ny,e,t:clamp(((x-A.x)*ex+(y-A.y)*ey)/(l*l),0,1)}}return best}
+function propAt(x,y){for(const o of G.props)if(!o.dead&&!o.gone&&x>o.x-2&&x<o.x+o.w+2&&y>o.y-2&&y<o.y+o.h+2&&inQuad(o,x,y))return o;return null}
+function prFr(q,k){q.px=q.x-(q.x-q.px)*k}
+function prWorld(q){
+  if(G.floor){const gy=GY(q.x);if(q.y>gy){q.y=gy;prFr(q,.55)}}
+  if(G.wl!=null&&q.x<G.wl){q.x=G.wl;prFr(q,.6)}if(G.wr!=null&&q.x>G.wr){q.x=G.wr;prFr(q,.6)}if(G.wt!=null&&q.y<G.wt)q.y=G.wt;
+  for(const r of G.sPlats)if(q.x>r.x&&q.x<r.x+r.w&&q.py<=r.y+1.5&&q.y>r.y){q.y=r.y;prFr(q,.55)}
+  for(const b of G.sBlocks)if(q.x>b.x&&q.x<b.x+b.w&&q.y>b.y&&q.y<b.y+b.h){const dt=q.y-b.y,db=b.y+b.h-q.y,dl=q.x-b.x,dr=b.x+b.w-q.x,m=Math.min(dt,db,dl,dr);
+    if(m===dt){q.y=b.y;prFr(q,.55)}else if(m===db)q.y=b.y+b.h;else if(m===dl)q.x=b.x;else q.x=b.x+b.w}}
+// pousse le bord e du quadrilatère o (au point t) de (dx,dy)
+function prEdge(o,e,t,dx,dy){const A=o.P[e],B=o.P[(e+1)%4],wa=1-t,wb=t,s=1/(wa*wa+wb*wb);if(!A.pin){A.x+=dx*wa*s;A.y+=dy*wa*s}if(!B.pin){B.x+=dx*wb*s;B.y+=dy*wb*s}}
+// déplace un point du bord e (position t) : on répartit sur les deux coins, vitesse comprise (dpx,dpy)
+function prEdgeV(o,e,t,dx,dy,dpx,dpy){const A=o.P[e],B=o.P[(e+1)%4],wa=1-t,wb=t,s=1/(wa*wa+wb*wb);for(const[q,w]of[[A,wa],[B,wb]]){if(q.pin)continue;q.x+=dx*w*s;q.y+=dy*w*s;q.px+=dpx*w*s;q.py+=dpy*w*s}}
+const PRT=[0,.5];
+function prWorldQ(o){for(let e=0;e<4;e++)for(const t of PRT){const A=o.P[e],B=o.P[(e+1)%4],v={x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t,px:A.px+(B.px-A.px)*t,py:A.py+(B.py-A.py)*t},x0=v.x,y0=v.y,p0=v.px,q0=v.py;
+  prWorld(v);if(v.x!==x0||v.y!==y0||v.px!==p0)prEdgeV(o,e,t,v.x-x0,v.y-y0,v.px-p0,v.py-q0)}}
+function prCollide(a,b){if(a.x>b.x+b.w||b.x>a.x+a.w||a.y>b.y+b.h||b.y>a.y+a.h)return;
+  for(const[u,v]of[[a,b],[b,a]])for(let e=0;e<4;e++)for(const t of PRT){const A=u.P[e],B=u.P[(e+1)%4],x=A.x+(B.x-A.x)*t,y=A.y+(B.y-A.y)*t,r=inQuad(v,x,y);if(!r)continue;const d=r.d*.5;prEdge(u,e,t,r.nx*d,r.ny*d);prEdge(v,r.e,r.t,-r.nx*d,-r.ny*d);
+    const rvx=((A.x-A.px)+(B.x-B.px))/2-((v.P[r.e].x-v.P[r.e].px)+(v.P[(r.e+1)%4].x-v.P[(r.e+1)%4].px))/2;if(Math.abs(r.ny)>.7){A.px+=rvx*.15;B.px+=rvx*.15}}}
+function propsStep(h){
+  const g=PH.g*((G.mod&&G.mod.g)||1)*h*h,rt=h/(G.prH||h),L=G.props;G.prH=h;
+  for(const o of L){if(o.dead)continue;for(let i=0;i<o.P.length;i++){const q=o.P[i];if(q.pin||(o.gone&&i<4))continue;const vx=(q.x-q.px)*rt*.997,vy=(q.y-q.py)*rt*.997;q.px=q.x;q.py=q.y;q.x+=vx;q.y+=vy+g}}
+  for(let it=0;it<PH.it;it++){
+    for(const o of L){if(o.dead)continue;for(const c of o.C){if(c.cut||(o.gone&&!c.rope))continue;const A=o.P[c.i],B=o.P[c.j],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1e-3;
+      if(c.rope&&d<c.l)continue;const wa=A.pin?0:c.att?.35:1,wb=B.pin?0:1,ws=wa+wb;if(!ws)continue;const df=(d-c.l)/d/ws;A.x+=dx*df*wa;A.y+=dy*df*wa;B.x-=dx*df*wb;B.y-=dy*df*wb}}
+    for(const o of L)if(!o.dead){if(!o.gone){prWorldQ(o);propBox(o)}if(it===PH.it-1)for(let i=4;i<o.P.length;i++)if(!o.P[i].pin)prWorld(o.P[i])}
+    for(let i=0;i<L.length;i++){const a=L[i];if(a.dead||a.gone)continue;for(let j=i+1;j<L.length;j++){const b=L[j];if(!b.dead&&!b.gone)prCollide(a,b)}
+      for(const s of G.sBlocks){if(a.x>s.x+s.w||s.x>a.x+a.w||a.y>s.y+s.h||s.y>a.y+a.h)continue;for(const[x,y]of[[s.x,s.y],[s.x+s.w,s.y],[s.x+s.w,s.y+s.h],[s.x,s.y+s.h]]){const r=inQuad(a,x,y);if(r)prEdge(a,r.e,r.t,-r.nx*r.d,-r.ny*r.d)}}}
+  }
+  // les cordes ne s'étirent pas : on remet chaque maillon à sa longueur depuis le point d'accroche
+  for(const o of L){if(o.dead)continue;for(const c of o.C){if(!c.rope||c.cut||c.att)continue;const A=o.P[c.i],B=o.P[c.j],dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy);if(d>c.l*1.03){const s=c.l*1.03/d;B.x=A.x+dx*s;B.y=A.y+dy*s}}}
+  for(const o of L)if(!o.dead&&!o.gone)propBox(o)}
+function propKick(o,x,y,vx,vy){if(!o||o.dead||o.gone)return;const h=G.prH||STEP/2;for(let i=0;i<4;i++){const q=o.P[i],d=Math.hypot(q.x-x,q.y-y),f=1.6/(1+d/(o.bw*.6));q.px-=vx*h*f;q.py-=vy*h*f}}
+function cutRope(o,c){if(c.cut)return;c.cut=true;SFX.thunk();const A=o.P[c.i],B=o.P[c.j];for(let k=0;k<4;k++)G.parts.push({x:(A.x+B.x)/2,y:(A.y+B.y)/2,vx:rnd(-140,140),vy:rnd(-200,40),t:rnd(.3,.6),col:'#d9c08a',r:rnd(2,4)})}
+const segX=(ax,ay,bx,by,cx,cy,dx,dy)=>{const r1=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax),r2=(bx-ax)*(dy-ay)-(by-ay)*(dx-ax),r3=(dx-cx)*(ay-cy)-(dy-cy)*(ax-cx),r4=(dx-cx)*(by-cy)-(dy-cy)*(bx-cx);return r1*r2<=0&&r3*r4<=0};
+// une balle (de (x0,y0) à (x1,y1)) coupe-t-elle une corde ? (les cordes sont fines : on élargit un peu)
+function shotRopes(x0,y0,x1,y1){let hit=false;for(const o of G.props){if(o.dead)continue;for(const c of o.C){if(!c.rope||c.cut)continue;const A=o.P[c.i],B=o.P[c.j];
+  if(segX(x0,y0,x1,y1,A.x-4,A.y,B.x-4,B.y)||segX(x0,y0,x1,y1,A.x+4,A.y,B.x+4,B.y)){cutRope(o,c);hit=true}}}return hit}
+function boxRopes(b){for(const o of G.props){if(o.dead)continue;for(const c of o.C){if(!c.rope||c.cut)continue;const A=o.P[c.i],B=o.P[c.j];if(ov(b,{x:Math.min(A.x,B.x)-3,y:Math.min(A.y,B.y)-3,w:Math.abs(A.x-B.x)+6,h:Math.abs(A.y-B.y)+6}))cutRope(o,c)}}}
+function propBreak(o){if(o.kind==='crate'){o.dead=true;for(let i=0;i<5;i++)woodChips(rnd(o.x,o.x+o.w),rnd(o.y,o.y+o.h),6,true);SFX.crack();G.shake=Math.max(G.shake,6);return}
+  o.gone=true;for(const c of o.C)if(c.att)c.cut=true;
+  if(o.kind==='lamp'){for(let i=0;i<16;i++)G.parts.push({x:o.cx,y:o.cy,vx:rnd(-320,320),vy:rnd(-420,-40),t:rnd(.3,.7),col:i%3?'#fff3b0':'#9fd8ff',r:rnd(2,5)});SFX.crack()}
+  else{for(let i=0;i<5;i++)woodChips(rnd(o.x,o.x+o.w),rnd(o.y,o.y+o.h),6,true);SFX.crack()}}
+function propsTick(dt){if(!G.props||!G.props.length)return;
+  for(const o of G.props){o.lcx=o.cx;o.lcy=o.cy;o.hit=Math.max(0,o.hit-dt)}
+  // poids des joueurs sur les planches suspendues et les caisses
+  for(const p of G.players){const r=p.platRef&&p.platRef.prop||p.blkRef&&p.blkRef.prop;if(!r||p.out||!p.onG)continue;propKick(r,p.x+p.w/2,r.y,0,25)}
+  propsStep(dt/2);propsStep(dt/2);
+  for(const o of G.props){if(o.dead)continue;const vx=(o.cx-o.lcx)/dt,vy=(o.cy-o.lcy)/dt,sp=Math.hypot(vx,vy);
+    // les joueurs posés dessus suivent le mouvement
+    for(const p of G.players){if(p.out)continue;const r=p.platRef&&p.platRef.prop===o||p.blkRef&&p.blkRef.prop===o;if(r&&p.onG&&!o.gone){p.x+=o.cx-o.lcx;const top=o.plat?o.plat.y:o.y;p.y=top-p.h}}
+    // chute sur quelqu'un
+    if(!o.gone&&vy>330&&sp>380){o.hitP=o.hitP||new Set();for(const p of G.players)if(!p.out&&p.dead<=0&&!o.hitP.has(p)&&ov(o,p)&&o.cy<p.y+p.h*.5){o.hitP.add(p);hurt(p,o.kind==='lamp'?25:o.kind==='plank'?30:20,Math.sign(p.x+p.w/2-o.cx)||1,.25,480,o.kind==='lamp'?'#fff3b0':'#c98a4b')}}
+    else if(sp<60)o.hitP=null;
+    if(!o.gone&&o.lsp>520&&sp<o.lsp*.45){if(o.kind==='lamp'&&!o.C.some(c=>c.att&&!c.cut))propBreak(o);else{puff(o.cx,o.y+o.h,'#c98a4b',5);SFX.thud();G.shake=Math.max(G.shake,o.kind==='plank'?7:3)}}
+    o.lsp=sp;
+    // un joueur qui fonce dans un objet penché le pousse
+    if(!o.gone&&!o.up)for(const p of G.players)if(!p.out&&ov(p,o)&&Math.abs(p.vx)>60)propKick(o,p.x+p.w/2,p.y+p.h/2,p.vx*.06,-20);
+    if(o.y>H+200)o.dead=true}
+  propsLists()}
+function propPush(b,sd){const o=b.prop;if(!o||o.dead)return;const h=G.prH||STEP/2,vx=(o.P[0].x-o.P[0].px)/h;if(vx*sd<150)for(let i=0;i<4;i++)o.P[i].px-=sd*Math.min(14,150-vx*sd)*h}
+function propRect(o){return o}
+function drawProps(){if(!G.props)return;
+  // cordes
+  ctx.lineCap='round';for(const o of G.props){if(o.dead)continue;ctx.beginPath();for(const c of o.C){if(!c.rope||c.cut)continue;if(c.att&&o.gone)continue;const A=o.P[c.i],B=o.P[c.j];ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y)}
+    ctx.strokeStyle='#4a3a22';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#d9c08a';ctx.lineWidth=2.5;ctx.stroke();
+    for(const r of o.ropes){const A=o.P[r.s];ctx.fillStyle='#8a96a3';ctx.fillRect(A.x-7,A.y-3,14,6)}}
+  for(const o of G.props){if(o.dead||o.gone)continue;const j=o.hit>0?Math.sin(o.hit*90)*2:0;ctx.save();ctx.translate(o.cx+j,o.cy);ctx.rotate(o.ang);const w=o.bw,h=o.bh;
+    if(o.kind==='crate'){const ratio=o.hp/60,stage=crateDamage(o).filter(d=>ratio<=d.th).length,key=stage+':'+(o.hit>.06)+':'+cv.width+':'+w;
+      if(o.ckey!==key){o.ckey=key;const pad=4,c=document.createElement('canvas'),sc=DPR*S;c.width=Math.ceil((w+pad*2)*sc);c.height=Math.ceil((h+pad*2)*sc);const x=c.getContext('2d');x.setTransform(sc,0,0,sc,0,0);
+        const ox=ctx;ctx=x;crateArt({x:pad,y:pad,w,h},ratio,o.hit>.06,o.inv,{seed:o.seed,dmgF:o.dmgF,hit:0});ctx=ox;o.cimg=c}
+      ctx.drawImage(o.cimg,-w/2-4,-h/2-4,w+8,h+8)}
+    else if(o.kind==='plank')plankArt(w,h,o.hp/150);
+    else lampArt(w,h,G.time+o.glow);
+    ctx.restore()}}
+function plankArt(w,h,r){ctx.fillStyle='#8a5a2e';rr(-w/2,-h/2,w,h,4);ctx.fill();ctx.fillStyle='#a8713d';ctx.fillRect(-w/2+3,-h/2+3,w-6,h*.35);
+  ctx.strokeStyle='#5e3b1b';ctx.lineWidth=2;for(let x=-w/2+40;x<w/2-10;x+=46){ctx.beginPath();ctx.moveTo(x,-h/2+2);ctx.lineTo(x,h/2-2);ctx.stroke()}
+  ctx.fillStyle='#3a2a18';for(const x of[-w/2+6,w/2-6]){ctx.beginPath();ctx.arc(x,0,2.5,0,7);ctx.fill()}
+  if(r<.6){ctx.strokeStyle='#2a1a0c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-w*.1,-h/2);ctx.lineTo(0,0);ctx.lineTo(-w*.05,h/2);ctx.stroke()}}
+function lampArt(w,h,t){const fl=.85+Math.sin(t*13)*.05+(Math.sin(t*37)>.97?-.4:0);
+  const g=ctx.createRadialGradient(0,h*.45,4,0,h*.45,w*2.2);g.addColorStop(0,`rgba(255,240,170,${.45*fl})`);g.addColorStop(1,'rgba(255,240,170,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,h*.45,w*2.2,0,7);ctx.fill();
+  ctx.fillStyle='#fff6c8';ctx.beginPath();ctx.arc(0,h*.42,w*.2,0,7);ctx.fill();
+  ctx.fillStyle='#2f3a45';ctx.beginPath();ctx.moveTo(-w*.18,-h/2);ctx.lineTo(w*.18,-h/2);ctx.lineTo(w/2,h*.38);ctx.lineTo(-w/2,h*.38);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#6f8293';ctx.lineWidth=2.5;ctx.stroke();ctx.fillStyle='#6f8293';ctx.fillRect(-w/2,h*.33,w,5)}
