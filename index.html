@@ -587,7 +587,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 22:40';
+const VERSION='2026-12-04 22:50';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false});
 const W=1600;let H=900,S=1,DPR=1;
@@ -1616,9 +1616,10 @@ let uiF=null;
 // axes calibrés : on retient la position de repos de chaque axe ; un axe qui repose à fond (gâchette vue comme un axe) est ignoré
 const AXR={};function ax(gp,i){const v=gp.axes[i]||0,k=gp.index+':'+gp.id;let R=AXR[k];if(!R){R=AXR[k]=gp.axes.map(a=>a||0)}
   if(Math.abs(R[i])>.5){if(Math.abs(v)<.2)R[i]=v;else return 0}if(i>=2&&gp.mapping!=='standard'&&i!==2&&i!==3)return 0;return v}
-function padHat(gp){const o={l:0,r:0,u:0,d:0};if(gp.mapping==='standard')return o;const h=gp.axes[9];
-  if(h!=null&&Math.abs(h)<=1.05){if(h<-.85||h>.85)o.u=1;if(h>-.8&&h<-.05)o.r=1;if(h>-.3&&h<.55)o.d=1;if(h>.4&&h<1.05&&!(h<-.85))o.l=h>.4;}
-  else if(gp.axes.length>=8){const x=gp.axes[6]||0,y=gp.axes[7]||0;if(x<-.5)o.l=1;if(x>.5)o.r=1;if(y<-.5)o.u=1;if(y>.5)o.d=1}return o}
+const HAT={};function padHat(gp){const o={l:0,r:0,u:0,d:0};if(gp.mapping==='standard')return o;const k=gp.index+':'+gp.id,H0=HAT[k]||(HAT[k]={h9:false,a67:0});
+  const h=gp.axes[9];if(h!=null&&Math.abs(h)>1.05)H0.h9=true;
+  if(H0.h9&&h!=null&&Math.abs(h)<=1.05){if(h<-.85||h>.85)o.u=1;if(h>-.8&&h<-.1)o.r=1;if(h>-.3&&h<.6)o.d=1;if(h>.3&&h<1.05)o.l=1}
+  else if(gp.axes.length>=8){const x=gp.axes[6]||0,y=gp.axes[7]||0;if(Math.abs(x)<.1&&Math.abs(y)<.1)H0.a67++;if(H0.a67>30){if(x<-.5)o.l=1;if(x>.5)o.r=1;if(y<-.5)o.u=1;if(y>.5)o.d=1}}return o}
 function padState(gp){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const x=gp.axes[0]||0,y=gp.axes[1]||0,hp=padHat(gp);
   return{a:b(0),b:b(1),st:b(9),sel:b(8),lb:b(4),rb:b(5),l:b(14)||x<-.55||!!hp.l,r:b(15)||x>.55||!!hp.r,u:b(12)||y<-.55||!!hp.u,d:b(13)||y>.55||!!hp.d}}
 function uiButtons(box){return[...box.querySelectorAll('button')].filter(e=>!e.disabled&&!e.hidden&&e.offsetParent!==null)}
@@ -1646,7 +1647,7 @@ function edPad(dt){
   const any=mx||my||fx||fy||Object.values(cur).some(Boolean);if(!any&&!hand.on)return;
   if(!hand.on){hand.on=true;hand.x=innerWidth/2;hand.y=innerHeight/2;toast('🎮 Main à la manette : stick = déplacer · A = cliquer/glisser · B = retour · START = '+(wiz?'étape suivante':'jouer')+' · X = supprimer · Y = outil');handShow();return}
   // déplacement : stick gauche rapide (accélération progressive), stick droit lent, croix au pixel près (avec répétition)
-  const m=Math.hypot(mx,my);hand.ht=m>0?(hand.ht||0)+dt:0;const sp=innerWidth*.62*Math.pow(Math.min(1,m),2.5)*(.3+.7*Math.min(1,hand.ht/.9));let dx=0,dy=0;
+  const m=Math.hypot(mx,my);hand.ht=m>0?(hand.ht||0)+dt:0;const sp=innerWidth*.62*Math.pow(Math.min(1,m*1.15),1.6)*(.5+.5*Math.min(1,hand.ht/.7));let dx=0,dy=0;
   if(m>0){dx+=mx/m*sp*dt;dy+=my/m*sp*dt}
   const f=Math.hypot(fx,fy);if(f>0){dx+=fx/f*innerWidth*.12*Math.min(1,f)*dt;dy+=fy/f*innerWidth*.12*Math.min(1,f)*dt}
   const dp=(cur.l?-1:0)+(cur.r?1:0),dq=(cur.u?-1:0)+(cur.d?1:0);
