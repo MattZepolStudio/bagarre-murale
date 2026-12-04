@@ -515,7 +515,7 @@ function pose(p){
   const T=G.time,s=Math.sin(p.anim),w=p.weap&&WEAP[p.weap.k];
   let P={lean:.05,th:[.12,-.12],sh:[.12,-.12],ua:[.3,-.25],fa:[.7,.1]};
   if(p.hang){const h=p.hang;
-    if(h.climb!=null){const k=Math.min(1,h.climb/.32);if(k<.55){const a=k/.55;return{lean:.35*a,th:[.3+1.2*a,.1+.3*a],sh:[-.1-1.4*a,-.2-.3*a],ua:[PI-.2-(PI-.6)*a,PI+.1-(PI+.4)*a],fa:[PI-(PI-.9)*a,PI-(PI+.1)*a]}}
+    if(h.climb!=null){const k=Math.min(1,h.climb/.6);if(k<.55){const a=k/.55;return{lean:.35*a,th:[.3+1.2*a,.1+.3*a],sh:[-.1-1.4*a,-.2-.3*a],ua:[PI-.2-(PI-.6)*a,PI+.1-(PI+.4)*a],fa:[PI-(PI-.9)*a,PI-(PI+.1)*a]}}
       const b=(k-.55)/.45;return{lean:.35-.3*b,th:[1.5-1.3*b,.4-.5*b],sh:[-1.5+1.4*b,-.5+.4*b],ua:[.4-.1*b,-.3],fa:[.9-.2*b,.1]}}
     const sw=Math.sin(T*3)*.08+(h.k==='rope'?p.vx*.0006:0),kk=h.k==='ledge'?Math.sin(T*5)*.12:0;return{lean:0,th:[.18+sw+kk,-.06+sw-kk],sh:[.05-kk,-.12+kk],ua:[PI-.18,PI+.14],fa:[PI-.06,PI+.06]}}
   if(p.st>0){const a=T*24;return{lean:.2,th:[.6+Math.sin(a)*.5,-.4+Math.cos(a*.9)*.5],sh:[.1+Math.sin(a*1.1)*.6,-.9+Math.cos(a)*.4],ua:[2+Math.sin(a*1.2),-2+Math.cos(a)],fa:[2.6+Math.sin(a),-2.4+Math.cos(a*1.3)]}}
@@ -1306,7 +1306,7 @@ function tryGrab(p,I){if(p.hangCd>0||p.st>0||p.dash>0||I.down||p.vy<-380*p.K||p.
     p.hang={k:'ledge',r,sd,ex,ey,t:0};p.x=sd<0?ex-p.w+5*K:ex-5*K;p.y=ey+12*K;p.vx=p.vy=0;p.face=-sd;p.air=0;p.airDash=false;p.onG=false;SFX.pick&&SFX.pick();return}}}
 function hangTick(p,I,dt){const h=p.hang,K=p.K||1;h.t+=dt;p.onG=false;p.sliding=false;p.hold=0;
   const rel=(vx,vy,cd)=>{p.hang=null;p.hangCd=cd;p.vx=vx;p.vy=vy;return false};
-  if(h.k==='ledge'&&h.climb!=null){h.climb+=dt;const k=Math.min(1,h.climb/.32),sm=x=>{x=clamp(x,0,1);return x*x*(3-2*x)},x0=h.sd<0?h.ex-p.w+5*K:h.ex-5*K,x1=h.sd<0?h.ex+2:h.ex-p.w-2,y0=h.ey+12*K,y1=h.ey-p.h;
+  if(h.k==='ledge'&&h.climb!=null){h.climb+=dt;const k=Math.min(1,h.climb/.6),sm=x=>{x=clamp(x,0,1);return x*x*(3-2*x)},x0=h.sd<0?h.ex-p.w+5*K:h.ex-5*K,x1=h.sd<0?h.ex+2:h.ex-p.w-2,y0=h.ey+12*K,y1=h.ey-p.h;
     p.x=x0+(x1-x0)*sm((k-.5)/.5);p.y=y0+(y1-y0)*sm(k/.6);p.vx=p.vy=0;p.face=-h.sd;if(k>=1){p.hang=null;p.hangCd=.25;p.y=y1;p.vy=0;p.onG=true;return false}return true}
   if(h.k==='ledge'){p.x=h.sd<0?h.ex-p.w+5*K:h.ex-5*K;p.y=h.ey+12*K;p.vx=p.vy=0;p.face=-h.sd;
     const away=I.mx*h.sd>.4,climb=(p.pr.jump&&!away)||I.up||(p.bot&&h.t>.25);
