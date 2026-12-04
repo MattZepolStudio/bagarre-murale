@@ -845,11 +845,12 @@ function drawDyn(){
 }
 let lvlCache=null,lvlKey='';
 function drawStaticLevel(c){
-  c.shadowColor='#7df';c.shadowBlur=14;
-  for(const r of G.sPlats){if(r.inv)continue;const e=r.ty||0;c.fillStyle='rgba(120,220,255,.07)';c.beginPath();c.moveTo(r.x,r.y);c.lineTo(r.x+r.w,r.y+e);c.lineTo(r.x+r.w,r.y+e+r.h);c.lineTo(r.x,r.y+r.h);c.closePath();c.fill();c.strokeStyle='rgba(190,245,255,.95)';c.lineWidth=5;c.beginPath();c.moveTo(r.x,r.y);c.lineTo(r.x+r.w,r.y+e);c.stroke()}
-  c.shadowColor='#fa6';
-  for(const b of G.sBlocks){if(b.inv)continue;c.fillStyle='rgba(255,170,90,.06)';c.fillRect(b.x,b.y,b.w,b.h);c.strokeStyle='rgba(255,200,140,.9)';c.lineWidth=4;c.strokeRect(b.x,b.y,b.w,b.h)}
-  c.shadowColor='#fff';c.fillStyle='#f4f8ff';for(const sp of G.spikes){if(sp.inv)continue;const o=ctx;ctx=c;spikesPath(sp.x,sp.y,sp.w,sp.h);ctx=o;c.fill()}
+  c.shadowColor='#00f0ff';c.shadowBlur=14;
+  for(const r of G.sPlats){if(r.inv)continue;const e=r.ty||0;c.fillStyle='rgba(120,220,255,.07)';c.beginPath();c.moveTo(r.x,r.y);c.lineTo(r.x+r.w,r.y+e);c.lineTo(r.x+r.w,r.y+e+r.h);c.lineTo(r.x,r.y+r.h);c.closePath();c.fill();c.strokeStyle='#bff9ff';c.lineWidth=5;c.beginPath();c.moveTo(r.x,r.y);c.lineTo(r.x+r.w,r.y+e);c.stroke()}
+  c.shadowColor='#4cc8ff';
+  for(const b of G.sBlocks){if(b.inv)continue;c.fillStyle='rgba(0,240,255,.05)';c.fillRect(b.x,b.y,b.w,b.h);c.strokeStyle='rgba(110,200,255,.85)';c.lineWidth=3.5;c.strokeRect(b.x,b.y,b.w,b.h);
+    c.strokeStyle='#bff9ff';c.lineWidth=5;c.beginPath();c.moveTo(b.x,b.y);c.lineTo(b.x+b.w,b.y);c.stroke()}
+  c.shadowColor='#ff2e63';c.fillStyle='#fff2f5';for(const sp of G.spikes){if(sp.inv)continue;const o=ctx;ctx=c;spikesPath(sp.x,sp.y,sp.w,sp.h);ctx=o;c.fill()}
   if(G.floor&&!map().floorInv){c.shadowColor='#bf6';c.strokeStyle='rgba(200,255,120,.8)';c.lineWidth=5;c.lineJoin='round';c.beginPath();fpWorld().forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke()}
   c.shadowBlur=0;
 }
@@ -1081,7 +1082,7 @@ function stalTick(dt){if(!G.stal)return;const g=2200*((G.mod&&G.mod.g)||1);
     for(const p of G.players)if(!p.out&&p.dead<=0&&!s.hitP.has(p)&&ov(tip,p)){s.hitP.add(p);hurt(p,30,Math.sign(p.x+p.w/2-(s.x+s.w/2))*.3||.1,.4,420,'#dfe7f5');stalShatter(s);break}
     if(s.st!=='fall')continue;const tx=s.x+s.w/2,ty=s.y+s.h;
     if((G.floor&&ty>=GY(tx))||ty>H+40||G.plats.some(r=>{const yy=PY(r,tx);return tx>r.x&&tx<r.x+r.w&&ty>=yy&&ty-s.vy*dt<=yy+2})||G.blocks.some(b=>tx>b.x&&tx<b.x+b.w&&ty>=b.y&&ty<b.y+b.h)){if(ty>H+40)s.st='gone';else stalShatter(s)}}}
-function drawStal(){if(!G.stal||!G.stal.length)return;ctx.save();ctx.shadowColor='#fff';ctx.shadowBlur=castMode&&castMode()?0:8;ctx.fillStyle='#f4f8ff';
+function drawStal(){if(!G.stal||!G.stal.length)return;ctx.save();ctx.shadowColor='#ff2e63';ctx.shadowBlur=castMode&&castMode()?0:8;ctx.fillStyle='#fff2f5';
   for(const s of G.stal){if(s.st==='gone'||(s.inv&&s.st==='hang'))continue;ctx.save();ctx.translate(s.x+s.w/2,s.y+s.h/2);if(s.rot)ctx.rotate(s.rot);ctx.beginPath();ctx.moveTo(-s.w/2,-s.h/2);ctx.lineTo(s.w/2,-s.h/2);ctx.lineTo(0,s.h/2);ctx.closePath();ctx.fill();ctx.restore()}
   ctx.restore()}
 

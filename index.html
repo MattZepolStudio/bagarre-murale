@@ -569,7 +569,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 18:40';
+const VERSION='2026-12-04 19:00';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -585,7 +585,7 @@ let toastT=0;function toast(m){const t=$('toast');t.textContent=m;t.style.opacit
 
 /* ---------- cartes ---------- */
 const KEY='bagarre-murale-v1';
-const TYPES={p:{n:'Plateforme',c:'46,242,255'},b:{n:'Bloc',c:'255,150,40'},s:{n:'Pics',c:'255,255,255'},l:{n:'Lave',c:'255,70,20'},d:{n:'Cassable',c:'230,160,90'},v:{n:'Ventilateur',c:'150,220,255'},r:{n:'Rampe',c:'180,255,120'},k:{n:'Bascule',c:'255,200,90'},m:{n:'Plateforme mobile',c:'120,200,255'},h:{n:'Planche suspendue',c:'255,214,120'},hl:{n:'Lampe',c:'255,240,170'},sd:{n:'Pics au plafond',c:'240,244,255'}};
+const TYPES={p:{n:'Plateforme',c:'0,240,255'},b:{n:'Bloc',c:'110,200,255'},s:{n:'Pics',c:'255,120,150'},l:{n:'Lave',c:'255,80,30'},d:{n:'Cassable',c:'255,170,70'},v:{n:'Ventilateur',c:'255,214,10'},r:{n:'Rampe',c:'0,240,255'},k:{n:'Bascule',c:'255,214,10'},m:{n:'Plateforme mobile',c:'255,214,10'},h:{n:'Planche suspendue',c:'255,214,120'},hl:{n:'Lampe',c:'255,240,170'},sd:{n:'Pics au plafond',c:'240,244,255'}};
 const TORDER=['p','b','d','h','v','s','l'];
 function defMap(){return{floor:true,rects:[
   {x:.08,y:.58,w:.22,h:.025,t:'p'},{x:.7,y:.58,w:.22,h:.025,t:'p'},
@@ -1112,18 +1112,24 @@ function drawShape(r,on,alpha){
   if(r.t==='p'){ctx.lineWidth=on?8:6;ctx.beginPath();ctx.moveTo(r.x,r.y);ctx.lineTo(r.x+r.w,r.y);ctx.stroke()}
 }
 // rampes, bascules et plateformes mobiles (pour le Trial) ; th = angle de la bascule, px = position de la plateforme mobile
-function drawTrialShape(r,on,t,ed,th,mp){const c=TYPES[r.t].c;ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+function drawTrialShape(r,on,t,ed,th,mp){ctx.save();ctx.lineJoin='round';ctx.lineCap='round';const glow=!(typeof castMode==='function'&&castMode());
+  // DA décor : structure = cyan, ce qui bouge = or
+  const CY='0,240,255',GD='255,214,10';
   if(r.t==='r'){const d=r.dir===-1?-1:1,a=d>0?[r.x,r.y+r.h]:[r.x+r.w,r.y+r.h],b=d>0?[r.x+r.w,r.y]:[r.x,r.y],c2=d>0?[r.x+r.w,r.y+r.h]:[r.x,r.y+r.h];
-    ctx.fillStyle=`rgba(${c},${on?.35:.16})`;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...c2);ctx.closePath();ctx.fill();ctx.strokeStyle=on?'#fff':`rgb(${c})`;ctx.lineWidth=on?5:4;ctx.stroke();
-    ctx.lineWidth=2;ctx.globalAlpha=.5;for(let i=1;i<6;i++){const f=i/6;ctx.beginPath();ctx.moveTo(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f);ctx.lineTo(a[0]+(b[0]-a[0])*f,r.y+r.h);ctx.stroke()}}
+    ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...c2);ctx.closePath();ctx.fillStyle=`rgba(${CY},${on?.22:.07})`;ctx.fill();
+    ctx.save();ctx.clip();ctx.strokeStyle=`rgba(${CY},.16)`;ctx.lineWidth=3;for(let x=r.x-r.h;x<r.x+r.w+r.h;x+=22){ctx.beginPath();ctx.moveTo(x,r.y+r.h);ctx.lineTo(x+r.h,r.y);ctx.stroke()}ctx.restore();
+    ctx.strokeStyle=`rgba(${CY},.75)`;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(...b);ctx.lineTo(...c2);ctx.lineTo(...a);ctx.stroke();
+    if(glow){ctx.shadowColor='#00f0ff';ctx.shadowBlur=14}ctx.strokeStyle=on?'#fff':'#bff9ff';ctx.lineWidth=on?7:5;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()}
   else if(r.t==='k'){const cx=r.x+r.w/2,cy=r.y,th2=th||0,dx=Math.cos(th2)*r.w/2,dy=Math.sin(th2)*r.w/2;
-    ctx.fillStyle=`rgba(${c},.5)`;ctx.beginPath();ctx.moveTo(cx,cy+4);ctx.lineTo(cx-18,r.y+r.h);ctx.lineTo(cx+18,r.y+r.h);ctx.closePath();ctx.fill();
-    ctx.strokeStyle=on?'#fff':`rgb(${c})`;ctx.lineWidth=on?9:8;ctx.beginPath();ctx.moveTo(cx-dx,cy-dy);ctx.lineTo(cx+dx,cy+dy);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(cx,cy,4,0,7);ctx.fill()}
+    ctx.fillStyle=`rgba(${GD},.1)`;ctx.strokeStyle=`rgba(${GD},.7)`;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx,cy+6);ctx.lineTo(cx-20,r.y+r.h);ctx.lineTo(cx+20,r.y+r.h);ctx.closePath();ctx.fill();ctx.stroke();
+    if(glow){ctx.shadowColor='#ffd60a';ctx.shadowBlur=14}ctx.strokeStyle=on?'#fff':'#ffe066';ctx.lineWidth=on?10:8;ctx.beginPath();ctx.moveTo(cx-dx,cy-dy);ctx.lineTo(cx+dx,cy+dy);ctx.stroke();
+    ctx.shadowBlur=0;ctx.fillStyle='#000';ctx.beginPath();ctx.arc(cx,cy,5,0,7);ctx.fill();ctx.fillStyle='#ffd60a';ctx.beginPath();ctx.arc(cx,cy,3,0,7);ctx.fill()}
   else if(r.t==='m'){const hz=r.w>=r.h,pw=hz?Math.min(170,r.w*.45):r.w;
-    if(ed){ctx.setLineDash([10,8]);ctx.strokeStyle=on?'#fff':`rgba(${c},.6)`;ctx.lineWidth=2;ctx.strokeRect(r.x,r.y,r.w,r.h);ctx.setLineDash([])}
+    ctx.setLineDash([6,10]);ctx.strokeStyle=`rgba(${GD},${ed?(on?.9:.55):.25})`;ctx.lineWidth=2;ctx.beginPath();if(hz){ctx.moveTo(r.x,r.y+7);ctx.lineTo(r.x+r.w,r.y+7)}else{ctx.moveTo(r.x+r.w/2,r.y);ctx.lineTo(r.x+r.w/2,r.y+r.h)}ctx.stroke();ctx.setLineDash([]);
+    if(ed){ctx.strokeStyle=on?'#fff':`rgba(${GD},.35)`;ctx.lineWidth=1.5;ctx.strokeRect(r.x,r.y,r.w,r.h)}
     const f=mp!=null?mp:.5-.5*Math.cos(t*.9),px=hz?r.x+(r.w-pw)*f:r.x,py=hz?r.y:r.y+(r.h-14)*f;
-    ctx.fillStyle=`rgba(${c},.18)`;ctx.fillRect(px,py,pw,14);ctx.strokeStyle=on?'#fff':`rgb(${c})`;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px+pw,py);ctx.stroke();
-    ctx.fillStyle=`rgb(${c})`;ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(hz?'◀ ▶':'▲▼',px+pw/2,py+8)}
+    ctx.fillStyle=`rgba(${GD},.12)`;ctx.fillRect(px,py,pw,14);if(glow){ctx.shadowColor='#ffd60a';ctx.shadowBlur=14}ctx.strokeStyle=on?'#fff':'#ffe066';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(px+3,py);ctx.lineTo(px+pw-3,py);ctx.stroke();ctx.shadowBlur=0;
+    ctx.fillStyle='#ffd60a';const m=px+pw/2,y=py+8;ctx.beginPath();if(hz){ctx.moveTo(m-14,y);ctx.lineTo(m-6,y-5);ctx.lineTo(m-6,y+5);ctx.moveTo(m+14,y);ctx.lineTo(m+6,y-5);ctx.lineTo(m+6,y+5)}else{ctx.moveTo(m,y-7);ctx.lineTo(m-5,y-1);ctx.lineTo(m+5,y-1);ctx.moveTo(m,y+7);ctx.lineTo(m-5,y+1);ctx.lineTo(m+5,y+1)}ctx.fill()}
   ctx.restore()}
 // silhouette d'un personnage à l'échelle, en bas à gauche : la toucher change la taille des personnages
 function sizeGuidePos(){const x=W*.045,fy=map().floor?GY(x):H-10;return{x,y:fy}}
