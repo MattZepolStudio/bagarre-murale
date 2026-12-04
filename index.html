@@ -408,6 +408,12 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 #thList{grid-template-columns:repeat(4,1fr)!important}
 #themes .srow{margin:0 10px}
 .opts2 .ob{padding:8px 10px!important;gap:8px!important}.opts2 .ob b{font-size:14px}.opts2 .ob.wide2{flex:1.1}.opts2 .ob>i{width:30px;height:30px}
+
+#focusMsg{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);cursor:pointer}
+#focusMsg[hidden]{display:none}
+#focusMsg>div{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;max-width:min(560px,90vw);padding:22px 26px;border-radius:22px;background:linear-gradient(180deg,#141927,#0b0d14);border:2px solid var(--acc);box-shadow:0 0 30px rgba(0,240,255,.35)}
+#focusMsg b{font-family:var(--f-disp);font-size:22px;letter-spacing:.04em;display:flex;align-items:center;gap:8px;color:#fff}
+#focusMsg span{color:var(--mut);font-size:14px;line-height:1.45}
 </style>
 <script src="ui.js?v=8"></script>
 </head>
@@ -451,6 +457,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 </div>
 
 <div id="edhint" hidden></div>
+<div id="focusMsg" hidden><div><b>🎮 La manette ne répond plus ?</b><span>La fenêtre du jeu n'est plus active (mode ordinateur, notification…). Touche ou clique ici pour la reprendre.</span></div></div>
 <div id="toolpal" class="pop" hidden>
   <div class="pg"><small>Meubles</small><button data-tool="p">▬ Plateforme</button><button data-tool="b">■ Bloc</button></div>
   <div class="pg"><small>Pièges</small><button data-tool="s">▲ Pics</button><button data-tool="sd">▼ Pics au plafond</button><button data-tool="l">≈ Lave</button></div>
@@ -587,7 +594,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 22:50';
+const VERSION='2026-12-04 23:00';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false});
 const W=1600;let H=900,S=1,DPR=1;
@@ -1608,7 +1615,7 @@ function renderLobby(){
   $('bMode').hidden=tri;$('bTeams').hidden=tri;$('bTheme').hidden=tri;refreshTheme();
   refreshGm();refreshSize();refreshDyn();refreshFps();refreshCast();refreshWin();refreshTeams();refreshMus();refreshPass();
 }
-function join(c){if(slots.length>=4||(c.type!=='bot'&&slots.some(s=>s.type===c.type&&s.i===c.i)))return;const k=slots.length;
+function join(c){if(c.type==='pad'&&c.id==null){const g=pads()[c.i];if(g)c.id=g.id}if(slots.length>=4||(c.type!=='bot'&&slots.some(s=>s.type===c.type&&s.i===c.i)))return;const k=slots.length;
   c.name=c.type==='bot'?'Bot '+(slots.filter(s=>s.type==='bot').length+1):(prefs.names[k]||'J'+(k+1));if(c.type==='bot')c.lv=prefs.botLv??1;c.col=freeCol(k,prefs.cols[k]??k);slots.push(c);SFX.join();renderLobby()}
 function cycleCol(k,d){const c=slots[k];if(!c)return;const taken=slots.filter((s,j)=>j!==k).map(s=>s.col);let n=c.col;for(let t=0;t<PAL.length;t++){n=(n+d+PAL.length)%PAL.length;if(!taken.includes(n))break}c.col=n;if(c.type!=='bot'){prefs.cols[k]=n;savePrefs()}renderLobby()}
 /* ---------- menus à la manette : flèches pour choisir, A pour valider, B pour revenir ---------- */
@@ -1758,7 +1765,18 @@ function refreshLv(){}
 $('bLBack').onclick=()=>setMode('menu');
 $('bGo').onclick=()=>startMatch();
 function onKey(code){if(mode==='lobby'){if(code==='KeyF')join({type:'kb',i:0});if(code==='KeyK')join({type:'kb',i:1});if(code==='Enter'&&!$('bGo').disabled)startMatch()}}
-addEventListener('gamepadconnected',()=>{if(mode==='lobby')renderLobby()});
+addEventListener('gamepadconnected',e=>{const gp=e.gamepad;
+  // manette reconnectée sous un autre numéro (veille Bluetooth, mode ordinateur) : on la rend au même joueur
+  const rebind=c=>{if(c&&c.type==='pad'&&c.id===gp.id&&!pads()[c.i]){c.i=gp.index}};slots.forEach(rebind);if(typeof G!=='undefined'&&G&&G.players)G.players.forEach(p=>rebind(p.c));
+  if(mode==='lobby')renderLobby()});
+/* mode ordinateur (écran externe en fenêtre) : Chrome ne lit la manette que si la fenêtre du jeu est active.
+   Si elle perd la main, on met en pause et on affiche un grand message à toucher pour la reprendre. */
+let focusLost=false;
+function focusCheck(){const ok=document.visibilityState==='visible'&&document.hasFocus(),hasPad=pads().some(Boolean)||slots.some(c=>c.type==='pad');
+  if(!ok&&!focusLost&&hasPad){focusLost=true;keys.clear();$('focusMsg').hidden=false;if(mode==='game'&&typeof G!=='undefined'&&G&&!G.paused&&G.phase!=='over'&&typeof setPause==='function'&&G.kind!=='trial')setPause(true)}
+  else if(ok&&focusLost){focusLost=false;$('focusMsg').hidden=true;toast('🎮 Manette de nouveau active')}}
+setInterval(focusCheck,400);addEventListener('blur',()=>{keys.clear();setTimeout(focusCheck,50)});addEventListener('focus',()=>setTimeout(focusCheck,30));
+$('focusMsg').onclick=()=>{try{window.focus()}catch(e){}$('focusMsg').hidden=true;focusLost=false;setTimeout(focusCheck,300)};
 
 </script>
 <script>document.write('<script src="fight.js?v='+encodeURIComponent(VERSION)+'"><\/script><script src="trial.js?v='+encodeURIComponent(VERSION)+'"><\/script>')</script>
