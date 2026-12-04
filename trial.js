@@ -95,13 +95,13 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
   const drive=(q,c,pow)=>{if(!c)return;const tx=-c.ny,ty=c.nx,s=Math.sign(tx*ax+ty*ay)||1;const vt=(q.vx*tx+q.vy*ty)*s;
     if(rev&&pow===-1){const vm=170*Math.sqrt(K);if(vt>-vm){const a=TRIAL.gas*.42*Math.sqrt(K)*dt;q.vx-=tx*s*a;q.vy-=ty*s*a}}
     else if(braking){q.vx-=tx*vt*s*(1-TRIAL.brake);q.vy-=ty*vt*s*(1-TRIAL.brake)}
-    else if(pow){const vm=TRIAL.vmax*Math.sqrt(K),f=vt<0?1:Math.max(0,1-vt/vm),up=Math.max(0,-ty*s),a=TRIAL.gas*Math.sqrt(K)*p.thr*(.35+.65*f)*(1+1.6*up)*dt*(vt<vm?1:0);q.vx+=tx*s*a;q.vy+=ty*s*a}
+    else if(pow){const vm=TRIAL.vmax*Math.sqrt(K),f=vt<0?1:Math.max(0,1-vt/vm),up=Math.max(0,-ty*s),a=TRIAL.gas*Math.sqrt(K)*p.thr*(.35+.65*f)*(1+1.0*up)*dt*(vt<vm?1:0);q.vx+=tx*s*a;q.vy+=ty*s*a}
     else{q.vx*=.999;q.vy*=.999}};
   // poignée de gaz progressive (pas de démarrage en catapulte)
   p.thr=Math.max(0,Math.min(1,(p.thr||0)+(I.gas?dt/.45:-dt/.15)));
   drive(R,cR,rev?-1:I.gas);drive(F,cF,0);
   // franchir une caisse : la roue qui bute sur une face raide « grimpe » (le pneu accroche le bord)
-  if((I.gas||p.thr>.3)&&!rev){const dir=Math.sign(ax)||1;if(cF&&Math.abs(cF.nx)>.45&&cF.nx*dir<0){F.vy-=(g+1900*Math.sqrt(K))*dt;F.vx+=dir*120*dt}if(cR&&Math.abs(cR.nx)>.45&&cR.nx*dir<0){R.vy-=(g*.9+1300*Math.sqrt(K))*dt;R.vx+=dir*80*dt}}
+  if((I.gas||p.thr>.3)&&!rev){const dir=Math.sign(ax)||1;const fw=Math.abs(R.vx*ax+R.vy*ay),vu=-220*Math.sqrt(K);if(fw<140){if(cF&&Math.abs(cF.nx)>.45&&cF.nx*dir<0&&F.vy>vu)F.vy-=(g+1500*Math.sqrt(K))*dt;if(cR&&Math.abs(cR.nx)>.45&&cR.nx*dir<0&&R.vy>vu)R.vy-=(g*.9+1100*Math.sqrt(K))*dt}}
   const sp=(R.vx*ax+R.vy*ay);p.rot+=sp*dt/rw;p.spd=Math.abs(sp);
   // chute : le pilote touche le décor, la moto est à l'envers au sol, ou elle sort de l'image
   const head={x:T.x+nx*12*K+ax*(p.lean||0)*6*K,y:T.y+ny*12*K+ay*(p.lean||0)*6*K,px:T.px,py:T.py};
