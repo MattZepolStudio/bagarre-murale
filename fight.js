@@ -67,7 +67,7 @@ function drawZone(){const z=G.zone;if(!z||G.gm!=='king')return;const h=G.zoneHol
   ctx.font='900 30px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle=col;ctx.fillText('👑',z.x+z.w/2,z.y-4);
   if(h){const v=G.zt[h.i];ctx.font='900 22px system-ui';ctx.fillText((KING_T-v).toFixed(1)+' s',z.x+z.w/2,z.y-36)}ctx.restore()}
 function nextRound(){
-  G.round++;buildLevel();
+  G.round++;buildLevel();G.solidP=prefs.passPlats!==true;
   const mods=MODS.slice(1).filter(m=>(!m.dyn||prefs.dyn!==false)&&(G.gm==='classic'||!(m.crate||m.pool||m.gcd)));G.mod=G.round===1?MODS[0]:mods[Math.floor(Math.random()*mods.length)];
   const sp=spawnPts(),n=G.players.length;
   G.players.forEach((p,k)=>{Object.assign(p,{hang:null,hangCd:0,hp:G.mod.hp||100,rag:null,corpse:false,vx:0,vy:0,st:0,inv:0,dead:0,out:false,ph:0,cdA:0,cdG:0,cdD:0,dash:0,weap:null,air:0,spin:0,hz:0});
@@ -136,7 +136,7 @@ function gameTick0(dt){
         for(let i=0;i<8;i++)G.parts.push({x:sd>0?p.x+p.w:p.x,y:p.y+p.h-14,vx:-sd*rnd(60,220),vy:rnd(-160,120),t:rnd(.2,.4),col:p.col,r:rnd(2,4)});
         p.pr.jump=false}
       if(p.pr.jump){
-        if(I.down&&p.onPlat){p.drop=.22;p.onG=false;p.y+=3}
+        if(I.down&&p.onPlat&&!(G.solidP&&G.sPlats.includes(p.platRef))){p.drop=.22;p.onG=false;p.y+=3}
         else if(p.onG||p.air<1){if(!p.onG){p.air++;puff(p.x+p.w/2,p.y+p.h,'#fff',6)}p.vy=(m.g?-820:-1000)*p.K*(1-((p.weap&&WEAP[p.weap.k].mass)||0)*.5);p.onG=false;p.dash=0;SFX.jump()}
       }
       if(!I.jump&&p.vy<-250*p.K)p.vy+=2600*p.K*(m.g||1)*dt*1.3;
@@ -179,6 +179,8 @@ function physics(p,dt,frozen){
   p.drop-=dt;const ox=p.x;p.x+=p.vx*dt;
   if(G.wl!=null&&p.x<G.wl){p.x=G.wl;p.vx=p.st>0?-p.vx*.45:0;p.dash=0}
   if(G.wr!=null&&p.x+p.w>G.wr){p.x=G.wr-p.w;p.vx=p.st>0?-p.vx*.45:0;p.dash=0}
+  if(G.solidP)for(const r of G.sPlats){if(p.x+p.w<=r.x||p.x>=r.x+r.w)continue;const xc=clamp(p.x+p.w/2,r.x,r.x+r.w),t=PY(r,xc),bt=t+Math.max(10,r.h);
+    if(p.y<bt-2&&p.y+p.h>t+8&&(ox+p.w<=r.x+1||ox>=r.x+r.w-1)){p.x=ox;p.vx=p.st>0?-p.vx*.4:0;p.dash=0}}
   if(G.floor){const feet=p.y+p.h,lead=p.vx>0?p.x+p.w-3:p.x+3,gl=GYmin(Math.min(lead,p.x+p.w/2),Math.max(lead,p.x+p.w/2));
     if(gl<feet-30*p.K&&gl>=feet-.5*p.h&&p.st<=0&&p.vy>-500*K&&p.hold&&Math.sign(p.hold)===Math.sign(p.vx||p.hold)){mantle(p,gl,Math.sign(p.hold))}
     else if(gl<feet-30*p.K&&feet<=GY(ox+p.w/2)+2){p.x=ox;p.vx=p.st>0?-p.vx*.4:0;p.wallSide=p.vx>=0?1:-1}}
@@ -190,7 +192,8 @@ function physics(p,dt,frozen){
   {const feet=p.y+p.h,step=30*K;for(const o of propRamps()){if(p.x+p.w<o.x||p.x>o.x+o.w||feet<o.y||p.y>o.y+o.h)continue;
     const lead=p.vx>0?p.x+p.w-2:p.x+2,s=quadSpan(o,lead);if(!s||s.b<p.y+4||s.t>feet-step)continue;const s0=quadSpan(o,p.x+p.w/2);if(s0&&s0.t>=feet-step&&s0.t<=feet+2)continue;
     p.x=ox;if(Math.abs(p.vx)>500)propKick(o,p.x+p.w/2,p.y+p.h/2,p.vx*.25,-80);p.vx=p.st>0?-p.vx*.4:0;p.dash=0}}
-  const prevB=p.y+p.h;p.y+=p.vy*dt;if(G.wt!=null&&p.y<G.wt){p.y=G.wt;if(p.vy<0)p.vy=0}const was=p.onG,lastPlat=p.platRef;p.onG=false;p.onPlat=false;p.platRef=null;p.blkRef=null;
+  const prevB=p.y+p.h;p.y+=p.vy*dt;
+  if(G.solidP&&p.vy<0)for(const r of G.sPlats){if(p.x+p.w>r.x+2&&p.x<r.x+r.w-2){const t=PY(r,p.x+p.w/2),bt=t+Math.max(10,r.h);if(prevB-p.h>=bt-1&&p.y<bt){p.y=bt;p.vy=0}}}if(G.wt!=null&&p.y<G.wt){p.y=G.wt;if(p.vy<0)p.vy=0}const was=p.onG,lastPlat=p.platRef;p.onG=false;p.onPlat=false;p.platRef=null;p.blkRef=null;
   const land=y=>{p.y=y-p.h;p.wc=0;if(p.st>0&&p.vy>650*K){p.vy=-p.vy*.35;puff(p.x+p.w/2,y,'#fff',5)}else{if(!was&&p.vy>500){puff(p.x+p.w/2,y,'#fff',4);p.land=.1}p.vy=0;p.onG=true;p.air=0;p.airDash=false}};
   for(const b of G.blocks)if(ov(p,b)){if(p.vy>0&&prevB<=b.y+12){land(b.y);if(b.P)p.blkRef={prop:b}}else if(p.vy<0){p.y=b.y+b.h;p.vy=0}}
   for(const o of propRamps()){const xc=p.x+p.w/2,s=quadSpan(o,xc);if(!s)continue;const feet=p.y+p.h;
@@ -1301,8 +1304,8 @@ function tryGrab(p,I){if(p.hangCd>0||p.st>0||p.dash>0||I.down||p.vy<-380*p.K||p.
   for(const o of G.props||[]){if(o.dead)continue;for(const c of o.C){if(!c.rope||c.cut||c.att)continue;const A=o.P[c.i],B=o.P[c.j],ex=B.x-A.x,ey=B.y-A.y,l2=ex*ex+ey*ey||1,t=clamp(((hx-A.x)*ex+(hy-A.y)*ey)/l2,0,1),qx=A.x+ex*t,qy=A.y+ey*t;
     if(Math.hypot(hx-qx,hy-qy)<20*K){const j=t<.5&&!A.pin?c.i:c.j;wakeP(o);const q=o.P[j],h=G.prH||STEP/2;q.px=q.x-p.vx*h*.6;q.py=q.y-p.vy*h*.3;p.hang={k:'rope',o,j,t:0};p.vx=p.vy=0;p.air=0;p.airDash=false;SFX.pick&&SFX.pick();return}}}
   // rebords : il faut aller vers le bord (ou ne pas s'en éloigner)
-  const cand=[...G.sBlocks.filter(b=>!b.rampSide),...G.sPlats.filter(r=>!r.ty)];
-  for(const r of cand){for(const sd of[-1,1]){const ex=sd<0?r.x:r.x+r.w,ey=r.y;if(I.mx*sd>.3)continue;
+  const cand=[...G.sBlocks.filter(b=>!b.rampSide),...G.sPlats];
+  for(const r of cand){for(const sd of[-1,1]){const ex=sd<0?r.x:r.x+r.w,ey=r.ty?PY(r,ex):r.y;if(I.mx*sd>.3)continue;
     const near=sd<0?(p.x+p.w>ex-16*K&&p.x+p.w<ex+12*K):(p.x<ex+16*K&&p.x>ex-12*K);if(!near||p.y<ey-4*K||p.y>ey+22*K)continue;
     const top={x:sd<0?ex+2:ex-p.w-2,y:ey-p.h,w:p.w,h:p.h-2};if(G.blocks.some(b=>ov(top,b)))continue;
     p.hang={k:'ledge',r,sd,ex,ey,t:0};p.x=sd<0?ex-p.w+5*K:ex-5*K;p.y=ey+12*K;p.vx=p.vy=0;p.face=-sd;p.air=0;p.airDash=false;p.onG=false;SFX.pick&&SFX.pick();return}}}

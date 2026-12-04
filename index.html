@@ -530,6 +530,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
   <div class="srow"><span>Taille des personnages</span><div class="row stepper"><button id="sizeMinus" aria-label="Plus petit">－</button><b id="sizeVal">100 %</b><button id="sizePlus" aria-label="Plus grand">＋</button></div></div>
   <div class="srow"><span>Décor qui bouge<small>blocs qui tombent, plateformes fragiles</small></span><button id="bDyn" class="tgl" aria-label="Décor qui bouge">Oui</button></div>
   <div class="srow"><span>Affichage<small>Cast : moins d'effets pour le Chromecast</small></span><button id="bCast" class="chip badge on">Cast</button></div>
+  <div class="srow"><span>Plateformes traversables<small>passer à travers par en dessous, ↓ + A pour descendre</small></span><button id="bPass" class="tgl" aria-label="Plateformes traversables">Non</button></div>
   <div class="srow"><span>Musique</span><button id="bMus" class="tgl on" aria-label="Musique">Oui</button></div>
   <div class="srow"><span>Images par seconde</span><button id="bFps" class="chip badge on">30</button></div>
 </div>
@@ -586,7 +587,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 21:40';
+const VERSION='2026-12-04 21:55';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false,desynchronized:true});
 const W=1600;let H=900,S=1,DPR=1;
@@ -1605,7 +1606,7 @@ function renderLobby(){
     $('bGo').disabled=hum<1;$('lobbySub').textContent=hum<1?'Appuie sur A (ou F / K au clavier) pour rejoindre · pas de mannequins en trial':hum+' pilote'+(hum>1?'s':'')+' prêt'+(hum>1?'s':'')+' · START ou « Lancer »'}
   else{$('lobbyT').textContent='🥊 Bagarre';$('lobby').style.setProperty('--gc','#ff2e63');$('bGo').disabled=slots.length<1;$('lobbySub').textContent=slots.length<1?'Appuie sur A (ou F / K au clavier) pour rejoindre':slots.length===1?'Entraînement en solo : tu réapparais à chaque chute · ajoute un mannequin pour un vrai combat':slots.length+' joueurs prêts · START ou « Lancer » pour commencer'}
   $('bMode').hidden=tri;$('bTeams').hidden=tri;$('bTheme').hidden=tri;refreshTheme();
-  refreshGm();refreshSize();refreshDyn();refreshFps();refreshCast();refreshWin();refreshTeams();refreshMus();
+  refreshGm();refreshSize();refreshDyn();refreshFps();refreshCast();refreshWin();refreshTeams();refreshMus();refreshPass();
 }
 function join(c){if(slots.length>=4||(c.type!=='bot'&&slots.some(s=>s.type===c.type&&s.i===c.i)))return;const k=slots.length;
   c.name=c.type==='bot'?'Bot '+(slots.filter(s=>s.type==='bot').length+1):(prefs.names[k]||'J'+(k+1));if(c.type==='bot')c.lv=prefs.botLv??1;c.col=freeCol(k,prefs.cols[k]??k);slots.push(c);SFX.join();renderLobby()}
@@ -1702,6 +1703,8 @@ const castMode=()=>prefs.cast!==false;
 const TEAMS=[{n:'Bleus',c:'#3aa0ff'},{n:'Rouges',c:'#ff4a4a'}],teamsOn=()=>!!prefs.teams&&slots.length>=3;
 function refreshTeams(){$('bTeams').querySelector('b').textContent=prefs.teams?'2 équipes':'Chacun pour soi';$('bTeams').classList.toggle('on',!!prefs.teams)}
 $('bTeams').onclick=()=>{prefs.teams=!prefs.teams;savePrefs();refreshTeams();renderLobby();toast(prefs.teams?'2 équipes (à partir de 3 joueurs) : touche l\'étiquette d\'équipe sur chaque joueur pour le changer de camp. Pas de dégâts entre coéquipiers.':'Chacun pour soi')};
+function refreshPass(){$('bPass').classList.toggle('on',prefs.passPlats===true);$('bPass').textContent=prefs.passPlats===true?'Oui':'Non'}
+$('bPass').onclick=()=>{prefs.passPlats=prefs.passPlats!==true;savePrefs();refreshPass()};
 function refreshMus(){$('bMus').textContent=prefs.music===false?'Non':'Oui';$('bMus').classList.toggle('on',prefs.music!==false)}
 $('bMus').onclick=()=>{prefs.music=prefs.music===false;savePrefs();refreshMus();ac();musSync()};
 // ----- thèmes (habillage procédural) -----
