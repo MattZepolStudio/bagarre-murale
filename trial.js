@@ -49,8 +49,8 @@ function trialRound(){
 // manette : A ou RT = gaz, LT ou B = frein, X = sauter (hop), Y = revenir à la porte · clavier : Espace/↑ gaz, F/K saut, G/L frein, H/J porte
 function trInput(p){const c=readCtrl(p.c);let gas=c.jump,brake=c.gren||c.down,hop=c.atk;
   if(p.c.type==='pad'){const gp=pads()[p.c.i];if(gp){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);gas=b(0)||b(7);brake=b(1)||b(6)||c.down;hop=b(2)}}
-  const pr={start:c.start&&!p.prev.start,dash:c.dash&&!p.prev.dash,hop:hop&&!p.prevHop};p.prev=c;p.prevHop=hop;p.pr=pr;
-  return{gas,brake,lean:c.mx,hop:pr.hop,reset:pr.dash,start:pr.start}}
+  const pr={start:c.start&&!p.prev.start,dash:c.dash&&!p.prev.dash,hop:hop&&!p.prevHop,brk:brake&&!p.prevBrk};p.prev=c;p.prevHop=hop;p.prevBrk=brake;p.pr=pr;
+  return{gas,brake,brakeP:pr.brk,lean:c.mx,hop:pr.hop,reset:pr.dash,start:pr.start}}
 
 function trCollide(q,r,dt){let hit=null;
   for(const s of trSegs.concat(trDSegs)){const dx=s.bx-s.ax,dy=s.by-s.ay,l2=dx*dx+dy*dy||1;let t=((q.x-s.ax)*dx+(q.y-s.ay)*dy)/l2;t=t<0?0:t>1?1:t;
@@ -61,7 +61,7 @@ function trCollide(q,r,dt){let hit=null;
   // dans un angle (pied d'une pente, bord d'une caisse) : normale moyenne des contacts, la roue peut « grimper » le coin
   if(hit){const l=Math.hypot(hit.nx,hit.ny)||1;hit.nx/=l;hit.ny/=l}
   return hit}
-function trDist(a,b,L,w){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,k=(d-L)/d;a.x+=dx*k*w;a.y+=dy*k*w;b.x-=dx*k*(1-w);b.y-=dy*k*(1-w)}
+function trDist(a,b,L,w,s){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,k=(d-L)/d*(s||1);a.x+=dx*k*w;a.y+=dy*k*w;b.x-=dx*k*(1-w);b.y-=dy*k*(1-w)}
 
 function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt(K)),rw=14*K,L=52*K;
   // position du pilote sur la moto (stick gauche, analogique) : en arrière sur la selle ↔ en avant sur le guidon
@@ -79,21 +79,29 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
     if(p.onG&&ln>.05){const k=TRIAL.press*ln*dt*K;F.vx-=nx*k;F.vy-=ny*k;
       if(I.brake){const tgt=-ln*TRIAL.stoppie,err=pitch-tgt;if(err>0){const a=Math.min(3000,err*90)+vrel*7;if(a>0){R.vx+=nx*a*dt*K;R.vy+=ny*a*dt*K}}}}}
   // saut (hop) : seulement roues au sol ; impulsion vers le haut de la moto, un peu plus sur l'avant si on se penche en arrière
-  if(I.hop&&p.onG&&p.hopCd<=0){const v=TRIAL.hop*Math.sqrt(K);for(const[q,f]of[[R,1],[F,1],[T,.6]]){q.vx+=nx*v*f;q.vy+=ny*v*f}p.hopCd=.45;SFX.jump()}
+  if(I.hop&&p.onG&&p.hopCd<=0){const v=TRIAL.hop*Math.sqrt(K)*(1+Math.max(0,-ln)*.45);for(const[q,f]of[[R,1],[F,1],[T,.6]]){q.vx+=nx*v*f;q.vy+=ny*v*f}p.hopCd=.45;SFX.jump()}
   p.hopCd=(p.hopCd||0)-dt;
   for(const q of[R,F,T]){q.px=q.x;q.py=q.y;q.vy+=g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt}
   let cR=null,cF=null;
-  for(let it=0;it<4;it++){trDist(R,F,L,.5);trDist(R,T,LT,.62);trDist(F,T,LF,.62);cR=trCollide(R,rw)||cR;cF=trCollide(F,rw)||cF}
+  for(let it=0;it<5;it++){trDist(R,F,L,.5);trDist(R,T,LT,.62,.42);trDist(F,T,LF,.62,.42);cR=trCollide(R,rw)||cR;cF=trCollide(F,rw)||cF}
+  trDist(R,T,LT,.62,.6);trDist(F,T,LF,.62,.6);
   for(const q of[R,F,T]){q.vx=(q.x-q.px)/dt;q.vy=(q.y-q.py)/dt}
   p.onG=!!(cR||cF);p.air=p.onG?0:p.air+dt;
   // moteur sur la roue arrière, frein sur les deux
+  // frein ; à l'arrêt, un 2e appui (ou frein tenu) passe en marche arrière
+  {const fw=R.vx*ax+R.vy*ay,B=p.brk||(p.brk={t:0,lp:-9,rev:false});if(I.brakeP){if(G.time-B.lp<.5&&Math.abs(fw)<80)B.rev=true;B.lp=G.time}
+    if(!I.brake){B.rev=false;B.t=0}else if(Math.abs(fw)<35){B.t+=dt;if(B.t>.7)B.rev=true}if(I.gas)B.rev=false}
+  const braking=I.brake&&!p.brk.rev,rev=I.brake&&p.brk.rev;
   const drive=(q,c,pow)=>{if(!c)return;const tx=-c.ny,ty=c.nx,s=Math.sign(tx*ax+ty*ay)||1;const vt=(q.vx*tx+q.vy*ty)*s;
-    if(I.brake){q.vx-=tx*vt*s*(1-TRIAL.brake);q.vy-=ty*vt*s*(1-TRIAL.brake)}
+    if(rev&&pow===-1){const vm=170*Math.sqrt(K);if(vt>-vm){const a=TRIAL.gas*.42*Math.sqrt(K)*dt;q.vx-=tx*s*a;q.vy-=ty*s*a}}
+    else if(braking){q.vx-=tx*vt*s*(1-TRIAL.brake);q.vy-=ty*vt*s*(1-TRIAL.brake)}
     else if(pow){const vm=TRIAL.vmax*Math.sqrt(K),f=vt<0?1:Math.max(0,1-vt/vm),up=Math.max(0,-ty*s),a=TRIAL.gas*Math.sqrt(K)*p.thr*(.35+.65*f)*(1+1.6*up)*dt*(vt<vm?1:0);q.vx+=tx*s*a;q.vy+=ty*s*a}
     else{q.vx*=.999;q.vy*=.999}};
   // poignée de gaz progressive (pas de démarrage en catapulte)
   p.thr=Math.max(0,Math.min(1,(p.thr||0)+(I.gas?dt/.45:-dt/.15)));
-  drive(R,cR,I.gas);drive(F,cF,0);
+  drive(R,cR,rev?-1:I.gas);drive(F,cF,0);
+  // franchir une caisse : la roue qui bute sur une face raide « grimpe » (le pneu accroche le bord)
+  if((I.gas||p.thr>.3)&&!rev){const dir=Math.sign(ax)||1;if(cF&&Math.abs(cF.nx)>.45&&cF.nx*dir<0){F.vy-=(g+1900*Math.sqrt(K))*dt;F.vx+=dir*120*dt}if(cR&&Math.abs(cR.nx)>.45&&cR.nx*dir<0){R.vy-=(g*.9+1300*Math.sqrt(K))*dt;R.vx+=dir*80*dt}}
   const sp=(R.vx*ax+R.vy*ay);p.rot+=sp*dt/rw;p.spd=Math.abs(sp);
   // chute : le pilote touche le décor, la moto est à l'envers au sol, ou elle sort de l'image
   const head={x:T.x+nx*12*K+ax*(p.lean||0)*6*K,y:T.y+ny*12*K+ay*(p.lean||0)*6*K,px:T.px,py:T.py};
@@ -165,7 +173,7 @@ function trialDraw(){const g=G;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
     else{ctx.strokeStyle=gt.kind==='start'?'#2ef2ff':'rgba(255,255,255,.7)';ctx.beginPath();ctx.moveTo(gt.x,y);ctx.lineTo(gt.x,y-110);ctx.stroke();
       ctx.fillStyle=gt.kind==='start'?'#2ef2ff':passed?'#4dff6a':'#ffd23a';ctx.beginPath();ctx.moveTo(gt.x,y-110);ctx.lineTo(gt.x+34,y-98);ctx.lineTo(gt.x,y-86);ctx.fill()}
     ctx.setLineDash([6,10]);ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(gt.x,0);ctx.lineTo(gt.x,H);ctx.stroke();ctx.setLineDash([])});
-  for(const p of g.players)if(!p.crashT)drawBike(p);
+  for(const p of g.players)if(!p.crashT){drawBike(p);if(p.brk&&p.brk.rev&&p.in_rev!==0){ctx.save();ctx.font='800 18px Chakra,system-ui';ctx.textAlign='center';ctx.fillStyle='#ffd60a';ctx.fillText('◀ R',p.T.x,p.T.y-46*p.K);ctx.restore()}}
   for(const q of g.parts){ctx.globalAlpha=Math.min(1,q.t*2);ctx.fillStyle=q.col;ctx.fillRect(q.x-q.r/2,q.y-q.r/2,q.r,q.r)}ctx.globalAlpha=1;
   ctx.restore();
   ctx.textAlign='center';ctx.textBaseline='middle';

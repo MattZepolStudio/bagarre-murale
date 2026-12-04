@@ -594,7 +594,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-04 23:10';
+const VERSION='2026-12-04 23:30';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false});
 const W=1600;let H=900,S=1,DPR=1;
@@ -807,13 +807,14 @@ const CTLS={
   kb:[['Bouger','<b>Q D</b> (ou A D)','<b>← →</b>'],['Sauter','<b>Espace</b> ou <b>Z</b>','<b>↑</b>'],['Frapper / tirer','<b>F</b>','<b>K</b>'],['Grenade · bouclier','<b>G</b>','<b>L</b>'],['Dash','<b>H</b>','<b>J</b>'],['Rejoindre','<b>F</b>','<b>K</b>']],
   tips:"<p><b>\u2191 + frapper</b> : uppercut \u00b7 <b>\u2193 + frapper</b> : balayage au sol, piqu\u00e9 en l'air.</p>\n      <p><b>Contre un mur</b> : pousse vers lui et saute pour grimper, pousse \u00e0 l'oppos\u00e9 pour un grand rebond.</p>\n      <p><b>Armes</b> : elles tombent du ciel, attention au recul. Le <b>souffleur</b> et le <b>laser</b> sont rares !</p>\n      <p><b>S'accrocher</b> : saute près du bord d'un meuble pour t'y agripper, puis <b>A</b> ou <b>↑</b> pour te hisser, <b>↓</b> pour lâcher, <b>A</b> en t'éloignant pour sauter. Attrape aussi les <b>cordes et lianes</b> : <b>◀ ▶</b> pour te balancer, <b>A</b> pour te lancer.</p><p><b>Caisses et objets suspendus</b> : tire ou frappe dedans pour les pousser. Tire dans une <b>corde</b> pour faire tomber la lampe ou la planche sur ceux qui sont dessous !</p><p><b>Barils rouges</b> : ils explosent au moindre coup. <b>Pics</b> et <b>lave</b> font mal et projettent.</p>\n      <p><b>\u00c9p\u00e9e / arc & bouclier</b> : maintiens <b>B</b> pour lever le bouclier. \u00c0 l'arc, maintiens <b>X</b> pour bander.</p>\n      <p><b>3 coups d'affil\u00e9e</b> sur toi ? Tu te d\u00e9gages automatiquement.</p>"},
  trial:{n:'🏍️ Trial',
-  L:[['LT','Frein','LT ou B'],['LS','Se pencher','← arrière · → avant'],['DP','Se pencher aussi','croix ← →'],['START','Pause','']],
+  L:[['LT','Frein','LT ou B · 2× à l\'arrêt : marche arrière'],['LS','Se pencher','← arrière · → avant'],['DP','Se pencher aussi','croix ← →'],['START','Pause','']],
   R:[['RT','Gaz','RT ou A'],['X','Petit saut',''],['Y','Revenir','dernière porte · 2× : passer (+10 s)'],['B','Frein','']],
   kb:[['Gaz','<b>Espace</b>','<b>↑</b>'],['Se pencher','<b>Q D</b> (ou A D)','<b>← →</b>'],['Frein','<b>G</b> ou <b>S</b>','<b>L</b> ou <b>↓</b>'],['Petit saut','<b>F</b>','<b>K</b>'],['Revenir à la porte','<b>H</b>','<b>J</b>'],['Rejoindre','<b>F</b>','<b>K</b>']],
   tips:`<p><b>But</b> : franchis les portes dans l'ordre, du départ à l'arrivée, le plus vite possible. Ton meilleur temps est gardé pour chaque mur.</p>
    <p><b>Monter une caisse</b> : penche-toi en <b>arrière</b> et accélère pour lever la roue avant, puis penche-toi en <b>avant</b> quand elle est dessus.</p>
    <p><b>Dans une descente</b>, penche-toi en avant et freine pour ne pas te retourner.</p>
    <p><b>En l'air</b>, le stick fait tourner la moto : vise une réception sur les deux roues.</p>
+   <p><b>Marche arrière</b> : arrête-toi, puis appuie <b>deux fois</b> sur le frein (ou garde-le appuyé) : la moto recule tant que tu tiens le frein.</p>
    <p><b>Coincé ou tombé ?</b> <b>Y</b> te ramène à la dernière porte. Appuie <b>deux fois vite</b> pour passer à la porte suivante, avec 10 secondes de pénalité.</p>
    <p><b>Bascules</b> et <b>plateformes mobiles</b> : attends le bon moment pour monter dessus.</p>`}};
 let ctlGame='fight';
