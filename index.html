@@ -166,7 +166,7 @@ h2{font-size:22px}
 .mwrap{width:min(980px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 .mhead{display:flex;align-items:center;gap:12px}.mhead h2{margin:0;font-size:20px}.mhead span{flex:1;color:#9aa;font-size:13px}
 .mx{width:44px;height:44px;border-radius:50%;padding:0;font-size:18px}
-.mgrid{display:grid;grid-auto-rows:max-content;min-height:0;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;overflow:auto;touch-action:pan-y;padding:2px}
+.mgrid{display:grid;grid-auto-rows:max-content;min-height:0;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;overflow:auto;touch-action:pan-y;padding:2px}
 .mcard{display:flex;flex-direction:column;border:2px solid var(--line);border-radius:14px;background:#0b0e18;overflow:hidden;padding:0;text-align:left}
 .mcard.cur{border-color:#2ef2ff;box-shadow:0 0 0 1px #2ef2ff55,0 0 18px #2ef2ff33}
 .mcard .pick{all:unset;cursor:pointer;display:flex;flex-direction:column}
@@ -174,7 +174,7 @@ h2{font-size:22px}
 .mcard canvas{position:static;width:100%;height:auto;display:block;background:#05060b;touch-action:auto;pointer-events:none}
 .mcard .nm{padding:7px 10px 2px;font-weight:800;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mcard .inf{padding:0 10px 6px;font-size:12px;color:#8a9}
-.mcard.cur .nm::after{content:'  ✓ choisi';color:#2ef2ff;font-size:12px}
+
 .mcard .mact{display:flex;border-top:1px solid var(--line)}
 .mcard .mact button{flex:1;border:0;border-radius:0;padding:8px 2px;font-size:12px;background:transparent}
 .mcard .mact button+button{border-left:1px solid var(--line)}
@@ -307,8 +307,53 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 .ob.sq{min-width:130px}
 .hint{color:var(--dim)}
 .hint.keys{justify-content:center;font-size:11.5px}
+
+/* ---------- feuilles (Mes murs, Réglages, Commandes…) ---------- */
+.sheet{background:rgba(0,0,0,.82)}
+.mhead h2{font-family:var(--f-disp);font-size:21px;letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.mhead h2 .ic{color:var(--acc)}
+.mx{width:42px;height:42px;border-radius:50%;padding:0;justify-content:center}
+.mcard{position:relative;border:1.5px solid var(--edge2);border-radius:16px;background:linear-gradient(180deg,#121624,#0b0d14);transition:border-color var(--t),box-shadow var(--t)}
+.mcard.cur{border-color:var(--acc);box-shadow:0 0 0 1px rgba(0,240,255,.4),0 0 22px rgba(0,240,255,.25)}
+.mcard .pick{position:relative}
+.mcard .actif{position:absolute;top:8px;left:8px;display:inline-flex;align-items:center;gap:4px;font-family:var(--f-disp);font-weight:800;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;padding:4px 9px 4px 7px;border-radius:999px;color:#001218;background:var(--acc);box-shadow:0 0 12px rgba(0,240,255,.6)}
+.mcard .nm{font-family:var(--f-disp);font-size:16px;letter-spacing:.03em;padding:9px 12px 2px}
+.mcard .inf{padding:0 12px 9px;color:var(--mut);display:flex;align-items:center;gap:4px}
+.mcard .mact{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--edge);background:rgba(0,0,0,.25)}
+.mcard .mact button{flex-direction:column;border:0;border-radius:0;background:transparent;box-shadow:none;padding:8px 2px 7px;font-size:10.5px;color:var(--mut);justify-content:center;gap:5px;font-weight:700;letter-spacing:.04em}
+.mcard .mact button+button{border-left:1px solid var(--edge)}
+.mcard .mact button:not(:disabled):hover,.mcard .mact button.pfocus{color:var(--txt);background:rgba(0,240,255,.08)}
+.mcard .mact button.del:not(:disabled):hover,.mcard .mact button.del.pfocus{color:#fff;background:rgba(255,46,99,.25);box-shadow:inset 0 0 0 2px var(--bad)!important;border-color:transparent!important}
+.mcard .mact button.pfocus{transform:none;animation:none;box-shadow:inset 0 0 0 2px var(--focus)!important}
+.mnew{border:1.5px dashed rgba(0,240,255,.45)!important;color:var(--acc);font-family:var(--f-disp);text-transform:uppercase;letter-spacing:.08em;background:radial-gradient(ellipse at 50% 40%,rgba(0,240,255,.08),transparent 70%)!important}
+.mnew .plusb{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(0,240,255,.14);font-size:22px}
+.mnew small{font-family:var(--f-txt);text-transform:none;letter-spacing:0;color:var(--mut);font-weight:500;font-size:12px}
+/* réglages */
+.srow{border-top:1px solid var(--edge);padding:12px 4px}
+.srow span{font-family:var(--f-disp);font-size:15.5px;letter-spacing:.02em}
+.srow small{font-family:var(--f-txt);letter-spacing:0;color:var(--mut)}
+.tgl{position:relative;width:60px;height:32px;padding:0;border-radius:999px;font-size:0;flex:none;background:#1b2030;border:1px solid var(--edge2);box-shadow:inset 0 2px 4px rgba(0,0,0,.6)}
+.tgl::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#8a93ab;box-shadow:0 2px 4px rgba(0,0,0,.6);transition:transform var(--t) var(--ease),background var(--t)}
+.tgl.on{background:linear-gradient(180deg,rgba(0,240,255,.45),rgba(0,240,255,.25));border-color:var(--acc);color:inherit}
+.tgl.on::after{transform:translateX(28px);background:#fff;box-shadow:0 0 10px rgba(0,240,255,.8)}
+.tgl:active{transform:none}
+.stepper{gap:0!important;border:1px solid var(--edge2);border-radius:999px;background:#0b0d14;padding:3px}
+.stepper button{width:38px;height:34px;padding:0;border-radius:999px;justify-content:center;font-size:16px}
+#lset .mwrap{overflow:auto}
+.stepper b{min-width:84px;white-space:nowrap;padding:0 6px;text-align:center;font-family:var(--f-disp);font-size:17px;color:var(--acc);letter-spacing:.04em}
+.chip.badge{padding:7px 14px;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;min-width:150px;justify-content:center}
+/* commandes */
+.padsvg text{font-family:var(--f-disp)}
+.tabs .chip{padding:7px 14px}
+.kbt td,.kbt th{border-top:1px solid var(--edge)}
+.kbt b{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;padding:0 6px;border-radius:6px;background:var(--s3);border:1px solid var(--edge2);box-shadow:0 2px 0 #000;font-family:var(--f-disp);font-size:13px;margin:0 2px}
+.tips p{color:#c9d0e0}.tips b{color:var(--acc)}
+/* pause / fin */
+#ov{background:rgba(0,0,0,.78)!important}
+#ovT{font-family:var(--f-disp);font-size:30px;letter-spacing:.08em;text-transform:uppercase}
+.stt tr.win td{color:var(--gold)}
 </style>
-<script src="ui.js?v=2"></script>
+<script src="ui.js?v=4"></script>
 </head>
 <body>
 <div class="ask" id="ask" hidden><div><b id="askT"></b><div class="r"><input id="askI" autocomplete="off" enterkeyhint="done"><button id="askOk" class="on">OK</button><button id="askNo">✕</button></div></div></div>
@@ -419,12 +464,12 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 </div>
 <div id="games" class="sheet" hidden><div class="mwrap" style="max-width:760px"><div class="mhead"><h2>À quoi on joue ?</h2><span>sur le mur « <b id="gMap"></b> »</span><button data-close class="mx">✕</button></div><div id="gameList" class="mgrid gmg"></div></div></div>
 <div id="modes" class="sheet" hidden><div class="mwrap"><div class="mhead"><h2>Mode de jeu</h2><span></span><button data-close class="mx">✕</button></div><div id="gmSeg" class="mgrid gmg"></div></div></div>
-<div id="lset" class="sheet" hidden><div class="mwrap" style="max-width:560px"><div class="mhead"><h2>⚙️ Réglages</h2><span></span><button data-close class="mx">✕</button></div>
-  <div class="srow"><span>Taille des personnages</span><div class="row"><button id="sizeMinus" class="chip">−</button><b id="sizeVal">100 %</b><button id="sizePlus" class="chip">+</button></div></div>
-  <div class="srow"><span>Décor qui bouge<small>blocs qui tombent, plateformes fragiles</small></span><button id="bDyn" class="chip">Oui</button></div>
-  <div class="srow"><span>Affichage<small>Cast : moins d'effets pour le Chromecast</small></span><button id="bCast" class="chip on">Cast</button></div>
-  <div class="srow"><span>Musique</span><button id="bMus" class="chip on">Oui</button></div>
-  <div class="srow"><span>Images par seconde</span><button id="bFps" class="chip on">30</button></div>
+<div id="lset" class="sheet" hidden><div class="mwrap" style="max-width:560px"><div class="mhead"><h2>⚙ Réglages</h2><span></span><button data-close class="mx">✕</button></div>
+  <div class="srow"><span>Taille des personnages</span><div class="row stepper"><button id="sizeMinus" aria-label="Plus petit">－</button><b id="sizeVal">100 %</b><button id="sizePlus" aria-label="Plus grand">＋</button></div></div>
+  <div class="srow"><span>Décor qui bouge<small>blocs qui tombent, plateformes fragiles</small></span><button id="bDyn" class="tgl" aria-label="Décor qui bouge">Oui</button></div>
+  <div class="srow"><span>Affichage<small>Cast : moins d'effets pour le Chromecast</small></span><button id="bCast" class="chip badge on">Cast</button></div>
+  <div class="srow"><span>Musique</span><button id="bMus" class="tgl on" aria-label="Musique">Oui</button></div>
+  <div class="srow"><span>Images par seconde</span><button id="bFps" class="chip badge on">30</button></div>
 </div>
 </div>
 
@@ -656,18 +701,33 @@ $('bHelp').onclick=()=>{$('help').hidden=false};
 document.querySelectorAll('#ctlTabs .chip').forEach(b=>b.onclick=()=>{document.querySelectorAll('#ctlTabs .chip').forEach(c=>c.classList.toggle('on',c===b));document.querySelectorAll('#ctl .tab').forEach(t=>t.hidden=t.dataset.tab!==b.dataset.tab)});
 
 // ===== écran Commandes : selon le jeu choisi =====
-const PADBASE="<path d=\"M330 95 Q430 80 530 95 L585 105 Q640 112 662 170 L700 262 Q712 300 672 304 Q640 306 618 270 L580 222 Q430 205 280 222 L242 270 Q220 306 188 304 Q148 300 160 262 L198 170 Q220 112 275 105 Z\" fill=\"#1b222c\" stroke=\"#3a4656\" stroke-width=\"3\"/><rect x=\"262\" y=\"72\" width=\"70\" height=\"20\" rx=\"9\" fill=\"#2a3442\" stroke=\"#4a5a6c\"/><rect x=\"528\" y=\"72\" width=\"70\" height=\"20\" rx=\"9\" fill=\"#2a3442\" stroke=\"#4a5a6c\"/><text x=\"297\" y=\"87\" text-anchor=\"middle\" fill=\"#cfd8e3\" font-size=\"12\" font-weight=\"800\">LB/LT</text><text x=\"563\" y=\"87\" text-anchor=\"middle\" fill=\"#cfd8e3\" font-size=\"12\" font-weight=\"800\">RB / RT</text><circle cx=\"290\" cy=\"150\" r=\"27\" fill=\"#11161d\" stroke=\"#4a5a6c\" stroke-width=\"3\"/><circle cx=\"290\" cy=\"150\" r=\"15\" fill=\"#2a3442\"/><circle cx=\"500\" cy=\"210\" r=\"25\" fill=\"#11161d\" stroke=\"#4a5a6c\" stroke-width=\"3\"/><circle cx=\"500\" cy=\"210\" r=\"13\" fill=\"#2a3442\"/><g fill=\"#2a3442\" stroke=\"#4a5a6c\" stroke-width=\"2\"><rect x=\"348\" y=\"186\" width=\"16\" height=\"48\" rx=\"3\"/><rect x=\"332\" y=\"202\" width=\"48\" height=\"16\" rx=\"3\"/></g><circle cx=\"610\" cy=\"118\" r=\"15\" fill=\"#e8c234\"/><text x=\"610\" y=\"124\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"900\" fill=\"#1b222c\">Y</text><circle cx=\"580\" cy=\"148\" r=\"15\" fill=\"#3a7bff\"/><text x=\"580\" y=\"154\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"900\" fill=\"#fff\">X</text><circle cx=\"640\" cy=\"148\" r=\"15\" fill=\"#ff4a4a\"/><text x=\"640\" y=\"154\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"900\" fill=\"#fff\">B</text><circle cx=\"610\" cy=\"178\" r=\"15\" fill=\"#3ecf5a\"/><text x=\"610\" y=\"184\" text-anchor=\"middle\" font-size=\"15\" font-weight=\"900\" fill=\"#fff\">A</text><rect x=\"455\" y=\"140\" width=\"26\" height=\"12\" rx=\"6\" fill=\"#2a3442\" stroke=\"#4a5a6c\"/><text x=\"468\" y=\"132\" text-anchor=\"middle\" fill=\"#8fa3b5\" font-size=\"10\" font-weight=\"800\">START</text>";
-const CO=(x1,y1,x2,y2,side,t,d)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2+4}" stroke="#5a6a7a" stroke-width="1.5"/><text x="${x2+(side==='start'?5:-5)}" y="${y2}" text-anchor="${side}" fill="#fff" font-size="17" font-weight="800">${t}</text>`+(d?`<text x="${x2+(side==='start'?5:-5)}" y="${y2+17}" text-anchor="${side}" fill="#8fa3b5" font-size="12.5">${d}</text>`:'');
+// manette au centre, légendes en deux colonnes avec le même symbole que la touche (aucun trait qui croise)
+function padGlyph(g,x,y){const C={A:'#3dff9a',B:'#ff2e63',X:'#2e8bff',Y:'#ffd60a'};
+  if(C[g])return`<circle cx="${x}" cy="${y}" r="15" fill="${C[g]}"/><text x="${x}" y="${y+5.5}" text-anchor="middle" font-size="15" font-weight="800" fill="${g==='Y'||g==='A'?'#001218':'#fff'}">${g}</text>`;
+  if(g==='LS'||g==='RS')return`<circle cx="${x}" cy="${y}" r="15" fill="#0b0d14" stroke="#8a93ab" stroke-width="2.5"/><circle cx="${x}" cy="${y}" r="7" fill="#596179"/><text x="${x}" y="${y+28}" text-anchor="middle" font-size="9" fill="#8a93ab" font-weight="700">${g==='LS'?'STICK G':'STICK D'}</text>`;
+  if(g==='DP')return`<path d="M${x-5} ${y-15}h10v10h10v10h-10v10h-10v-10h-10v-10h10z" fill="#0b0d14" stroke="#8a93ab" stroke-width="2"/>`;
+  return`<rect x="${x-21}" y="${y-12}" width="42" height="24" rx="8" fill="#1b2030" stroke="#8a93ab" stroke-width="1.5"/><text x="${x}" y="${y+4.5}" text-anchor="middle" font-size="${g.length>3?10:12.5}" font-weight="800" fill="#f1f4fb">${g}</text>`}
+const PADBODY=`<defs><linearGradient id="pbG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2030"/><stop offset="1" stop-color="#0b0d14"/></linearGradient></defs>
+ <rect x="318" y="70" width="64" height="18" rx="8" fill="#131722" stroke="#2d3550" stroke-width="2"/><rect x="478" y="70" width="64" height="18" rx="8" fill="#131722" stroke="#2d3550" stroke-width="2"/>
+ <text x="350" y="83" text-anchor="middle" font-size="10" font-weight="800" fill="#8a93ab">LB · LT</text><text x="510" y="83" text-anchor="middle" font-size="10" font-weight="800" fill="#8a93ab">RB · RT</text>
+ <path d="M345 92h170q48 0 62 46l26 90q10 40-24 42q-22 2-38-26l-20-32q-90-14-182 0l-20 32q-16 28-38 26q-34-2-24-42l26-90q14-46 62-46z" fill="url(#pbG)" stroke="rgba(0,240,255,.55)" stroke-width="2.5" style="filter:drop-shadow(0 0 10px rgba(0,240,255,.25))"/>
+ <circle cx="352" cy="146" r="22" fill="#05060a" stroke="#2d3550" stroke-width="2.5"/><circle cx="352" cy="146" r="11" fill="#1b2030"/>
+ <circle cx="470" cy="198" r="19" fill="#05060a" stroke="#2d3550" stroke-width="2.5"/><circle cx="470" cy="198" r="9" fill="#1b2030"/>
+ <path d="M384 180h12v12h12v12h-12v12h-12v-12h-12v-12h12z" fill="#131722" stroke="#2d3550" stroke-width="2"/>
+ <rect x="408" y="132" width="18" height="9" rx="4.5" fill="#2d3550"/><rect x="436" y="132" width="18" height="9" rx="4.5" fill="#2d3550"/><text x="445" y="128" text-anchor="middle" font-size="8" font-weight="800" fill="#596179">START</text>`;
+function padFace(){return padGlyph('Y',508,120).replace('r="15"','r="12"')+padGlyph('X',484,144).replace('r="15"','r="12"')+padGlyph('B',532,144).replace('r="15"','r="12"')+padGlyph('A',508,168).replace('r="15"','r="12"')}
+function padSvg(C){const row=(e,i,side)=>{const y=34+i*58,gx=side?636:224,tx=side?664:196,an=side?'start':'end';
+    return padGlyph(e[0],gx,y)+`<text x="${tx}" y="${y-1}" text-anchor="${an}" fill="#fff" font-size="17" font-weight="800">${e[1]}</text>`+(e[2]?`<text x="${tx}" y="${y+16}" text-anchor="${an}" fill="#8a93ab" font-size="12">${e[2]}</text>`:'')};
+  return PADBODY+padFace()+C.L.map((e,i)=>row(e,i,0)).join('')+C.R.map((e,i)=>row(e,i,1)).join('')}
 const CTLS={
- fight:{n:'🥊 Bagarre',pad:"<line x1=\"262\" y1=\"82\" x2=\"200\" y2=\"40\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"195\" y=\"36\" text-anchor=\"end\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Grenade</text><text x=\"195\" y=\"53\" text-anchor=\"end\" fill=\"#8fa3b5\" font-size=\"12.5\">LB \u00b7 LT (bouclier en \u00e9p\u00e9e/arc)</text><line x1=\"263\" y1=\"150\" x2=\"200\" y2=\"120\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"195\" y=\"116\" text-anchor=\"end\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Bouger</text><text x=\"195\" y=\"133\" text-anchor=\"end\" fill=\"#8fa3b5\" font-size=\"12.5\">stick gauche \u00b7 \u2193+A : descendre</text><line x1=\"332\" y1=\"218\" x2=\"200\" y2=\"200\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"195\" y=\"196\" text-anchor=\"end\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Bouger aussi</text><text x=\"195\" y=\"213\" text-anchor=\"end\" fill=\"#8fa3b5\" font-size=\"12.5\">croix directionnelle</text><line x1=\"598\" y1=\"82\" x2=\"665\" y2=\"40\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"670\" y=\"36\" text-anchor=\"start\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Frapper / tirer</text><text x=\"670\" y=\"53\" text-anchor=\"start\" fill=\"#8fa3b5\" font-size=\"12.5\">RT (ou X) \u00b7 Dash : RB (ou Y)</text><line x1=\"625\" y1=\"118\" x2=\"665\" y2=\"95\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"670\" y=\"91\" text-anchor=\"start\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Y  Dash</text><text x=\"670\" y=\"108\" text-anchor=\"start\" fill=\"#8fa3b5\" font-size=\"12.5\">une fois en l'air</text><line x1=\"655\" y1=\"148\" x2=\"700\" y2=\"140\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"705\" y=\"136\" text-anchor=\"start\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">B  Grenade</text><text x=\"705\" y=\"153\" text-anchor=\"start\" fill=\"#8fa3b5\" font-size=\"12.5\">\u2191 lancer haut \u00b7 \u2193 poser</text><line x1=\"625\" y1=\"178\" x2=\"665\" y2=\"190\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"670\" y=\"186\" text-anchor=\"start\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">A  Sauter</text><text x=\"670\" y=\"203\" text-anchor=\"start\" fill=\"#8fa3b5\" font-size=\"12.5\">double saut \u00b7 rebond au mur</text><line x1=\"565\" y1=\"148\" x2=\"520\" y2=\"110\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><line x1=\"500\" y1=\"236\" x2=\"560\" y2=\"290\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"565\" y=\"286\" text-anchor=\"start\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Viser</text><text x=\"565\" y=\"303\" text-anchor=\"start\" fill=\"#8fa3b5\" font-size=\"12.5\">stick droit (armes \u00e0 feu, grenades)</text><line x1=\"468\" y1=\"152\" x2=\"430\" y2=\"290\" stroke=\"#5a6a7a\" stroke-width=\"1.5\"/><text x=\"425\" y=\"286\" text-anchor=\"end\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">Pause</text><text x=\"425\" y=\"303\" text-anchor=\"end\" fill=\"#8fa3b5\" font-size=\"12.5\">START</text><text x=\"520\" y=\"106\" text-anchor=\"end\" fill=\"#fff\" font-size=\"17\" font-weight=\"800\">X  Frapper</text>",
+ fight:{n:'🥊 Bagarre',
+  L:[['LT','Grenade','LB ou LT · bouclier en épée/arc'],['LS','Bouger','↓ + A : descendre'],['DP','Bouger aussi','croix directionnelle'],['RS','Viser','armes à feu, grenades'],['START','Pause','']],
+  R:[['RT','Frapper / tirer','RT ou X'],['A','Sauter','double saut · rebond au mur'],['B','Grenade','↑ lancer haut · ↓ poser'],['Y','Dash','une fois en l\'air · ou RB']],
   kb:[['Bouger','<b>Q D</b> (ou A D)','<b>← →</b>'],['Sauter','<b>Espace</b> ou <b>Z</b>','<b>↑</b>'],['Frapper / tirer','<b>F</b>','<b>K</b>'],['Grenade · bouclier','<b>G</b>','<b>L</b>'],['Dash','<b>H</b>','<b>J</b>'],['Rejoindre','<b>F</b>','<b>K</b>']],
   tips:"<p><b>\u2191 + frapper</b> : uppercut \u00b7 <b>\u2193 + frapper</b> : balayage au sol, piqu\u00e9 en l'air.</p>\n      <p><b>Contre un mur</b> : pousse vers lui et saute pour grimper, pousse \u00e0 l'oppos\u00e9 pour un grand rebond.</p>\n      <p><b>Armes</b> : elles tombent du ciel, attention au recul. Le <b>souffleur</b> et le <b>laser</b> sont rares !</p>\n      <p><b>Caisses et objets suspendus</b> : tire ou frappe dedans pour les pousser. Tire dans une <b>corde</b> pour faire tomber la lampe ou la planche sur ceux qui sont dessous !</p><p><b>Barils rouges</b> : ils explosent au moindre coup. <b>Pics</b> et <b>lave</b> font mal et projettent.</p>\n      <p><b>\u00c9p\u00e9e / arc & bouclier</b> : maintiens <b>B</b> pour lever le bouclier. \u00c0 l'arc, maintiens <b>X</b> pour bander.</p>\n      <p><b>3 coups d'affil\u00e9e</b> sur toi ? Tu te d\u00e9gages automatiquement.</p>"},
- trial:{n:'🏍️ Trial',pad:
-  CO(262,82,200,36,'end','Frein','LT (ou B)')+CO(263,150,200,116,'end','Se pencher','stick gauche ← arrière · → avant')+CO(332,218,200,196,'end','Se pencher aussi','croix directionnelle ← →')
-  +CO(598,82,665,36,'start','Gaz','RT (ou A)')+CO(625,118,665,91,'start','Y  Revenir','dernière porte · 2× : passer (+10 s)')
-  +CO(655,148,700,136,'start','B  Frein','')+CO(625,178,665,186,'start','A  Gaz','')
-  +'<line x1="565" y1="148" x2="520" y2="110" stroke="#5a6a7a" stroke-width="1.5"/><text x="520" y="106" text-anchor="end" fill="#fff" font-size="17" font-weight="800">X  Petit saut</text>'
-  +CO(468,152,430,290,'end','Pause','START'),
+ trial:{n:'🏍️ Trial',
+  L:[['LT','Frein','LT ou B'],['LS','Se pencher','← arrière · → avant'],['DP','Se pencher aussi','croix ← →'],['START','Pause','']],
+  R:[['RT','Gaz','RT ou A'],['X','Petit saut',''],['Y','Revenir','dernière porte · 2× : passer (+10 s)'],['B','Frein','']],
   kb:[['Gaz','<b>Espace</b>','<b>↑</b>'],['Se pencher','<b>Q D</b> (ou A D)','<b>← →</b>'],['Frein','<b>G</b> ou <b>S</b>','<b>L</b> ou <b>↓</b>'],['Petit saut','<b>F</b>','<b>K</b>'],['Revenir à la porte','<b>H</b>','<b>J</b>'],['Rejoindre','<b>F</b>','<b>K</b>']],
   tips:`<p><b>But</b> : franchis les portes dans l'ordre, du départ à l'arrivée, le plus vite possible. Ton meilleur temps est gardé pour chaque mur.</p>
    <p><b>Monter une caisse</b> : penche-toi en <b>arrière</b> et accélère pour lever la roue avant, puis penche-toi en <b>avant</b> quand elle est dessus.</p>
@@ -679,7 +739,7 @@ let ctlGame='fight';
 function renderCtl(g){ctlGame=CTLS[g]?g:'fight';const C=CTLS[ctlGame];
   $('ctlGame').innerHTML=Object.keys(CTLS).map(k=>`<button class="chip${k===ctlGame?' on':''}" data-g="${k}">${CTLS[k].n}</button>`).join('');
   $('ctlGame').querySelectorAll('button').forEach(b=>b.onclick=()=>renderCtl(b.dataset.g));
-  $('ctlPad').innerHTML=PADBASE+C.pad;
+  $('ctlPad').innerHTML=padSvg(C);
   $('ctlKb').innerHTML='<tr><th></th><th>Joueur 1</th><th>Joueur 2</th></tr>'+C.kb.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
   $('ctlTips').innerHTML=C.tips}
 function openCtl(){renderCtl(prefs.game||'fight');$('ctl').hidden=false}
@@ -1388,16 +1448,16 @@ function askConfirm(t,ok,cb){$('confT').textContent=t;$('confOk').textContent=ok
 function renderMaps(){
   const L=$('mapList');L.innerHTML='';const names=Object.keys(store.maps);
   names.forEach(n=>{const m=store.maps[n],d=document.createElement('div');d.className='mcard'+(n===store.cur?' cur':'');
-    const pk=document.createElement('button');pk.className='pick';pk.appendChild(mapThumb(m,260));
+    const pk=document.createElement('button');pk.className='pick';pk.appendChild(mapThumb(m,260));if(n===store.cur){const bd=document.createElement('span');bd.className='actif';bd.textContent='✓ Actif';pk.appendChild(bd)}
     const nm=document.createElement('div');nm.className='nm';nm.textContent=n;const np=m.rects.filter(r=>r.t==='p').length,nt=m.rects.length-np;
     const inf=document.createElement('div');inf.className='inf';inf.textContent=(m.photo?'📷 Photo du mur · ':'Sans photo · ')+np+' plateforme'+(np>1?'s':'')+(nt?' · '+nt+' autre'+(nt>1?'s':''):'');
     pk.append(nm,inf);pk.onclick=()=>pickMap(n);d.appendChild(pk);
-    const a=document.createElement('div');a.className='mact';const add=(l,f)=>{const b=document.createElement('button');b.textContent=l;b.onclick=f;a.appendChild(b)};
+    const a=document.createElement('div');a.className='mact';const add=(l,f,c)=>{const b=document.createElement('button');b.textContent=l;if(c)b.className=c;if(f)b.onclick=f;else b.disabled=true;a.appendChild(b);return b};
     add('✏️ Renommer',()=>renameMap(n));
     add('📄 Copier',()=>{const c=newName(n+' (copie)');store.maps[c]=JSON.parse(JSON.stringify(m));save();renderMaps();toast('Copie créée : '+c)});
-    if(names.length>1)add('🗑 Supprimer',()=>askConfirm(`Supprimer le mur « ${n} » ? Sa photo et ses formes seront perdues.`,'🗑 Supprimer',()=>{delete store.maps[n];if(store.cur===n)store.cur=Object.keys(store.maps)[0];save();sel=-1;edView='wall';updSel();refreshEd();renderMaps();if(mode==='menu')$('mName').textContent=store.cur;toast('Mur supprimé')}));
+    add('🗑 Supprimer',names.length<2?null:()=>askConfirm(`Supprimer le mur « ${n} » ? Sa photo et ses formes seront perdues.`,'🗑 Supprimer',()=>{delete store.maps[n];if(store.cur===n)store.cur=Object.keys(store.maps)[0];save();sel=-1;edView='wall';updSel();refreshEd();renderMaps();if(mode==='menu')$('mName').textContent=store.cur;toast('Mur supprimé')}),'del');
     d.appendChild(a);L.appendChild(d)});
-  const nw=document.createElement('button');nw.className='mcard mnew';nw.innerHTML='<span style="font-size:30px">➕</span>Nouveau mur<small style="color:#8a9;font-weight:400">photo + meubles en 4 étapes</small>';
+  const nw=document.createElement('button');nw.className='mcard mnew';nw.innerHTML='<span class="plusb">➕</span>Nouveau mur<small>à la main ou avec une photo</small>';
   nw.onclick=()=>{$('maps').hidden=true;ac();goFs();wizFresh(true)};L.prepend(nw);
 }
 // saisie de texte en haut de l'écran, pour que le clavier du téléphone ne la cache jamais

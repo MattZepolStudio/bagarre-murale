@@ -82,10 +82,11 @@ function conv(t){const s=t.nodeValue;RE.lastIndex=0;if(!RE.test(s)){if(STRAY.tes
   while((m=RE.exec(s))){if(m.index>i)f.appendChild(document.createTextNode(s.slice(i,m.index)));const n=MAP.get(m[1]);const sp=document.createElementNS('http://www.w3.org/2000/svg','svg');
     sp.setAttribute('class','ic ic-'+n);sp.setAttribute('viewBox','0 0 24 24');sp.setAttribute('aria-hidden','true');const u=document.createElementNS('http://www.w3.org/2000/svg','use');u.setAttribute('href','#i-'+n);sp.appendChild(u);f.appendChild(sp);i=m.index+m[0].length}
   if(i<s.length)f.appendChild(document.createTextNode(s.slice(i).replace(STRAY,'')));t.parentNode.replaceChild(f,t)}
-function walk(n){if(n.nodeType===3){const p=n.parentNode;if(p&&!SKIP.has(p.nodeName))conv(n);return}if(n.nodeType!==1||SKIP.has(n.nodeName))return;
+const inSvg=e=>!!(e&&e.closest&&e.closest('svg,textarea,input,script,style'));
+function walk(n){if(n.nodeType===3){const p=n.parentNode;if(p&&!SKIP.has(p.nodeName)&&!inSvg(p))conv(n);return}if(n.nodeType!==1||SKIP.has(n.nodeName)||inSvg(n))return;
   const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT,{acceptNode:t=>{for(let p=t.parentNode;p&&p!==n.parentNode;p=p.parentNode)if(SKIP.has(p.nodeName))return 2;return 1}}),L=[];while(w.nextNode())L.push(w.currentNode);L.forEach(conv)}
 window.iconize=walk;
-const mo=new MutationObserver(R=>{for(const r of R){if(r.type==='characterData'){const p=r.target.parentNode;if(p&&!SKIP.has(p.nodeName))conv(r.target)}else r.addedNodes.forEach(walk)}});
+const mo=new MutationObserver(R=>{for(const r of R){if(r.type==='characterData'){const p=r.target.parentNode;if(p&&!SKIP.has(p.nodeName)&&!inSvg(p))conv(r.target)}else r.addedNodes.forEach(walk)}});
 mo.observe(document.documentElement,{childList:true,subtree:true,characterData:true});
 document.addEventListener('DOMContentLoaded',()=>{sprite();walk(document.body)});
 })();
