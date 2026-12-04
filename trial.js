@@ -73,20 +73,22 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
   // bascule : en l'air on fait tourner la moto ; au sol, en arrière + gaz lève la roue avant, en avant appuie sur l'avant (et lève l'arrière au freinage)
   // (réglage « asservi » : la moto va vers un angle ou une vitesse de rotation qui dépend de la position du pilote, sans s'emballer)
   {const pitch=-Math.atan2(ay,ax)*57.3,vrel=(F.vx-R.vx)*nx+(F.vy-R.vy)*ny,om=vrel/L;
-    if(!p.onG){const wd=-ln*TRIAL.airRot,dv=(wd-om)*L*Math.min(1,dt*7)*.5;F.vx+=nx*dv;F.vy+=ny*dv;R.vx-=nx*dv;R.vy-=ny*dv}
+    if(!p.onG){const lv=Math.abs(ln)<.25?(-pitch/57.3)*3.2:0,wd=clamp(-ln*TRIAL.airRot+lv,-4,4),dv=(wd-om)*L*Math.min(1,dt*7)*.5;F.vx+=nx*dv;F.vy+=ny*dv;R.vx-=nx*dv;R.vy-=ny*dv}
     else if(ln<-.05){const tgt=-ln*(I.gas?TRIAL.wheelie:TRIAL.wheelie*.4),err=tgt-pitch;{const a=clamp(err*95,-3600,3600)-vrel*7;if(a>0||pitch>8){F.vx+=nx*a*dt*K;F.vy+=ny*a*dt*K}}}
     else if(pitch>10){const a=clamp(-pitch*60,-2400,0)-vrel*5;F.vx+=nx*a*dt*K;F.vy+=ny*a*dt*K}
+    else if(pitch<-12&&ln<.3&&!p.fCont){const a=clamp((-pitch-12)*70,0,2600)-vrel*6;F.vx+=nx*a*dt*K;F.vy+=ny*a*dt*K}
     if(p.onG&&ln>.05){const k=TRIAL.press*ln*dt*K;F.vx-=nx*k;F.vy-=ny*k;
       if(I.brake){const tgt=-ln*TRIAL.stoppie,err=pitch-tgt;if(err>0){const a=Math.min(3000,err*90)+vrel*7;if(a>0){R.vx+=nx*a*dt*K;R.vy+=ny*a*dt*K}}}}}
   // saut (hop) : seulement roues au sol ; impulsion vers le haut de la moto, un peu plus sur l'avant si on se penche en arrière
-  if(I.hop&&p.onG&&p.hopCd<=0){const v=TRIAL.hop*Math.sqrt(K)*(1+Math.max(0,-ln)*.45);for(const[q,f]of[[R,1],[F,1],[T,.6]]){q.vx+=nx*v*f;q.vy+=ny*v*f}p.hopCd=.45;SFX.jump()}
+  if(I.hop&&p.onG&&p.hopCd<=0){const v=TRIAL.hop*Math.sqrt(K)*(1+Math.max(0,-ln)*.45),sh=I.brake?ln*110*Math.sqrt(K):0;for(const[q,f]of[[R,1],[F,1],[T,.6]]){q.vx+=nx*v*f+ax*sh;q.vy+=ny*v*f+ay*sh}p.hopCd=.45;SFX.jump()}
   p.hopCd=(p.hopCd||0)-dt;
   for(const q of[R,F,T]){q.px=q.x;q.py=q.y;q.vy+=g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt}
   let cR=null,cF=null;
   for(let it=0;it<5;it++){trDist(R,F,L,.5);trDist(R,T,LT,.62,.42);trDist(F,T,LF,.62,.42);cR=trCollide(R,rw)||cR;cF=trCollide(F,rw)||cF}
   trDist(R,T,LT,.62,.6);trDist(F,T,LF,.62,.6);
   for(const q of[R,F,T]){q.vx=(q.x-q.px)/dt;q.vy=(q.y-q.py)/dt}
-  p.onG=!!(cR||cF);p.air=p.onG?0:p.air+dt;
+  p.onG=!!(cR||cF);p.fCont=!!cF;p.air=p.onG?0:p.air+dt;
+  if(I.brake&&cR&&cF&&Math.abs(R.vx*ax+R.vy*ay)<45){const vr=(F.vx-R.vx)*nx+(F.vy-R.vy)*ny;F.vx-=nx*vr*.25;F.vy-=ny*vr*.25}
   // moteur sur la roue arrière, frein sur les deux
   // frein ; à l'arrêt, un 2e appui (ou frein tenu) passe en marche arrière
   {const fw=R.vx*ax+R.vy*ay,B=p.brk||(p.brk={t:0,lp:-9,rev:false});if(I.brakeP){if(G.time-B.lp<.5&&Math.abs(fw)<80)B.rev=true;B.lp=G.time}
@@ -105,8 +107,8 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
   const sp=(R.vx*ax+R.vy*ay);p.rot+=sp*dt/rw;p.spd=Math.abs(sp);
   // chute : le pilote touche le décor, la moto est à l'envers au sol, ou elle sort de l'image
   const head={x:T.x+nx*12*K+ax*(p.lean||0)*6*K,y:T.y+ny*12*K+ay*(p.lean||0)*6*K,px:T.px,py:T.py};
-  if(trCollide(head,9*K)){p.why='tête';return'crash'}
-  if(ny>.55&&p.onG){p.why='envers';return'crash'}
+  if(trCollide(head,7*K)&&Math.hypot(T.vx,T.vy)>230*Math.sqrt(K)){p.why='tête';return'crash'}
+  if(ny>.72&&p.onG){p.why='envers';return'crash'}
   for(const h of trHaz)for(const q of[R,F,T])if(q.x>h.x-rw*.6&&q.x<h.x+h.w+rw*.6&&q.y>h.y-rw*.6&&q.y<h.y+h.h+rw){p.why='piège';return'crash'}
   if(T.y>H+80||R.y>H+120)return'crash';
   return null}
