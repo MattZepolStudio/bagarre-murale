@@ -891,6 +891,7 @@ function drawGame0(){
   for(const a of G.arrows)drawArrow(a);
   for(const r of G.rockets){ctx.save();ctx.translate(r.x,r.y);ctx.rotate(Math.atan2(r.vy||0,r.vx));ctx.fillStyle='#c9d1d9';ctx.fillRect(-12,-4,20,8);ctx.fillStyle='#f33';ctx.beginPath();ctx.moveTo(8,-4);ctx.lineTo(16,0);ctx.lineTo(8,4);ctx.fill();ctx.fillStyle='#ffb020';ctx.beginPath();ctx.moveTo(-12,-4);ctx.lineTo(-22-Math.random()*8,0);ctx.lineTo(-12,4);ctx.fill();ctx.restore()}
   for(const p of G.players)drawStick(p);
+  drawLampLights();
   for(const f of G.fx){const k=f.t/f.d;
     if(f.k==='ring'){ctx.globalAlpha=1-k;ctx.fillStyle='rgba(255,200,60,.35)';ctx.beginPath();ctx.arc(f.x,f.y,f.R*(.3+.7*k),0,7);if(!castMode())ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=6*(1-k)+1;ctx.stroke()}
     if(f.k==='ko'){ctx.globalAlpha=1-k;ctx.strokeStyle=f.col;ctx.lineWidth=10;ctx.beginPath();ctx.arc(f.x,f.y,40+k*260,0,7);ctx.stroke()}
@@ -1019,7 +1020,28 @@ function plankArt(w,h,r){ctx.fillStyle='#8a5a2e';rr(-w/2,-h/2,w,h,4);ctx.fill();
   ctx.fillStyle='#3a2a18';for(const x of[-w/2+6,w/2-6]){ctx.beginPath();ctx.arc(x,0,2.5,0,7);ctx.fill()}
   if(r<.6){ctx.strokeStyle='#2a1a0c';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-w*.1,-h/2);ctx.lineTo(0,0);ctx.lineTo(-w*.05,h/2);ctx.stroke()}}
 function lampArt(w,h,t){const fl=.85+Math.sin(t*13)*.05+(Math.sin(t*37)>.97?-.4:0);
-  const g=ctx.createRadialGradient(0,h*.45,4,0,h*.45,w*2.2);g.addColorStop(0,`rgba(255,240,170,${.45*fl})`);g.addColorStop(1,'rgba(255,240,170,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,h*.45,w*2.2,0,7);ctx.fill();
+  const g=ctx.createRadialGradient(0,h*.45,4,0,h*.45,w*2.2);g.addColorStop(0,`rgba(255,240,170,${.25*fl})`);g.addColorStop(1,'rgba(255,240,170,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,h*.45,w*2.2,0,7);ctx.fill();
   ctx.fillStyle='#fff6c8';ctx.beginPath();ctx.arc(0,h*.42,w*.2,0,7);ctx.fill();
   ctx.fillStyle='#2f3a45';ctx.beginPath();ctx.moveTo(-w*.18,-h/2);ctx.lineTo(w*.18,-h/2);ctx.lineTo(w/2,h*.38);ctx.lineTo(-w/2,h*.38);ctx.closePath();ctx.fill();
   ctx.strokeStyle='#6f8293';ctx.lineWidth=2.5;ctx.stroke();ctx.fillStyle='#6f8293';ctx.fillRect(-w/2,h*.33,w,5)}
+/* lumière des lampes : un cône qui s'arrête sur le premier obstacle (sol, meuble, caisse) et éclaire ce qui est dessous.
+   au mur, cette lumière projetée éclaire vraiment le meuble réel sous la lampe. */
+function raySegs(skip){const S=[];const add=(ax,ay,bx,by)=>S.push([ax,ay,bx,by]);
+  if(G.floor){const F=fpWorld();for(let i=0;i<F.length-1;i++)add(F[i][0],F[i][1],F[i+1][0],F[i+1][1])}
+  for(const r of G.plats)add(r.x,r.y,r.x+r.w,r.y);
+  for(const b of G.sBlocks){add(b.x,b.y,b.x+b.w,b.y);add(b.x,b.y,b.x,b.y+b.h);add(b.x+b.w,b.y,b.x+b.w,b.y+b.h)}
+  for(const o of G.props||[]){if(o===skip||o.dead||o.gone)continue;for(let e=0;e<4;e++){const A=o.P[e],B=o.P[(e+1)%4];add(A.x,A.y,B.x,B.y)}}
+  if(G.wl!=null)add(G.wl,0,G.wl,H);if(G.wr!=null)add(G.wr,0,G.wr,H);return S}
+function rayHit(S,x,y,dx,dy,L){let best=L;for(const[ax,ay,bx,by]of S){const ex=bx-ax,ey=by-ay,den=dx*ey-dy*ex;if(Math.abs(den)<1e-9)continue;
+  const t=((ax-x)*ey-(ay-y)*ex)/den,u=((ax-x)*dy-(ay-y)*dx)/den;if(t>1&&t<best&&u>=0&&u<=1)best=t}return best}
+function drawLampLights(){if(!G.props)return;const lamps=G.props.filter(o=>o.kind==='lamp'&&!o.dead&&!o.gone);if(!lamps.length)return;
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  for(const o of lamps){const S=raySegs(o),ca=Math.cos(o.ang),sa=Math.sin(o.ang),bx=o.cx-sa*o.bh*.42,by=o.cy+ca*o.bh*.42,dir=o.ang+PI/2,half=.62,L=620,N=30;
+    const t=G.time+o.glow,fl=.85+Math.sin(t*13)*.05+(Math.sin(t*37)>.97?-.4:0),pts=[];
+    for(let i=0;i<=N;i++){const a=dir-half+2*half*i/N,dx=Math.cos(a),dy=Math.sin(a),d=rayHit(S,bx,by,dx,dy,L);pts.push([bx+dx*d,by+dy*d,d<L])}
+    const g=ctx.createRadialGradient(bx,by,6,bx,by,L);g.addColorStop(0,`rgba(255,236,160,${.34*fl})`);g.addColorStop(.55,`rgba(255,226,140,${.12*fl})`);g.addColorStop(1,'rgba(255,220,130,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(bx,by);for(const p of pts)ctx.lineTo(p[0],p[1]);ctx.closePath();ctx.fill();
+    // la surface touchée s'allume (plus fort près de la lampe)
+    ctx.lineCap='round';for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];if(!a[2]||!b[2]||Math.hypot(a[0]-b[0],a[1]-b[1])>60)continue;const d=Math.hypot(a[0]-bx,a[1]-by),k=Math.max(0,1-d/L)*fl;
+      ctx.strokeStyle=`rgba(255,240,180,${.55*k})`;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}}
+  ctx.restore()}
