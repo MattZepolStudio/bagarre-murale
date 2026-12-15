@@ -1,7 +1,8 @@
-/* Bagarre Murale — 🏍️ Trial : une moto par joueur, course de gauche à droite sur les meubles du mur.
+/* Bagarre Murale — 🏍️ Trial : une moto par joueur, course d'une porte à l'autre sur les meubles du mur (dans les deux sens, avec demi-tour).
    Utilise le tronc commun (index.html) : map(), wr(), fpWorld(), wallsOf(), readCtrl(), SFX, ctx, W, H, csNow(), winTo()…
    Physique « à points » : roue arrière, roue avant et pilote reliés par des liaisons rigides. */
 
+const TURN_T=.4; // durée du demi-tour (s)
 const TRIAL={g:1500,gas:3400,vmax:620,hop:230,airRot:3.4,wheelie:42,stoppie:22,press:900,brake:.86,sz:1.25};
 let trSegs=[],trHaz=[],trL=0,trR=W,trGates=[],trDyn=[],trDSegs=[],trDt=1/120;
 
@@ -9,7 +10,8 @@ function trialTerrain(){
   const S=[],m=map(),R=m.rects.map(wr);const add=(ax,ay,bx,by,one)=>S.push({ax,ay,bx,by,one});
   if(m.floor){const P=fpWorld();for(let i=0;i<P.length-1;i++)add(P[i][0],P[i][1],P[i+1][0],P[i+1][1],false)}
   for(const r of R){
-    if(r.t==='p')add(r.x,r.y,r.x+r.w,r.y+(r.ty||0),true);
+    // plateformes : solides par en dessous (on se cogne dessous, utile pour les circuits aller-retour), sauf réglage « Plateformes traversables »
+    if(r.t==='p')add(r.x,r.y,r.x+r.w,r.y+(r.ty||0),prefs.passPlats===true);
     else if(r.t==='b'||r.t==='d'){add(r.x,r.y,r.x+r.w,r.y);add(r.x+r.w,r.y,r.x+r.w,r.y+r.h);add(r.x+r.w,r.y+r.h,r.x,r.y+r.h);add(r.x,r.y+r.h,r.x,r.y)}
     else if(r.t==='r'){const d=r.dir===-1?-1:1;if(d>0){add(r.x,r.y+r.h,r.x+r.w,r.y);add(r.x+r.w,r.y,r.x+r.w,r.y+r.h)}else{add(r.x,r.y,r.x+r.w,r.y+r.h);add(r.x,r.y+r.h,r.x,r.y)}add(r.x,r.y+r.h,r.x+r.w,r.y+r.h)}}
   // plateforme penchée dont le bas touche presque le sol (ou un meuble) = une rampe : la roue arrivait à hauteur de son bord,
@@ -24,7 +26,9 @@ function trialTerrain(){
   const wl=wallsOf(m);trL=wl?wl.l*W:0;trR=wl?wl.r*W:W;add(trL,-600,trL,H+600);add(trR,H+600,trR,-600);if(wl&&wl.t!=null){const yt=wl.t*H;add(trR,yt,trL,yt)}
   trSegs=S;trHaz=R.filter(r=>r.t==='s'||r.t==='l');
   // portes : départ, 2 points de passage, arrivée (des lignes verticales à franchir)
-  const xs=gatesOf(m).map(v=>clamp(v*W,trL+30,trR-30)),n=xs.length;trGates=xs.map((x,i)=>({x,y:surfAt(x,60),kind:i===0?'start':i===n-1?'end':'cp'}));
+  // une porte = un segment vertical (haut t, bas b) ; son drapeau se pose sur la première surface dans sa hauteur
+  const xs=gatesOf(m).map(v=>clamp(v*W,trL+30,trR-30)),D=gateDirs(m),SP=gateSpans(m),n=xs.length;
+  trGates=xs.map((x,i)=>{const t=SP[i][0]*H,b=SP[i][1]*H,full=SP[i][0]<=0&&SP[i][1]>=1;return{x,dir:D[i],t,b,full,y:full?surfAt(x,60):Math.min(surfAt(x,Math.max(t,60)),b),kind:i===0?'start':i===n-1?'end':'cp'}});
 }
 function trDynUpd(dt){trDSegs=[];
   for(const d of trDyn){
@@ -36,13 +40,13 @@ function trDynUpd(dt){trDSegs=[];
 // première surface sous y0 à l'abscisse x
 function surfAt(x,y0){let best=H+200;for(const s of trSegs){if(s.ax===s.bx)continue;const lo=Math.min(s.ax,s.bx),hi=Math.max(s.ax,s.bx);if(x<lo||x>hi)continue;const y=s.ay+(s.by-s.ay)*(x-s.ax)/(s.bx-s.ax);if(y>=y0&&y<best)best=y}return best}
 
-function mkBike(p,x,y0,exact){y0=y0||60;const K=p.K,L=26*K,rw=14*K;
+function mkBike(p,x,y0,exact,dir){y0=y0||60;const K=p.K,L=26*K,rw=14*K,d=dir||p.dir||1;p.dir=d;p.turn=null;p.brk=null;p.lean=0;
   // jamais derrière le bord gauche ni à cheval sur un obstacle : la moto entière doit être libre, sinon elle serait éjectée
   const lo=trL+L+rw+8,hi=trR-L-rw-8,flat=v=>{const a=surfAt(v-L-rw,60),b=surfAt(v,60),c=surfAt(v+L+rw,60);return Math.max(a,b,c)-Math.min(a,b,c)<10&&b<H+50};
   x=clamp(x,lo,hi);if(!exact)for(let d=0;d<=260;d+=12){if(flat(clamp(x+d,lo,hi))){x=clamp(x+d,lo,hi);break}if(flat(clamp(x-d,lo,hi))){x=clamp(x-d,lo,hi);break}}
   let y=Math.min(surfAt(x-L,y0),surfAt(x,y0),surfAt(x+L,y0))-rw-2;if(y>H)y=Math.min(H*.9,y0);
   const pt=(px,py)=>({x:px,y:py,px,py,vx:0,vy:0});
-  p.R=pt(x-L,y);p.F=pt(x+L,y);p.T=pt(x,y-34*K);p.rot=0;p.crashT=0;p.onG=false;p.air=0}
+  p.R=pt(x-L*d,y);p.F=pt(x+L*d,y);p.T=pt(x,y-34*K);p.rot=0;p.crashT=0;p.onG=false;p.air=0;p.pcx=x}
 
 function trialStart(){
   const hum=slots.filter(c=>c.type!=='bot');if(!hum.length)return;
@@ -51,13 +55,15 @@ function trialStart(){
   trialRound();setMode('game');$('ov').hidden=true}
 function trialRound(){
   G.round++;G.mod={n:'Trial'};buildLevel();trialTerrain();G.phase='count';G.pt=3;G.lastBeep=4;G.time=0;G.raceT=0;G.firstDone=null;G.paused=false;G.parts=[];G.texts=[];
-  const st=trialStartOf();G.players.forEach((p,k)=>{p.cp=0;p.done=false;p.time=0;p.crashes=0;mkBike(p,st.x*W-k*14,st.y!=null?st.y*H-40:60,map().tstart);trEngine(p,true)})}
+  const st=trialStartOf(),d0=trGates[0].dir;G.players.forEach((p,k)=>{p.cp=0;p.cpAt=null;p.done=false;p.time=0;p.crashes=0;mkBike(p,st.x*W-k*14*d0,st.y!=null?st.y*H-40:60,map().tstart,d0);trEngine(p,true)})}
 
-// manette : A ou RT = gaz, LT ou B = frein, X = sauter (hop), Y = revenir à la porte · clavier : Espace/↑ gaz, F/K saut, G/L frein, H/J porte
-function trInput(p){const c=readCtrl(p.c);let gas=c.jump,brake=c.gren||c.down,hop=c.atk;
-  if(p.c.type==='pad'){const gp=pads()[p.c.i];if(gp){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);gas=b(0)||b(7);brake=b(1)||b(6)||c.down;hop=b(2)}}
-  const pr={start:c.start&&!p.prev.start,dash:c.dash&&!p.prev.dash,hop:hop&&!p.prevHop,brk:brake&&!p.prevBrk};p.prev=c;p.prevHop=hop;p.prevBrk=brake;p.pr=pr;
-  return{gas,brake,brakeP:pr.brk,lean:c.mx,hop:pr.hop,reset:pr.dash,start:pr.start}}
+// manette : A ou RT = gaz, LT ou B = frein, X = sauter (hop), Y = revenir à la porte, clic du stick droit (R3) = demi-tour
+// clavier : Espace/↑ gaz, F/K saut, G/L frein, H/J porte, R/I demi-tour
+function trInput(p){const c=readCtrl(p.c);let gas=c.jump,brake=c.gren||c.down,hop=c.atk,turn=false;
+  if(p.c.type==='pad'){const gp=pads()[p.c.i];if(gp){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);gas=b(0)||b(7);brake=b(1)||b(6)||c.down;hop=b(2);turn=b(11)}}
+  else if(p.c.type==='kb')turn=keys.has(KB[p.c.i].t);
+  const pr={start:c.start&&!p.prev.start,dash:c.dash&&!p.prev.dash,hop:hop&&!p.prevHop,brk:brake&&!p.prevBrk,turn:turn&&!p.prevTurn};p.prev=c;p.prevHop=hop;p.prevBrk=brake;p.prevTurn=turn;p.pr=pr;
+  return{gas,brake,brakeP:pr.brk,lean:c.mx,hop:pr.hop,reset:pr.dash,start:pr.start,turn:pr.turn}}
 
 function trCollide(q,r,dt){let hit=null;
   for(const s of trSegs.concat(trDSegs)){const dx=s.bx-s.ax,dy=s.by-s.ay,l2=dx*dx+dy*dy||1;let t=((q.x-s.ax)*dx+(q.y-s.ay)*dy)/l2;t=t<0?0:t>1?1:t;
@@ -70,16 +76,17 @@ function trCollide(q,r,dt){let hit=null;
   return hit}
 function trDist(a,b,L,w,s){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,k=(d-L)/d*(s||1);a.x+=dx*k*w;a.y+=dy*k*w;b.x-=dx*k*(1-w);b.y-=dy*k*(1-w)}
 
-function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt(K)),rw=14*K,L=52*K;
+function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt(K)),rw=14*K,L=52*K,dr=p.dir||1;
   // position du pilote sur la moto (stick gauche, analogique) : en arrière sur la selle ↔ en avant sur le guidon
-  p.lean=(p.lean||0)+((I.lean||0)-(p.lean||0))*Math.min(1,dt*10);const ln=p.lean,lu=26+ln*9,lv=34-Math.abs(ln)*5;
+  // (relatif au sens : tournée vers la gauche, « en arrière » = stick à droite)
+  p.lean=(p.lean||0)+((I.lean||0)*dr-(p.lean||0))*Math.min(1,dt*10);const ln=p.lean,lu=26+ln*9,lv=34-Math.abs(ln)*5;
   const LT=Math.hypot(lu,lv)*K,LF=Math.hypot(52-lu,lv)*K;
-  // axe de la moto (de l'arrière vers l'avant) et sa normale (vers le haut de la moto)
-  const ax=(F.x-R.x)/L,ay=(F.y-R.y)/L,nx=ay,ny=-ax;
+  // axe de la moto (de l'arrière vers l'avant) et sa normale (vers le haut de la moto, quel que soit le sens)
+  const ax=(F.x-R.x)/L,ay=(F.y-R.y)/L,nx=ay*dr,ny=-ax*dr;
   // pencher : on pousse le pilote vers l'avant ou l'arrière, les roues dans l'autre sens (fait tourner la moto)
   // bascule : en l'air on fait tourner la moto ; au sol, en arrière + gaz lève la roue avant, en avant appuie sur l'avant (et lève l'arrière au freinage)
   // (réglage « asservi » : la moto va vers un angle ou une vitesse de rotation qui dépend de la position du pilote, sans s'emballer)
-  {const pitch=-Math.atan2(ay,ax)*57.3,vrel=(F.vx-R.vx)*nx+(F.vy-R.vy)*ny,om=vrel/L;
+  {const pitch=-Math.atan2(ay,ax*dr)*57.3,vrel=(F.vx-R.vx)*nx+(F.vy-R.vy)*ny,om=vrel/L;
     if(!p.onG){const lv=Math.abs(ln)<.25?(-pitch/57.3)*3.2:0,wd=clamp(-ln*TRIAL.airRot+lv,-4,4),dv=(wd-om)*L*Math.min(1,dt*7)*.5;F.vx+=nx*dv;F.vy+=ny*dv;R.vx-=nx*dv;R.vy-=ny*dv}
     else if(ln<-.05){const tgt=-ln*(I.gas?TRIAL.wheelie:TRIAL.wheelie*.4),err=tgt-pitch;{const a=clamp(err*95,-3600,3600)-vrel*7;if(a>0||pitch>8){F.vx+=nx*a*dt*K;F.vy+=ny*a*dt*K}}}
     else if(pitch>10){const a=clamp(-pitch*60,-2400,0)-vrel*5;F.vx+=nx*a*dt*K;F.vy+=ny*a*dt*K}
@@ -91,7 +98,12 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
   p.hopCd=(p.hopCd||0)-dt;
   for(const q of[R,F,T]){q.px=q.x;q.py=q.y;q.vy+=g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt}
   let cR=null,cF=null;
-  for(let it=0;it<5;it++){trDist(R,F,L,.5);trDist(R,T,LT,.62,.42);trDist(F,T,LF,.62,.42);cR=trCollide(R,rw)||cR;cF=trCollide(F,rw)||cF}
+  // le pilote (tête, buste) et le cadre se cognent au décor comme les roues : bloqués sous une rampe ou contre un mur, au lieu de le traverser
+  const hox=nx*12*K+ax*(p.lean||0)*6*K,hoy=ny*12*K+ay*(p.lean||0)*6*K,vT=Math.hypot(T.vx,T.vy);let headHit=null;
+  const body=(ox,oy,rad,isHead)=>{const q={x:T.x+ox,y:T.y+oy,px:T.px+ox,py:T.py+oy},c=trCollide(q,rad);if(c){T.x=q.x-ox;T.y=q.y-oy;if(isHead&&!headHit)headHit=c}};
+  const frame=()=>{const ox=nx*14*K,oy=ny*14*K,mx=(R.x+F.x)/2+ox,my=(R.y+F.y)/2+oy,q={x:mx,y:my,px:(R.px+F.px)/2+ox,py:(R.py+F.py)/2+oy};
+    if(trCollide(q,7*K)){const dx=q.x-mx,dy=q.y-my;R.x+=dx;R.y+=dy;F.x+=dx;F.y+=dy}};
+  for(let it=0;it<5;it++){trDist(R,F,L,.5);trDist(R,T,LT,.62,.42);trDist(F,T,LF,.62,.42);cR=trCollide(R,rw)||cR;cF=trCollide(F,rw)||cF;body(hox,hoy,8*K,true);body(0,0,9*K,false);frame()}
   trDist(R,T,LT,.62,.6);trDist(F,T,LF,.62,.6);
   for(const q of[R,F,T]){q.vx=(q.x-q.px)/dt;q.vy=(q.y-q.py)/dt}
   p.onG=!!(cR||cF);p.fCont=!!cF;p.air=p.onG?0:p.air+dt;
@@ -111,18 +123,31 @@ function trBike(p,I,dt){const K=p.K,R=p.R,F=p.F,T=p.T,g=TRIAL.g*(K>1?1:Math.sqrt
   drive(R,cR,rev?-1:I.gas);drive(F,cF,0);
   // franchir une caisse : la roue qui bute sur une face raide « grimpe » (le pneu accroche le bord)
   if((I.gas||p.thr>.3)&&!rev){const dir=Math.sign(ax)||1;const fw=Math.abs(R.vx*ax+R.vy*ay),vu=-220*Math.sqrt(K);if(fw<140){if(cF&&Math.abs(cF.nx)>.45&&cF.nx*dir<0&&F.vy>vu)F.vy-=(g+1500*Math.sqrt(K))*dt;if(cR&&Math.abs(cR.nx)>.45&&cR.nx*dir<0&&R.vy>vu)R.vy-=(g*.9+1100*Math.sqrt(K))*dt}}
-  const sp=(R.vx*ax+R.vy*ay);p.rot+=sp*dt/rw;p.spd=Math.abs(sp);
+  const sp=(R.vx*ax+R.vy*ay);p.rot+=sp*dt/rw*dr;p.spd=Math.abs(sp);
   // chute : le pilote touche le décor, la moto est à l'envers au sol, ou elle sort de l'image
-  const head={x:T.x+nx*12*K+ax*(p.lean||0)*6*K,y:T.y+ny*12*K+ay*(p.lean||0)*6*K,px:T.px,py:T.py};
-  if(trCollide(head,7*K)&&Math.hypot(T.vx,T.vy)>230*Math.sqrt(K)){p.why='tête';return'crash'}
+  // chute « tête » : seulement quand le pilote tombe sur la tête : la surface est SOUS sa tête et la moto est très penchée (> 60°),
+  // vite ou retournée. Se cogner sous une rampe, contre un mur ou le bord d'un meuble, moto droite, ne fait que bloquer
+  if(headHit&&headHit.ny<-.5&&ny>-.5&&(vT>230*Math.sqrt(K)||ny>.3)){p.why='tête';return'crash'}
   if(ny>.72&&p.onG){p.why='envers';return'crash'}
   for(const h of trHaz)for(const q of[R,F,T])if(q.x>h.x-rw*.6&&q.x<h.x+h.w+rw*.6&&q.y>h.y-rw*.6&&q.y<h.y+h.h+rw){p.why='piège';return'crash'}
   if(T.y>H+80||R.y>H+120)return'crash';
   return null}
 
+// demi-tour (0,4 s, au sol et presque arrêté) : à mi-chemin on échange les roues avant/arrière et on replace le pilote
+function trTurnStart(p){p.turn={t:0,sw:false};SFX.jump();
+  for(const w of[p.R,p.F])for(let i=0;i<5;i++)G.parts.push({x:w.x+(Math.random()-.5)*20,y:w.y+12*p.K,vx:(Math.random()-.5)*160,vy:-40-Math.random()*90,t:.35+Math.random()*.25,r:3+Math.random()*3,col:'rgba(220,220,220,.7)'})}
+function trTurnStep(p,dt){const u=p.turn;u.t+=dt;
+  if(!u.sw&&u.t>=TURN_T/2){u.sw=true;const R=p.R,F=p.F,T=p.T,L=Math.hypot(F.x-R.x,F.y-R.y)||1,ax=(F.x-R.x)/L,ay=(F.y-R.y)/L,su=(T.x-R.x)*ax+(T.y-R.y)*ay;p.R=F;p.F=R;
+    // pilote replacé le long de l'axe de la moto (même place sur la selle, côté nouvelle roue arrière) : en miroir à plat, il était trop loin
+    // de la nouvelle roue arrière dans une pente, et la liaison qui le ramenait faisait sauter la moto
+    T.x+=(L-2*su)*ax;T.y+=(L-2*su)*ay;
+    for(const q of[p.R,p.F,T]){q.vx=0;q.vy=Math.min(0,q.vy);q.px=q.x;q.py=q.y}p.dir=-(p.dir||1);p.lean=0;p.pcx=(p.R.x+p.F.x)/2}
+  if(u.t>=TURN_T){p.turn=null;p.brk=null}}
 function trCrash(p){p.crashT=1.1;p.crashes++;SFX.kill();G.shake=10;
   for(let i=0;i<22;i++){const a=Math.random()*7,s=80+Math.random()*420;G.parts.push({x:p.T.x,y:p.T.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-120,t:.5+Math.random()*.5,col:i%3?p.col:'#fff',r:2+Math.random()*3})}}
-function trRespawn(p){const gx=trGates[p.cp].x,st=trialStartOf();if(p.cp===0)mkBike(p,st.x*W,st.y!=null?st.y*H-40:60,map().tstart);else mkBike(p,gx+20);p.T.vx=p.R.vx=p.F.vx=0}
+// réapparition : juste après la porte, à l'endroit (hauteur comprise) où elle a été franchie, tournée vers la porte suivante
+function trRespawn(p){const gt=trGates[p.cp],st=trialStartOf();if(p.cp===0)mkBike(p,st.x*W,st.y!=null?st.y*H-40:60,map().tstart,gt.dir);
+  else{const at=p.cpAt&&p.cpAt.i===p.cp?p.cpAt:null,nx=trGates[p.cp+1]||gt;mkBike(p,gt.x+30*gt.dir,at?at.y-30:gt.y-40,false,nx.dir)}p.T.vx=p.R.vx=p.F.vx=0}
 
 function trialTick(dt){const g=G;g.time+=dt;
   const ins=g.players.map(trInput);
@@ -133,7 +158,7 @@ function trialTick(dt){const g=G;g.time+=dt;
   for(const t of g.texts){t.t-=dt;t.y-=50*dt}g.texts=g.texts.filter(t=>t.t>0);
   if(g.shake>0)g.shake=Math.max(0,g.shake-dt*40);
   if(g.phase==='count'){trDt=dt;trDynUpd(dt);g.pt-=dt;const s=Math.ceil(g.pt);if(s<g.lastBeep&&s>0){g.lastBeep=s;SFX.beep()}
-    g.players.forEach(p=>{trBike(p,{gas:0,brake:1,lean:0},dt)});if(g.pt<=0){g.phase='race';SFX.go()}return}
+    g.players.forEach(p=>{trBike(p,{gas:0,brake:1,lean:0},dt)});if(g.pt<=0){g.phase='race';g.players.forEach(p=>p.brk=null);SFX.go()}return}
   if(g.phase==='end'){g.pt-=dt;g.players.forEach(p=>{if(!p.crashT)trBike(p,{gas:0,brake:1,lean:0},dt)});
     if(g.pt<=0){const best=Math.max(...g.score);if(best>=winTo()){g.phase='over';trialOver();musSync();SFX.fanfare()}else trialRound()}return}
   trDt=dt;trDynUpd(dt);
@@ -143,10 +168,16 @@ function trialTick(dt){const g=G;g.time+=dt;
     p.time+=dt;
     if(p.crashT>0){p.crashT-=dt;if(p.crashT<=0)trRespawn(p);return}
     if(I.reset){const now=g.time;if(now-(p.lastReset||-9)<.6&&trGates[p.cp+1]&&trGates[p.cp+1].kind!=='end'){p.cp++;p.time+=10;g.texts.push({x:trGates[p.cp].x,y:trGates[p.cp].y-70,s:'+10 s',col:'#ff6b6b',t:1.2})}p.lastReset=now;trRespawn(p);return}
-    if(trBike(p,I,dt)==='crash'){trCrash(p);return}
+    if(p.turn)I.gas=I.hop=0,I.brake=1,I.lean=0;
+    else if(I.turn){if(p.onG&&p.spd<70*Math.sqrt(p.K))trTurnStart(p);else if(g.time-(p.turnMsg||-9)>1.2){p.turnMsg=g.time;g.texts.push({x:p.T.x,y:p.T.y-60*p.K,s:'Freine pour tourner',col:'#ffd60a',t:.9})}}
+    if(trBike(p,I,dt)==='crash'){p.turn=null;trCrash(p);return}
+    if(p.turn)trTurnStep(p,dt);
     trEngine(p);
-    const nx=trGates[p.cp+1];const cx=(p.R.x+p.F.x)/2;
-    if(nx&&cx>=nx.x){p.cp++;if(nx.kind==='end'){p.done=true;trEngine(p,true);SFX.win();
+    // porte franchie : on traverse sa ligne dans son sens (→ ou ←), pas seulement « on est passé à droite »
+    const nx=trGates[p.cp+1];const cx=(p.R.x+p.F.x)/2,pcx=p.pcx??cx;p.pcx=cx;
+    // … et dans sa hauteur : la moto (du casque aux roues) doit passer entre le haut et le bas de la porte
+    const inH=nx&&(nx.full||Math.max(p.R.y,p.F.y)+14*p.K>=nx.t&&p.T.y-20*p.K<=nx.b);
+    if(nx&&inH&&(pcx-nx.x)*nx.dir<0&&(cx-nx.x)*nx.dir>=0){p.cp++;p.cpAt={i:p.cp,y:Math.min(p.R.y,p.F.y)};if(nx.kind==='end'){p.done=true;trEngine(p,true);SFX.win();
         if(!g.firstDone){g.firstDone=p;g.score[p.i]++;g.texts.push({x:nx.x-80,y:nx.y-90,s:'🏁 1er !',col:p.col,t:1.6})}
         const key='trial:'+store.cur;prefs.trialBest=prefs.trialBest||{};if(!prefs.trialBest[key]||p.time<prefs.trialBest[key].t){prefs.trialBest[key]={t:p.time,n:p.name};savePrefs();g.texts.push({x:nx.x-80,y:nx.y-130,s:'Record !',col:'#ffd23a',t:2})}}
       else{SFX.pick();g.texts.push({x:nx.x,y:nx.y-70,s:'✓ '+fmtT(p.time),col:p.col,t:1.2})}}});
@@ -178,11 +209,12 @@ function trialDraw(){const g=G;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   for(const h of trHaz)if(h.inv&&h.t==='l'){ctx.fillStyle='rgba(255,70,20,.35)';ctx.fillRect(h.x,h.y,h.w,h.h)}
   // portes
   trGates.forEach((gt,i)=>{const passed=g.players.some(p=>p.cp>=i),y=gt.y>H?H-10:gt.y;ctx.lineWidth=4;
-    if(gt.kind==='end'){for(let j=0;j<8;j++)for(let c=0;c<2;c++){ctx.fillStyle=(j+c)%2?'#fff':'#111';ctx.fillRect(gt.x+c*10,y-150+j*10,10,10)}ctx.strokeStyle='#fff';ctx.beginPath();ctx.moveTo(gt.x,y);ctx.lineTo(gt.x,y-150);ctx.stroke()}
+    if(gt.kind==='end'){for(let j=0;j<8;j++)for(let c=0;c<2;c++){ctx.fillStyle=(j+c)%2?'#fff':'#111';ctx.fillRect(gt.dir>0?gt.x+c*10:gt.x-10-c*10,y-150+j*10,10,10)}ctx.strokeStyle='#fff';ctx.beginPath();ctx.moveTo(gt.x,y);ctx.lineTo(gt.x,y-150);ctx.stroke()}
     else{ctx.strokeStyle=gt.kind==='start'?'#2ef2ff':'rgba(255,255,255,.7)';ctx.beginPath();ctx.moveTo(gt.x,y);ctx.lineTo(gt.x,y-110);ctx.stroke();
-      ctx.fillStyle=gt.kind==='start'?'#2ef2ff':passed?'#4dff6a':'#ffd23a';ctx.beginPath();ctx.moveTo(gt.x,y-110);ctx.lineTo(gt.x+34,y-98);ctx.lineTo(gt.x,y-86);ctx.fill()}
-    ctx.setLineDash([6,10]);ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(gt.x,0);ctx.lineTo(gt.x,H);ctx.stroke();ctx.setLineDash([])});
-  for(const p of g.players)if(!p.crashT){drawBike(p);if(p.brk&&p.brk.rev&&p.in_rev!==0){ctx.save();ctx.font='800 18px Chakra,system-ui';ctx.textAlign='center';ctx.fillStyle='#ffd60a';ctx.fillText('◀ R',p.T.x,p.T.y-46*p.K);ctx.restore()}}
+      ctx.fillStyle=gt.kind==='start'?'#2ef2ff':passed?'#4dff6a':'#ffd23a';ctx.beginPath();ctx.moveTo(gt.x,y-110);ctx.lineTo(gt.x+34*gt.dir,y-98);ctx.lineTo(gt.x,y-86);ctx.fill()}
+    ctx.setLineDash([6,10]);ctx.strokeStyle=gt.full?'rgba(255,255,255,.12)':'rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(gt.x,gt.t);ctx.lineTo(gt.x,gt.b);ctx.stroke();ctx.setLineDash([]);
+    if(!gt.full){ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=3;ctx.beginPath();for(const yy of[gt.t,gt.b]){ctx.moveTo(gt.x-9,yy);ctx.lineTo(gt.x+9,yy)}ctx.stroke()}});
+  for(const p of g.players)if(!p.crashT){drawBike(p);if(g.phase==='race'&&!p.turn&&p.brk&&p.brk.rev&&p.in_rev!==0){ctx.save();ctx.font='800 18px Chakra,system-ui';ctx.textAlign='center';ctx.fillStyle='#ffd60a';ctx.fillText((p.dir||1)>0?'◀ R':'R ▶',p.T.x,p.T.y-46*p.K);ctx.restore()}}
   for(const q of g.parts){ctx.globalAlpha=Math.min(1,q.t*2);ctx.fillStyle=q.col;ctx.fillRect(q.x-q.r/2,q.y-q.r/2,q.r,q.r)}ctx.globalAlpha=1;
   ctx.restore();
   ctx.textAlign='center';ctx.textBaseline='middle';
@@ -196,12 +228,14 @@ function trialDraw(){const g=G;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
     ctx.textAlign='right';ctx.fillStyle='#8a9';ctx.font='700 13px system-ui';ctx.fillText(`porte ${Math.min(p.cp,trGates.length-1)}/${trGates.length-1}`,x+cw-12,y+42)});
   const rec=(prefs.trialBest||{})['trial:'+store.cur];if(rec){ctx.textAlign='center';ctx.fillStyle='rgba(255,255,255,.55)';ctx.font='700 16px system-ui';ctx.fillText(`Record : ${fmtT(rec.t)} (${rec.n})`,W/2,84)}
   ctx.textAlign='center';ctx.textBaseline='middle';
-  if(g.phase==='count'){big('TRIAL · COURSE '+g.round,H*.3,56,'#fff');big('A / RT gaz · X saut · B frein · stick : pilote en arrière / en avant · Y porte',H*.42,24,'#aaa');big(''+Math.max(1,Math.ceil(g.pt)),H*.6,110,'#ffd23a')}
+  if(g.phase==='count'){big('TRIAL · COURSE '+g.round,H*.3,56,'#fff');big('A / RT gaz · X saut · B frein · stick : pilote en arrière / en avant · Y porte · clic stick droit : demi-tour',H*.42,22,'#aaa');big(''+Math.max(1,Math.ceil(g.pt)),H*.6,110,'#ffd23a')}
   if(g.phase==='end')big(g.firstDone?`${g.firstDone.name} gagne la course`:'Course terminée',H*.4,54,g.firstDone?g.firstDone.col:'#fff');
 }
-function drawBike(p){const K=p.K,R=p.R,F=p.F,T=p.T,rw=14*K,col=p.col;
-  const ax=(F.x-R.x),ay=(F.y-R.y),L=Math.hypot(ax,ay)||1,ux=ax/L,uy=ay/L,nx=uy,ny=-ux;
+function drawBike(p){const K=p.K,R=p.R,F=p.F,T=p.T,rw=14*K,col=p.col,dr=p.dir||1;
+  const ax=(F.x-R.x),ay=(F.y-R.y),L=Math.hypot(ax,ay)||1,ux=ax/L,uy=ay/L,nx=uy*dr,ny=-ux*dr;
   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor=col;ctx.shadowBlur=castMode()?0:10;
+  // demi-tour : la moto pivote sur elle-même (largeur 100 % → 0 → 100 % dans l'autre sens) en se soulevant un peu
+  if(p.turn){const f=Math.min(1,p.turn.t/TURN_T),cx=(R.x+F.x)/2,cy=(R.y+F.y)/2;ctx.translate(cx,cy-Math.sin(Math.PI*f)*10*K);ctx.scale(Math.max(.06,Math.abs(Math.cos(Math.PI*f))),1);ctx.translate(-cx,-cy)}
   // roues
   for(const w of[R,F]){ctx.strokeStyle=col;ctx.lineWidth=4*K;ctx.beginPath();ctx.arc(w.x,w.y,rw,0,7);ctx.stroke();ctx.lineWidth=1.5*K;ctx.beginPath();
     for(let i=0;i<3;i++){const a=p.rot+i*Math.PI/3;ctx.moveTo(w.x+Math.cos(a)*rw*.85,w.y+Math.sin(a)*rw*.85);ctx.lineTo(w.x-Math.cos(a)*rw*.85,w.y-Math.sin(a)*rw*.85)}ctx.stroke()}

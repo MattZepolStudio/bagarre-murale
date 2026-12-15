@@ -93,8 +93,9 @@ function showOver(){const g=G,ord=g.players.map((p,k)=>k).sort((a,b)=>g.score[b]
 function showOv(t,s,a,h){$('ovC').hidden=true;$('ovT').textContent=t;$('ovS').innerHTML=scoreChips();$('ovA').textContent=a;$('ovH').textContent=h;$('ov').hidden=false;uiSet($('ovA'))}
 $('pauseBtn').onclick=()=>{if(G&&G.phase!=='over')setPause(true)};
 $('ovA').onclick=()=>{if(!G)return;if(G.phase==='over')startMatch();else setPause(false)};
-$('ovB').onclick=()=>{$('ov').hidden=true;G=null;setMode('menu')};
-$('ovC').onclick=()=>{$('ov').hidden=true;G=null;openLobby()};
+// trialCleanup() avant G=null : sinon le moteur des motos continuait de tourner dans le menu
+$('ovB').onclick=()=>{$('ov').hidden=true;trialCleanup();G=null;setMode('menu')};
+$('ovC').onclick=()=>{$('ov').hidden=true;trialCleanup();G=null;openLobby()};
 
 const perf={calc:0,draw:0};
 function gameTick(dt){const _t0=performance.now();try{G.kind==='trial'?trialTick(dt):gameTick0(dt)}finally{perf.calc=perf.calc*.97+(performance.now()-_t0)*.03}}

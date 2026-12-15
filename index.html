@@ -405,6 +405,9 @@ body.padon:has(#selpanel:not([hidden])) #bVis::after{display:none}
 #selpanel .tilt{display:grid;grid-template-columns:42px 42px 42px;gap:4px;align-items:center}
 #selpanel .tilt button{height:34px;padding:0;justify-content:center;font-size:18px;border-radius:9px;border-color:rgba(0,240,255,.45)}
 #selpanel .tilt b{text-align:center;font-family:var(--f-disp);font-size:13px;color:var(--acc)}
+/* pastilles LT / RT : posées dans le coin des petits boutons de pente (pas de place à côté) */
+#selpanel .tilt button{position:relative}
+body.padon #selpanel .tilt [data-pad]::after{position:absolute;top:-8px;right:-8px;margin:0;min-width:15px;height:15px;font-size:8.5px;padding:0 3px}
 
 /* palette d'outils : 4 colonnes côte à côte, compacte, jamais coupée en bas */
 #toolpal:not([hidden]){display:grid!important;}
@@ -488,9 +491,9 @@ body.padon:has(#selpanel:not([hidden])) #bVis::after{display:none}
 <div id="wallpal" class="pop" hidden>
   <button id="bFloor">Sol</button><button id="bWalls">⇆ Bords</button><button id="bGates">🏁 Départ et portes du Trial</button><button id="bGuides"># Grille</button>
 </div>
-<div id="gatebar" hidden><b>🏁 Trial</b><span>glisse la moto et les lignes</span><button id="gAdd">＋ Passage</button><button id="gDel">－ Passage</button><button id="gAuto">Auto</button><button id="gOk" class="pri">OK</button></div>
+<div id="gatebar" hidden><b>🏁 Trial</b><span>glisse la moto et les portes · ronds = hauteur · étiquette = sens</span><button id="gAdd">＋ Passage</button><button id="gDel">－ Passage</button><button id="gAuto">Auto</button><button id="gOk" class="pri">OK</button></div>
 <div id="selpanel" class="r" hidden>
-  <div class="padw"><div class="tilt" id="tiltRow"><button data-n="tl" aria-label="Pencher à gauche">↶</button><b id="tiltVal">0°</b><button data-n="tr" aria-label="Pencher à droite">↷</button></div>
+  <div class="padw"><div class="tilt" id="tiltRow"><button data-n="tl" data-pad="LT" aria-label="Pencher à gauche">↶</button><b id="tiltVal">0°</b><button data-n="tr" data-pad="RT" aria-label="Pencher à droite">↷</button></div>
   <div class="pad">
     <span></span><button data-n="u">▲</button><span></span>
     <button data-n="l">◀</button><button data-n="d">▼</button><button data-n="r">▶</button>
@@ -558,7 +561,7 @@ body.padon:has(#selpanel:not([hidden])) #bVis::after{display:none}
   <div class="srow"><span>Taille des personnages</span><div class="row stepper"><button id="sizeMinus" aria-label="Plus petit">－</button><b id="sizeVal">100 %</b><button id="sizePlus" aria-label="Plus grand">＋</button></div></div>
   <div class="srow"><span>Décor qui bouge<small>blocs qui tombent, plateformes fragiles</small></span><button id="bDyn" class="tgl" aria-label="Décor qui bouge">Oui</button></div>
   <div class="srow"><span>Affichage<small>Cast : moins d'effets pour le Chromecast</small></span><button id="bCast" class="chip badge on">Cast</button></div>
-  <div class="srow"><span>Plateformes traversables<small>passer à travers par en dessous, ↓ + A pour descendre</small></span><button id="bPass" class="tgl" aria-label="Plateformes traversables">Non</button></div>
+  <div class="srow"><span>Plateformes traversables<small>passer à travers par en dessous (Bagarre et Trial), ↓ + A pour descendre</small></span><button id="bPass" class="tgl" aria-label="Plateformes traversables">Non</button></div>
   <div class="srow"><span>Musique</span><button id="bMus" class="tgl on" aria-label="Musique">Oui</button></div>
   <div class="srow"><span>Images par seconde</span><button id="bFps" class="chip badge on">30</button></div>
 </div>
@@ -615,7 +618,7 @@ body.padon:has(#selpanel:not([hidden])) #bVis::after{display:none}
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-15 13:48';
+const VERSION='2026-12-15 14:39';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false});
 const W=1600;let H=900,S=1,DPR=1;
@@ -716,7 +719,7 @@ addEventListener('popstate',()=>{if(mode!=='menu')history.pushState({g:1},'');el
 const keys=new Set();
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;keys.add(e.code);if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault();onKey(e.code)});
 addEventListener('keyup',e=>keys.delete(e.code));
-const KB=[{l:'KeyA',r:'KeyD',u:'KeyW',d:'KeyS',j:'Space',a:'KeyF',g:'KeyG',s:'KeyH'},{l:'ArrowLeft',r:'ArrowRight',u:'ArrowUp',d:'ArrowDown',j:'ArrowUp',a:'KeyK',g:'KeyL',s:'KeyJ'}];
+const KB=[{l:'KeyA',r:'KeyD',u:'KeyW',d:'KeyS',j:'Space',a:'KeyF',g:'KeyG',s:'KeyH',t:'KeyR'},{l:'ArrowLeft',r:'ArrowRight',u:'ArrowUp',d:'ArrowDown',j:'ArrowUp',a:'KeyK',g:'KeyL',s:'KeyJ',t:'KeyI'}];
 let padCache=null;const pads=()=>{if(padCache)return padCache;try{return navigator.getGamepads?Array.from(navigator.getGamepads()):[]}catch(e){return[]}};
 const NONE={mx:0,up:false,down:false,jump:false,atk:false,gren:false,dash:false,start:false};
 function readCtrl(c){
@@ -733,7 +736,7 @@ function setMode(m){if(m!=='editor'&&typeof edHint==='function')edHint(null);
   mode=m;
   $('menu').hidden=m!=='menu';$('edbar').hidden=m!=='editor';$('lobby').hidden=m!=='lobby';$('pauseBtn').hidden=m!=='game';$('ov').hidden=true;$('cam').hidden=m!=='cam';
   if(m!=='cam')stopCam();if(m!=='game'&&typeof trialCleanup==='function')trialCleanup();
-  if(m!=='editor'){$('selpanel').hidden=true;$('phbar').hidden=true;$('phtop').hidden=true}else{sel=-1;updSel();refreshEd()}
+  if(m!=='editor'){$('selpanel').hidden=true;$('phbar').hidden=true;$('phtop').hidden=true;$('gatebar').hidden=true}else{sel=-1;updSel();refreshEd()}
   if(m!=='editor')$('wiz').hidden=true;if(m==='menu'){$('mName').textContent=store.cur;wiz=null}
   if(m!=='menu'){wake();guardBack()}
   applyKS();musSync();
@@ -830,16 +833,17 @@ const CTLS={
   kb:[['Bouger','<b>Q D</b> (ou A D)','<b>← →</b>'],['Sauter','<b>Espace</b> ou <b>Z</b>','<b>↑</b>'],['Frapper / tirer','<b>F</b>','<b>K</b>'],['Grenade · bouclier','<b>G</b>','<b>L</b>'],['Dash','<b>H</b>','<b>J</b>'],['Rejoindre','<b>F</b>','<b>K</b>']],
   tips:"<p><b>\u2191 + frapper</b> : uppercut \u00b7 <b>\u2193 + frapper</b> : balayage au sol, piqu\u00e9 en l'air.</p>\n      <p><b>Contre un mur</b> : pousse vers lui et saute pour grimper, pousse \u00e0 l'oppos\u00e9 pour un grand rebond.</p>\n      <p><b>Armes</b> : elles tombent du ciel, attention au recul. Le <b>souffleur</b> et le <b>laser</b> sont rares !</p>\n      <p><b>S'accrocher</b> : saute près du bord d'un meuble pour t'y agripper, puis <b>A</b> ou <b>↑</b> pour te hisser, <b>↓</b> pour lâcher, <b>A</b> en t'éloignant pour sauter. Attrape aussi les <b>cordes et lianes</b> : <b>◀ ▶</b> pour te balancer, <b>A</b> pour te lancer.</p><p><b>Caisses et objets suspendus</b> : tire ou frappe dedans pour les pousser. Tire dans une <b>corde</b> pour faire tomber la lampe ou la planche sur ceux qui sont dessous !</p><p><b>Barils rouges</b> : ils explosent au moindre coup. <b>Pics</b> et <b>lave</b> font mal et projettent.</p>\n      <p><b>\u00c9p\u00e9e / arc & bouclier</b> : maintiens <b>B</b> pour lever le bouclier. \u00c0 l'arc, maintiens <b>X</b> pour bander.</p>\n      <p><b>3 coups d'affil\u00e9e</b> sur toi ? Tu te d\u00e9gages automatiquement.</p>"},
  trial:{n:'🏍️ Trial',
-  L:[['LT','Frein','LT ou B · 2× à l\'arrêt : marche arrière'],['LS','Se pencher','← arrière · → avant'],['DP','Se pencher aussi','croix ← →'],['START','Pause','']],
+  L:[['LT','Frein','LT ou B · 2× à l\'arrêt : marche arrière'],['LS','Se pencher','← arrière · → avant'],['DP','Se pencher aussi','croix ← →'],['RS','Demi-tour','clic du stick · presque à l\'arrêt'],['START','Pause','']],
   R:[['RT','Gaz','RT ou A'],['X','Petit saut',''],['Y','Revenir','dernière porte · 2× : passer (+10 s)'],['B','Frein','']],
-  kb:[['Gaz','<b>Espace</b>','<b>↑</b>'],['Se pencher','<b>Q D</b> (ou A D)','<b>← →</b>'],['Frein','<b>G</b> ou <b>S</b>','<b>L</b> ou <b>↓</b>'],['Petit saut','<b>F</b>','<b>K</b>'],['Revenir à la porte','<b>H</b>','<b>J</b>'],['Rejoindre','<b>F</b>','<b>K</b>']],
+  kb:[['Gaz','<b>Espace</b>','<b>↑</b>'],['Se pencher','<b>Q D</b> (ou A D)','<b>← →</b>'],['Frein','<b>G</b> ou <b>S</b>','<b>L</b> ou <b>↓</b>'],['Petit saut','<b>F</b>','<b>K</b>'],['Revenir à la porte','<b>H</b>','<b>J</b>'],['Demi-tour','<b>R</b>','<b>I</b>'],['Rejoindre','<b>F</b>','<b>K</b>']],
   tips:`<p><b>But</b> : franchis les portes dans l'ordre, du départ à l'arrivée, le plus vite possible. Ton meilleur temps est gardé pour chaque mur.</p>
    <p><b>Monter une caisse</b> : penche-toi en <b>arrière</b> et accélère pour lever la roue avant, puis penche-toi en <b>avant</b> quand elle est dessus.</p>
    <p><b>Dans une descente</b>, penche-toi en avant et freine pour ne pas te retourner.</p>
    <p><b>En l'air</b>, le stick fait tourner la moto : vise une réception sur les deux roues.</p>
    <p><b>Marche arrière</b> : arrête-toi, puis appuie <b>deux fois</b> sur le frein (ou garde-le appuyé) : la moto recule tant que tu tiens le frein.</p>
    <p><b>Coincé ou tombé ?</b> <b>Y</b> te ramène à la dernière porte. Appuie <b>deux fois vite</b> pour passer à la porte suivante, avec 10 secondes de pénalité.</p>
-   <p><b>Bascules</b> et <b>plateformes mobiles</b> : attends le bon moment pour monter dessus.</p>`}};
+   <p><b>Bascules</b> et <b>plateformes mobiles</b> : attends le bon moment pour monter dessus.</p>
+    <p><b>Demi-tour</b> : arrête-toi et clique le <b>stick droit</b> (R / I au clavier) : la moto pivote et repart dans l'autre sens. Dans l'éditeur, touche l'étiquette d'une porte pour choisir son sens (→ ou ←) et faire des circuits aller-retour.</p>`}};
 let ctlGame='fight';
 function renderCtl(g){ctlGame=CTLS[g]?g:'fight';const C=CTLS[ctlGame];
   $('ctlGame').innerHTML=Object.keys(CTLS).map(k=>`<button class="chip${k===ctlGame?' on':''}" data-g="${k}">${CTLS[k].n}</button>`).join('');
@@ -927,22 +931,36 @@ $('bGuides').onclick=()=>{guides=!guides;refreshEd()};
 let edGates=false;
 function defGates(){const wl=wallsOf(map()),L=wl?wl.l:0,R=wl?wl.r:1;return[L+90/W,L+(R-L)*.36,L+(R-L)*.66,R-70/W]}
 function gatesOf(m){m=m||map();return m.gates&&m.gates.length>=2?m.gates:defGates()}
+// sens de chaque porte : 1 = à franchir vers la droite, -1 = vers la gauche (circuits aller-retour) ; par défaut tout vers la droite
+function gateDirs(m){m=m||map();const own=m.gates&&m.gates.length>=2;return gatesOf(m).map((_,i)=>own&&m.gdirs&&m.gdirs[i]===-1?-1:1)}
+// hauteur de chaque porte : [haut, bas] (0 = plafond, 1 = bas de l'image) ; par défaut toute la hauteur
+function gateSpans(m){m=m||map();const own=m.gates&&m.gates.length>=2;return gatesOf(m).map((_,i)=>{const v=own&&m.gspan&&m.gspan[i];return v&&v.length===2&&v[1]>v[0]?v.slice():[0,1]})}
+const GATE_MIN=100; // hauteur minimale d'une porte (px), un peu plus que la moto
+// hauteur où l'on dessine (et attrape) le rond d'un bout de porte : jamais sous la barre d'outils en haut ni sous la barre Trial en bas
+function gateHY(x,y){let lo=30,hi=H-30;for(const[id,top]of[['edbar',1],['gatebar',0]]){const el=$(id);if(!el||el.hidden)continue;const r=el.getBoundingClientRect();if(!r.width)continue;
+    const a=toW({clientX:r.left,clientY:top?r.bottom:r.top}),b=toW({clientX:r.right,clientY:top?r.bottom:r.top});if(x<Math.min(a.x,b.x)-24||x>Math.max(a.x,b.x)+24)continue;
+    if(top)lo=Math.max(lo,Math.max(a.y,b.y)+20);else hi=Math.min(hi,Math.min(a.y,b.y)-20)}return clamp(y,lo,Math.max(lo,hi))}
 // point de départ des motos (à placer soi-même) ; par défaut juste avant la porte de départ, sur le sol
 function surfBelowEd(x,y){let best=map().floor?GY(x):H;for(const r0 of map().rects){if(!(r0.t==='p'||r0.t==='b'||r0.t==='d'))continue;const r=wr(r0);if(x>=r.x&&x<=r.x+r.w&&r.y>=y-30&&r.y<best)best=r.y}return best}
-function trialStartOf(m){m=m||map();if(m.tstart)return m.tstart;const g=gatesOf(m)[0];return{x:Math.max(.03,g-60/W),y:null}}
-$('bGates').onclick=()=>{edGates=!edGates;closePops();if(edGates&&!map().gates){map().gates=defGates();save()}refreshEd();if(edGates)toast('Portes du trial : glisse la moto pour placer le départ, et chaque ligne pour placer les portes (la dernière est l\'arrivée). Le parcours va de gauche à droite.')};
+function trialStartOf(m){m=m||map();if(m.tstart)return m.tstart;const g=gatesOf(m)[0],d=gateDirs(m)[0];return{x:clamp(g-d*60/W,.03,.97),y:null}}
+$('bGates').onclick=()=>{edGates=!edGates;closePops();if(edGates&&!map().gates){map().gates=defGates();save()}refreshEd();if(edGates)toast('Portes du trial : glisse la moto pour placer le départ, et chaque ligne pour placer les portes (la dernière est l\'arrivée). Tire les ronds pour régler leur hauteur. Touche l\'étiquette d\'une porte pour changer son sens (→ ou ←) : avec le demi-tour (clic du stick droit), tu peux faire des allers-retours.')};
 $('gOk').onclick=()=>{edGates=false;refreshEd()};
-$('gAdd').onclick=()=>{const g=gatesOf().slice();if(g.length>=8)return;let bi=0,bd=0;for(let i=0;i<g.length-1;i++)if(g[i+1]-g[i]>bd){bd=g[i+1]-g[i];bi=i}g.splice(bi+1,0,(g[bi]+g[bi+1])/2);map().gates=g;save();toast(g.length-2+' passage'+(g.length>3?'s':''))};
-$('gDel').onclick=()=>{const g=gatesOf().slice();if(g.length<=2)return;g.splice(Math.floor(g.length/2),1);map().gates=g;save();toast(g.length-2+' passage'+(g.length>3?'s':''))};
-$('gAuto').onclick=()=>{map().gates=defGates();delete map().tstart;save();toast('Portes et départ remis à leur place automatique')};
-function drawGatesEd(){const g=gatesOf();ctx.save();
-  {const st=trialStartOf(),x=st.x*W,y=st.y!=null?st.y*H:(map().floor?GY(x):H*.9),on=drag&&drag.k==='tstart',K=csNow()*1.25;
+$('gAdd').onclick=()=>{const g=gatesOf().slice(),dr=gateDirs();if(g.length>=8)return;let bi=0,bd=0;for(let i=0;i<g.length-1;i++)if(Math.abs(g[i+1]-g[i])>bd){bd=Math.abs(g[i+1]-g[i]);bi=i}g.splice(bi+1,0,(g[bi]+g[bi+1])/2);dr.splice(bi+1,0,dr[bi+1]);const sp=gateSpans();sp.splice(bi+1,0,sp[bi+1].slice());map().gates=g;map().gdirs=dr;map().gspan=sp;save();toast(g.length-2+' passage'+(g.length>3?'s':''))};
+$('gDel').onclick=()=>{const g=gatesOf().slice(),dr=gateDirs();if(g.length<=2)return;const k=Math.floor(g.length/2),sp=gateSpans();g.splice(k,1);dr.splice(k,1);sp.splice(k,1);map().gates=g;map().gdirs=dr;map().gspan=sp;save();toast(g.length-2+' passage'+(g.length>3?'s':''))};
+$('gAuto').onclick=()=>{map().gates=defGates();delete map().gdirs;delete map().gspan;delete map().tstart;save();toast('Portes et départ remis à leur place automatique')};
+// étiquette d'une porte dans l'éditeur : décalée en hauteur pour que deux portes au même endroit (aller et retour) ne se cachent pas
+function gateLbl(i,n,d,sp){const t=sp[0]*H,b=sp[1]*H,m=(t+b)/2;return{t:(i===0?'Départ':i===n-1?'🏁 Arrivée':'Porte '+i)+(d>0?'  →':'  ←'),y:b-t>150?clamp(m+((i%3)-1)*46,t+24,b-24):m}}
+function drawGatesEd(){const g=gatesOf(),D=gateDirs(),SP=gateSpans();ctx.save();
+  {const st=trialStartOf(),x=st.x*W,y=st.y!=null?st.y*H:(map().floor?GY(x):H*.9),on=drag&&drag.k==='tstart',K=csNow()*1.25,d=D[0];
     ctx.strokeStyle=on?'#fff':'#2ef2ff';ctx.lineWidth=4;ctx.setLineDash([]);for(const dx of[-26,26]){ctx.beginPath();ctx.arc(x+dx*K,y-14*K,14*K,0,7);ctx.stroke()}
-    ctx.beginPath();ctx.moveTo(x-26*K,y-14*K);ctx.lineTo(x,y-30*K);ctx.lineTo(x+26*K,y-14*K);ctx.moveTo(x,y-30*K);ctx.lineTo(x+4*K,y-58*K);ctx.stroke();ctx.beginPath();ctx.arc(x+6*K,y-66*K,7*K,0,7);ctx.fillStyle=ctx.strokeStyle;ctx.fill();
+    ctx.beginPath();ctx.moveTo(x-26*K,y-14*K);ctx.lineTo(x,y-30*K);ctx.lineTo(x+26*K,y-14*K);ctx.moveTo(x,y-30*K);ctx.lineTo(x+4*K*d,y-58*K);ctx.stroke();ctx.beginPath();ctx.arc(x+6*K*d,y-66*K,7*K,0,7);ctx.fillStyle=ctx.strokeStyle;ctx.fill();
     ctx.font='900 18px system-ui';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillStyle='#2ef2ff';ctx.fillText('Départ des motos',x,y-80*K)}g.forEach((v,i)=>{const x=v*W,last=i===g.length-1,first=i===0,col=first?'#2ef2ff':last?'#fff':'#ffd23a',on=drag&&drag.k==='gate'&&drag.i===i;
-  ctx.strokeStyle=col;ctx.lineWidth=on?6:4;ctx.setLineDash([16,10]);ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();ctx.setLineDash([]);
-  const t=first?'Départ':last?'🏁 Arrivée':'Porte '+i;ctx.font='900 22px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const w2=ctx.measureText(t).width+24;
-  ctx.fillStyle='rgba(0,0,0,.75)';rr(x-w2/2,H*.5-18,w2,36,18);ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=col;ctx.fillText(t,x,H*.5+1)});ctx.restore()}
+  const yt=SP[i][0]*H,yb=SP[i][1]*H,onE=drag&&drag.k==='gateEnd'&&drag.i===i;
+  ctx.strokeStyle=col;ctx.lineWidth=on||onE?6:4;ctx.setLineDash([16,10]);ctx.beginPath();ctx.moveTo(x,yt);ctx.lineTo(x,yb);ctx.stroke();ctx.setLineDash([]);
+  // poignées : tirer pour régler le haut et le bas de la porte
+  for(const[y,e]of[[yt,'t'],[yb,'b']]){const hy=gateHY(x,y);ctx.fillStyle=onE&&drag.end===e?'#fff':'rgba(0,0,0,.8)';ctx.strokeStyle=col;ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,hy,11,0,7);ctx.fill();ctx.stroke();ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,hy,4,0,7);ctx.fill()}
+  const L=gateLbl(i,g.length,D[i],SP[i]);ctx.font='900 22px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';const w2=ctx.measureText(L.t).width+24;
+  ctx.fillStyle='rgba(0,0,0,.75)';rr(x-w2/2,L.y-18,w2,36,18);ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=col;ctx.fillText(L.t,x,L.y+1)});ctx.restore()}
 $('bEdBack').onclick=()=>setMode('menu');
 $('bEdPlay').onclick=()=>openLobby();
 $('bFold').onclick=()=>{const e=$('edbar');e.classList.toggle('mini');$('bFold').textContent=e.classList.contains('mini')?'▾ Outils':'▴'};
@@ -1074,7 +1092,12 @@ cv.addEventListener('pointerdown',e=>{
   if(mode!=='editor')return;closePops();e.preventDefault();const p=toW(e);try{cv.setPointerCapture(e.pointerId)}catch(_){}
   if(edView==='photo'&&phStep==='corners'){$('phtop').style.opacity=.12;phDown(p);return}
   if(edGates&&!wiz){{const st=trialStartOf(),sx=st.x*W,sy=st.y!=null?st.y*H:(map().floor?GY(sx):H*.9);if(Math.abs(p.x-sx)<70&&p.y>sy-110&&p.y<sy+20){sel=-1;updSel();drag={k:'tstart'};return}}
-    const g=gatesOf();let bi=-1,bd=50;g.forEach((v,i)=>{const d=Math.abs(v*W-p.x);if(d<bd){bd=d;bi=i}});if(bi>=0){if(!map().gates)map().gates=g.slice();sel=-1;updSel();drag={k:'gate',i:bi};return}}
+    const g=gatesOf(),D=gateDirs(),SP=gateSpans();let bi=-1,bd=50,tap=false,end=null;ctx.font='900 22px system-ui';
+    const own=()=>{const m=map();if(!m.gates)m.gates=g.slice();m.gdirs=gateDirs(m);m.gspan=gateSpans(m)};
+    g.forEach((v,i)=>{const L=gateLbl(i,g.length,D[i],SP[i]),hw=ctx.measureText(L.t).width/2+12;if(!tap&&Math.abs(p.x-v*W)<hw&&Math.abs(p.y-L.y)<20){bi=i;tap=true}});
+    if(!tap){let ed=26;g.forEach((v,i)=>{for(const[y,e]of[[SP[i][0]*H,'t'],[SP[i][1]*H,'b']]){const d=Math.hypot(v*W-p.x,gateHY(v*W,y)-p.y);if(d<ed){ed=d;bi=i;end=e}}})}
+    if(end){own();sel=-1;updSel();drag={k:'gateEnd',i:bi,end};return}
+    if(!tap)g.forEach((v,i)=>{const d=Math.abs(v*W-p.x);if(d<bd&&p.y>SP[i][0]*H-30&&p.y<SP[i][1]*H+30){bd=d;bi=i}});if(bi>=0){own();sel=-1;updSel();drag={k:'gate',i:bi,tap,x0:p.x,y0:p.y,s0:SP[bi].slice()};return}}
   if(wiz==='cadre'||wiz==='sol'){const g=grabHandle(p);if(g){sel=-1;updSel();drag=g;return}}
   if(wiz==='cadre'){const wl=map().walls,F=floorPts(),yb=Math.max(...F.map(q=>q[1]))*H;const c=[['l',Math.abs(p.x-wl.l*W)],['r',Math.abs(p.x-wl.r*W)],['t',Math.abs(p.y-wl.t*H)],['b',Math.abs(p.y-yb)]].sort((a,b)=>a[1]-b[1])[0];
     if(c[1]<90){drag=c[0]==='t'?{k:'ceil'}:c[0]==='b'?{k:'base'}:{k:'wall',side:c[0]};drag.hk=c[0];if(c[0]==='t')drag.hoy=wl.t*H-p.y;else if(c[0]==='b')drag.hoy=yb-p.y;else drag.hox=wl[c[0]]*W-p.x}return}
@@ -1103,7 +1126,8 @@ cv.addEventListener('pointermove',e=>{
   if(drag.k==='ceil'){const wl=map().walls;wl.t=clamp(p.y/H,0,.7);return}
   if(drag.k==='base'){const m=map(),v=clamp(p.y/H,.3,1),F=floorPts(),d=v-Math.max(...F.map(q=>q[1]));m.floorPts=F.map(([x,y])=>[x,clamp(y+d,.12,1)]);fpVer++;return}
   if(drag.k==='tstart'){const x=clamp(p.x/W,.02,.98);map().tstart={x,y:clamp(surfBelowEd(x*W,p.y+40)/H,.05,1)};return}
-  if(drag.k==='gate'){const g=map().gates,i=drag.i,lo=i>0?g[i-1]+.02:.01,hi=i<g.length-1?g[i+1]-.02:.99;g[i]=clamp(p.x/W,lo,hi);return}
+  if(drag.k==='gate'){if(drag.tap){if(Math.hypot(p.x-drag.x0,p.y-drag.y0)<12)return;drag.tap=false}const m=map(),s0=drag.s0,h=s0[1]-s0[0];m.gates[drag.i]=clamp(p.x/W,.01,.99);const t=clamp(s0[0]+(p.y-drag.y0)/H,0,1-h);m.gspan[drag.i]=[t,t+h];return}
+  if(drag.k==='gateEnd'){const sp=map().gspan[drag.i],mn=GATE_MIN/H;if(drag.end==='t')sp[0]=clamp(p.y/H,0,sp[1]-mn);else sp[1]=clamp(p.y/H,sp[0]+mn,1);return}
   if(drag.k==='wfloor'){const dy=(p.y-drag.y0)/H,m=map();m.floorPts=drag.F0.map(([x,y])=>[x,clamp(y+dy,.12,1)]);fpVer++;return}
   if(drag.k==='wall'){const wl=map().walls;if(drag.side==='l')wl.l=clamp(p.x/W,0,wl.r-.1);else wl.r=clamp(p.x/W,wl.l+.1,1);return}
   if(drag.k==='fpt'){const F=floorPts(),i=drag.i,last=F.length-1;F[i][1]=clamp(p.y/H,.12,1);
@@ -1113,7 +1137,7 @@ cv.addEventListener('pointermove',e=>{
   else if(drag.k==='new'){tmp={x:Math.min(drag.sx,p.x),y:Math.min(drag.sy,p.y),w:Math.abs(p.x-drag.sx),h:Math.abs(p.y-drag.sy)}}
 });
 function endDrag(){
-  if(!drag)return;if(drag.k==='wfloor'){drag=null;save();return}
+  if(!drag)return;if(drag.k==='gate'&&drag.tap){const m=map(),D=gateDirs(),i=drag.i;D[i]=-D[i];m.gdirs=D;drag=null;save();const n=gatesOf().length;toast((i===0?'Départ':i===n-1?'Arrivée':'Porte '+i)+' : sens '+(D[i]>0?'→ vers la droite':'← vers la gauche'));return}if(drag.k==='wfloor'){drag=null;save();return}
   if(edView==='photo'&&phStep==='corners'){phUp();return}
   if(drag.k==='move'&&map().rects[sel]&&map().rects[sel].t==='d'){const r0=map().rects[sel],r=wr(r0),sb=surfaceBelow(r.x,r.x+r.w,r.y+r.h-r.h*.5,new Set([r0]));if(sb!==null)r0.y=(sb-r.h)/H}
   if(drag.k==='new'&&tmp&&wiz==='meubles'&&wizMan&&tmp.w<26&&tmp.h<26){const R=map().rects;R.push({x:clamp(tmp.x-110,0,W-220)/W,y:tmp.y/H,w:220/W,h:14/H,t:'p',inv:true});sel=R.length-1;tmp=null}
@@ -1658,20 +1682,25 @@ const HAT={};function padHat(gp){const o={l:0,r:0,u:0,d:0};if(gp.mapping==='stan
   const h=gp.axes[9];if(h!=null&&Math.abs(h)>1.05)H0.h9=true;
   if(H0.h9&&h!=null&&Math.abs(h)<=1.05){if(h<-.85||h>.85)o.u=1;if(h>-.8&&h<-.1)o.r=1;if(h>-.3&&h<.6)o.d=1;if(h>.3&&h<1.05)o.l=1}
   else if(gp.axes.length>=8){const x=gp.axes[6]||0,y=gp.axes[7]||0;if(Math.abs(x)<.1&&Math.abs(y)<.1)H0.a67++;if(H0.a67>30){if(x<-.5)o.l=1;if(x>.5)o.r=1;if(y<-.5)o.u=1;if(y>.5)o.d=1}}return o}
-function padState(gp){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const x=gp.axes[0]||0,y=gp.axes[1]||0,hp=padHat(gp);
-  return{a:b(0),b:b(1),st:b(9),sel:b(8),lb:b(4),rb:b(5),l:b(14)||x<-.55||!!hp.l,r:b(15)||x>.55||!!hp.r,u:b(12)||y<-.55||!!hp.u,d:b(13)||y>.55||!!hp.d}}
+// stick des menus : axes calibrés au repos, et seulement la direction dominante (pousser à droite en descendant un peu
+// ne doit pas compter « bas » : sinon « Installer mon mur » → droite tombait sur « Commandes »)
+function padState(gp){const b=n=>!!(gp.buttons[n]&&gp.buttons[n].pressed);const x0=ax(gp,0),y0=ax(gp,1),x=Math.abs(x0)>=Math.abs(y0)?x0:0,y=Math.abs(y0)>Math.abs(x0)?y0:0,hp=padHat(gp);
+  return{a:b(0),b:b(1),st:b(9),sel:b(8),lb:b(4),rb:b(5),l:b(14)||x<-.7||!!hp.l,r:b(15)||x>.7||!!hp.r,u:b(12)||y<-.7||!!hp.u,d:b(13)||y>.7||!!hp.d}}
 function uiButtons(box){return[...box.querySelectorAll('button')].filter(e=>!e.disabled&&!e.hidden&&e.offsetParent!==null)}
 function uiSet(e){if(uiF)uiF.classList.remove('pfocus');uiF=e||null;if(uiF){uiF.classList.add('pfocus');try{uiF.scrollIntoView({block:'nearest'})}catch(_){}}}
 function uiMove(box,dir){const L=uiButtons(box);if(!L.length)return;if(!uiF||!L.includes(uiF)){uiSet(L.find(e=>e.classList.contains('pri'))||L[0]);return}
-  const a=uiF.getBoundingClientRect(),ax=a.left+a.width/2,ay=a.top+a.height/2;let best=null,bd=1e9;
+  // d'abord un bouton sur la même ligne (← →) ou la même colonne (↑ ↓) ; ailleurs seulement s'il n'y en a pas
+  // (sinon, sur grand écran, « Installer mon mur » → tombait sur « Commandes », plus proche que « Éditeur » d'un bouton large à l'autre)
+  const a=uiF.getBoundingClientRect(),ax=a.left+a.width/2,ay=a.top+a.height/2;let best=null,bd=1e9,bestO=null,bdO=1e9;
   for(const e of L){if(e===uiF)continue;const r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay;
-    const hz=dir==='l'||dir==='r',main=dir==='l'?-dx:dir==='r'?dx:dir==='u'?-dy:dy,overlap=hz?(r.top<a.bottom&&r.bottom>a.top):(r.left<a.right&&r.right>a.left),side=overlap?0:(hz?Math.abs(dy):Math.abs(dx))*3+80;if(main<=4)continue;const sc=main+side;if(sc<bd){bd=sc;best=e}}
-  if(best)uiSet(best)}
+    const hz=dir==='l'||dir==='r',main=dir==='l'?-dx:dir==='r'?dx:dir==='u'?-dy:dy,overlap=hz?(r.top<a.bottom&&r.bottom>a.top):(r.left<a.right&&r.right>a.left),cross=hz?Math.abs(dy):Math.abs(dx);if(main<=4)continue;
+    if(overlap){const sc=main+cross*.3+(hz?Math.abs(r.top-a.top):Math.abs(r.left-a.left))*.1;if(sc<bdO){bdO=sc;bestO=e}}/* égalité : le bouton aligné à gauche (ou en haut) */else{const sc=main+cross*3+80;if(sc<bd){bd=sc;best=e}}}
+  if(bestO||best)uiSet(bestO||best)}
 function uiBox(){if(!$('ask').hidden)return null;if(mode==='editor'&&(wiz==='start'||wiz==='fin'||wiz==='mode'))return $('wiz');if(mode==='cam'&&!$('cam').hidden)return $('cam');for(const id of['conf','ctl','help','maps','modes','lset','games','themes'])if(!$(id).hidden)return $(id);if(!$('ov').hidden)return $('ov');if(mode==='menu')return $('menu');if(mode==='lobby')return $('lobby');return null}
 const uiPrev={};
 /* ---------- éditeur à la manette : une petite main comme une souris ---------- */
 const hand={x:0,y:0,on:false,down:false,prev:{},rep:0,nudge:null,pid:77};
-const HB={a:0,b:1,x:2,y:3,lb:4,rb:5,sel:8,st:9,u:12,d:13,l:14,r:15};
+const HB={a:0,b:1,x:2,y:3,lb:4,rb:5,lt:6,rt:7,sel:8,st:9,u:12,d:13,l:14,r:15};
 function handEv(type){cv.dispatchEvent(new PointerEvent(type,{clientX:hand.x,clientY:hand.y,pointerId:hand.pid,bubbles:true,cancelable:true,isPrimary:true,pointerType:'mouse'}))}
 function handShow(){const h=$('hand');h.hidden=!hand.on||mode!=='editor';h.style.left=hand.x+'px';h.style.top=hand.y+'px';h.classList.toggle('down',hand.down||!!hand.nudge)}
 cv.addEventListener('pointerdown',e=>{if(e.pointerId!==hand.pid&&e.pointerType==='touch'){hand.on=false;handShow()}},true);
@@ -1684,7 +1713,7 @@ function edPad(dt){
     if(Math.hypot(ax_,ay)>.2){mx+=ax_;my+=ay}if(Math.hypot(rx,ry)>.25){fx+=rx;fy+=ry}for(const k in HB)if(b(HB[k]))cur[k]=true}
   const pv=hand.prev,E=k=>cur[k]&&!pv[k];hand.prev=cur;
   const any=mx||my||fx||fy||Object.values(cur).some(Boolean);if(!any&&!hand.on)return;
-  if(!hand.on){hand.on=true;hand.x=innerWidth/2;hand.y=innerHeight/2;toast('🎮 Main à la manette : stick = déplacer · A = cliquer/glisser · B = retour · START = '+(wiz?'étape suivante':'jouer')+' · X = supprimer · Y = outil');handShow();return}
+  if(!hand.on){hand.on=true;hand.x=innerWidth/2;hand.y=innerHeight/2;toast('🎮 Main à la manette : stick = déplacer · A = cliquer/glisser · B = retour · START = '+(wiz?'étape suivante':'jouer')+' · X = supprimer · Y = outil · LT / RT = pencher une plateforme');handShow();return}
   // déplacement : stick gauche rapide (accélération progressive), stick droit lent, croix au pixel près (avec répétition)
   const m=Math.hypot(mx,my);hand.ht=m>0?(hand.ht||0)+dt:0;const sp=innerWidth*.62*Math.pow(Math.min(1,m*1.15),1.6)*(.5+.5*Math.min(1,hand.ht/.7));let dx=0,dy=0;
   if(m>0){dx+=mx/m*sp*dt;dy+=my/m*sp*dt}
@@ -1704,6 +1733,11 @@ function edPad(dt){
   if(E('x')&&sel>=0)$('sDel').click();
   if(E('y')){tool=TORDER[(TORDER.indexOf(tool)+1)%TORDER.length];refreshEd();toast('Outil : '+TYPES[tool].n)}
   if(E('lb')&&sel>=0)$('sDup').click();
+  // LT / RT : pencher la plateforme sélectionnée (comme ↶ ↷) ; en maintenant, elle continue de pencher
+  {const td=cur.lt&&!cur.rt?'tl':cur.rt&&!cur.lt?'tr':null,isP=sel>=0&&map().rects[sel]&&map().rects[sel].t==='p';
+    if(td&&(E('lt')||E('rt'))){if(isP){nudge(td);hand.tilt=td;hand.tt=0;hand.tr=0}else{hand.tilt=null;toast('LT / RT : sélectionne d\'abord une plateforme pour la pencher')}}
+    else if(td&&isP&&hand.tilt===td){hand.tt+=dt;if(hand.tt>.3){hand.tr+=dt;while(hand.tr>.055){hand.tr-=.055;nudge(td)}}}
+    if(!td)hand.tilt=null}
   if(E('rb')){if(sel>=0)$('sVis').click();else $('bVis').click()}
   if(E('st')&&wiz){if(hand.down){handEv('pointerup');hand.down=false}const nx=$('wizB').querySelector('button.pri');if(nx)nx.click();handShow();return}
   if(E('st')){if(hand.down){handEv('pointerup');hand.down=false}$('bEdPlay').click();P.forEach(gp=>{if(gp&&gp.buttons[9]&&gp.buttons[9].pressed)join({type:'pad',i:gp.index})});hand.on=false;$('hand').hidden=true}
