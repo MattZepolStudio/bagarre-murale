@@ -12,6 +12,13 @@ function trialTerrain(){
     if(r.t==='p')add(r.x,r.y,r.x+r.w,r.y+(r.ty||0),true);
     else if(r.t==='b'||r.t==='d'){add(r.x,r.y,r.x+r.w,r.y);add(r.x+r.w,r.y,r.x+r.w,r.y+r.h);add(r.x+r.w,r.y+r.h,r.x,r.y+r.h);add(r.x,r.y+r.h,r.x,r.y)}
     else if(r.t==='r'){const d=r.dir===-1?-1:1;if(d>0){add(r.x,r.y+r.h,r.x+r.w,r.y);add(r.x+r.w,r.y,r.x+r.w,r.y+r.h)}else{add(r.x,r.y,r.x+r.w,r.y+r.h);add(r.x,r.y+r.h,r.x,r.y)}add(r.x,r.y+r.h,r.x+r.w,r.y+r.h)}}
+  // plateforme penchée dont le bas touche presque le sol (ou un meuble) = une rampe : la roue arrivait à hauteur de son bord,
+  // pas au-dessus, et passait dessous (plateforme traversable). On prolonge la pente, en dur, jusqu'à la surface en dessous.
+  {const rw=14*csNow()*TRIAL.sz,base=S.slice();
+    for(const r of R){if(r.t!=='p'||Math.abs(r.ty||0)<r.w*.05)continue;
+      const k=Math.abs(r.ty)/r.w,lo=r.ty<0?{x:r.x,y:r.y,s:-1}:{x:r.x+r.w,y:r.y+r.ty,s:1};
+      let g=Infinity;for(const s of base){if(s.ax===s.bx)continue;const a=Math.min(s.ax,s.bx),b=Math.max(s.ax,s.bx);if(lo.x<a||lo.x>b)continue;const y=s.ay+(s.by-s.ay)*(lo.x-s.ax)/(s.bx-s.ax);if(y>lo.y+.5&&y<g)g=y}
+      if(g-lo.y>2.6*rw)continue;add(lo.x+lo.s*(g-lo.y)/k,g,lo.x,lo.y,false)}}
   // éléments qui bougent : bascules et plateformes mobiles
   trDyn=R.filter(r=>r.t==='k'||r.t==='m').map(r=>r.t==='k'?{k:'saw',r,cx:r.x+r.w/2,cy:r.y,th:0,om:0,load:0}:{k:'mov',r,hz:r.w>=r.h,pw:r.w>=r.h?Math.min(170,r.w*.45):r.w,ph:0,f:0,x:0,y:0,vx:0,vy:0});trDynUpd(0);
   const wl=wallsOf(m);trL=wl?wl.l*W:0;trR=wl?wl.r*W:W;add(trL,-600,trL,H+600);add(trR,H+600,trR,-600);if(wl&&wl.t!=null){const yt=wl.t*H;add(trR,yt,trL,yt)}

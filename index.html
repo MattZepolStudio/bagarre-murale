@@ -237,6 +237,16 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 .key.a{background:#3dff9a}.key.b{background:#ff2e63;color:#fff}.key.x{background:#2e8bff;color:#fff}.key.y{background:#ffd60a}
 .key.dp{background:transparent;color:var(--txt);border:1.5px solid var(--dim);border-radius:6px;box-shadow:none}
 .key.kb{background:var(--s3);color:var(--txt);border:1px solid var(--edge2);border-radius:6px;box-shadow:0 2px 0 #000}
+/* éditeur : pastille du raccourci manette sur les boutons (seulement quand une manette est branchée).
+   Dessinée en CSS car refreshEd()/updSel() réécrivent le texte de ces boutons. */
+body.padon :is(#edbar,#selpanel) [data-pad]::after{content:attr(data-pad);display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 4px;margin-left:5px;
+  border-radius:999px;font-family:var(--f-disp);font-weight:800;font-size:9.5px;line-height:1;letter-spacing:.2px;color:#001218;background:#e8eefc;box-shadow:0 1.5px 0 rgba(0,0,0,.6)}
+body.padon :is(#edbar,#selpanel) [data-pad="B"]::after{background:#ff2e63;color:#fff}
+body.padon :is(#edbar,#selpanel) [data-pad="X"]::after{background:#2e8bff;color:#fff}
+body.padon :is(#edbar,#selpanel) [data-pad="Y"]::after{background:#ffd60a}
+body.padon :is(#edbar,#selpanel) [data-pad="START"]::after{background:#04121a;color:#e8eefc}
+body.padon #edbar #bEdBack{width:auto;padding:7px 7px}
+body.padon:has(#selpanel:not([hidden])) #bVis::after{display:none}
 /* toast et bulles d'aide toujours au premier plan */
 #toast{z-index:60;background:rgba(11,13,20,.96);border:1px solid var(--edge2);border-radius:999px;padding:10px 18px;font-weight:600;box-shadow:0 8px 30px #000}
 #phtop{z-index:40;background:rgba(11,13,20,.95);border:1px solid var(--edge2);border-radius:999px;padding:8px 16px}
@@ -457,13 +467,13 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
   <div class="foot"><span class="keys"><span class="key dp"><svg class="ic" viewBox="0 0 24 24"><use href="#i-dpad"/></svg></span> choisir <span class="key a">A</span> valider <span class="key b">B</span> retour</span><span class="fr"><button id="bInstall" class="chip" hidden>📲 Installer l'appli</button><span id="verLabel"></span><button id="bUpdate" class="pri chip" hidden></button></span></div>
 </div>
 <div id="edbar" hidden>
-  <button id="bEdBack">←</button>
-  <button id="bTool" class="on">▬ Plateforme ▾</button>
-  <button id="bVis">👁 Visible</button>
+  <button id="bEdBack" data-pad="B">←</button>
+  <button id="bTool" class="on" data-pad="Y">▬ Plateforme ▾</button>
+  <button id="bVis" data-pad="RB">👁 Visible</button>
   <button id="bWallSet">🧱 Mur ▾</button>
   <button id="bPhoto">📷 Photo</button>
   <button id="bMaps2">Cartes</button>
-  <button id="bEdPlay" class="pri">▶ Jouer</button>
+  <button id="bEdPlay" class="pri" data-pad="START">▶ Jouer</button>
   <button id="bFold">▴</button>
 </div>
 
@@ -488,10 +498,10 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
   <div class="col">
     <button id="nMode">Mode : Bouger</button>
     <button id="sType">Type</button>
-    <button id="sVis">👁 Visible</button>
-    <button id="sDup">Dupliquer</button>
+    <button id="sVis" data-pad="RB">👁 Visible</button>
+    <button id="sDup" data-pad="LB">Dupliquer</button>
     <button id="sFlip" hidden>⇄ Sens</button>
-    <button id="sDel">Supprimer</button>
+    <button id="sDel" data-pad="X">Supprimer</button>
   </div>
 </div>
 
@@ -605,7 +615,7 @@ button.on{border-color:var(--acc);color:var(--acc);background:linear-gradient(18
 <script>
 'use strict';
 // numéro de version : change à chaque mise en ligne
-const VERSION='2026-12-05 00:20';
+const VERSION='2026-12-15 13:48';
 const $=id=>document.getElementById(id);
 const cv=$('c');let ctx=cv.getContext('2d',{alpha:false});
 const W=1600;let H=900,S=1,DPR=1;
@@ -1666,6 +1676,7 @@ function handEv(type){cv.dispatchEvent(new PointerEvent(type,{clientX:hand.x,cli
 function handShow(){const h=$('hand');h.hidden=!hand.on||mode!=='editor';h.style.left=hand.x+'px';h.style.top=hand.y+'px';h.classList.toggle('down',hand.down||!!hand.nudge)}
 cv.addEventListener('pointerdown',e=>{if(e.pointerId!==hand.pid&&e.pointerType==='touch'){hand.on=false;handShow()}},true);
 function edPad(dt){
+  document.body.classList.toggle('padon',mode==='editor'&&pads().some(Boolean));
   if(mode!=='editor'||uiBox()){if(hand.on){$('hand').hidden=true}if(mode==='editor')hand.prev={a:true,b:true,st:true,sel:true};return}
   const P=pads().filter(Boolean);if(!P.length)return;
   let mx=0,my=0,fx=0,fy=0;const cur={};for(const k in HB)cur[k]=false;
